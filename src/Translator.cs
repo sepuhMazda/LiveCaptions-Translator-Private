@@ -6,6 +6,7 @@ using System.Windows.Automation;
 using LiveCaptionsTranslator.apis;
 using LiveCaptionsTranslator.models;
 using LiveCaptionsTranslator.utils;
+using LiveCaptionsTranslator.Utils;
 
 namespace LiveCaptionsTranslator
 {
@@ -73,6 +74,9 @@ namespace LiveCaptionsTranslator
                 }
                 if (string.IsNullOrEmpty(fullText))
                 {
+                    idleCount++;
+                    if (!LogOnlyFlag && Caption != null && idleCount >= Setting.MaxIdleInterval)
+                        Caption.CurrentStatus = TranslatorStatus.Standby;
                     Thread.Sleep(25);
                     continue;
                 }
@@ -134,6 +138,8 @@ namespace LiveCaptionsTranslator
                 if (string.CompareOrdinal(Caption.OriginalCaption, latestCaption) != 0)
                 {
                     Caption.OriginalCaption = latestCaption;
+                    if (!LogOnlyFlag && Caption.CurrentStatus != TranslatorStatus.Translating)
+                        Caption.CurrentStatus = TranslatorStatus.Listening;
 
                     idleCount = 0;
                     if (Array.IndexOf(TextUtil.PUNC_EOS, Caption.OriginalCaption[^1]) != -1)
@@ -145,7 +151,11 @@ namespace LiveCaptionsTranslator
                         syncCount++;
                 }
                 else
+                {
                     idleCount++;
+                    if (!LogOnlyFlag && idleCount >= Setting.MaxIdleInterval)
+                        Caption.CurrentStatus = TranslatorStatus.Standby;
+                }
 
                 // `TranslateFlag` determines whether this sentence should be translated.
                 // When `OriginalCaption` remains unchanged, `idleCount` +1; when `OriginalCaption` changes, `MaxSyncInterval` +1.
@@ -167,9 +177,13 @@ namespace LiveCaptionsTranslator
                 // Check LiveCaptions.exe still alive
                 if (Window == null)
                 {
-                    Caption.DisplayTranslatedCaption = "[WARNING] LiveCaptions was unexpectedly closed, restarting...";
+                    Caption.CurrentStatus = TranslatorStatus.Reconnecting;
+                    Caption.OperatorAlertMessage = "[WARNING] LiveCaptions was unexpectedly closed, restarting...";
                     Window = LiveCaptionsHandler.LaunchLiveCaptions();
-                    Caption.DisplayTranslatedCaption = "";
+                    LiveCaptionsHandler.FixLiveCaptions(Window);
+                    LiveCaptionsHandler.HideLiveCaptions(Window);
+                    Caption.OperatorAlertMessage = string.Empty;
+                    Caption.CurrentStatus = LogOnlyFlag ? TranslatorStatus.Paused : TranslatorStatus.Listening;
                 }
 
                 // Translate
@@ -179,11 +193,13 @@ namespace LiveCaptionsTranslator
 
                     if (LogOnlyFlag)
                     {
+                        Caption.CurrentStatus = TranslatorStatus.Paused;
                         bool isOverwrite = await IsOverwrite(originalSnapshot);
                         await LogOnly(originalSnapshot, isOverwrite);
                     }
                     else
                     {
+                        Caption.CurrentStatus = TranslatorStatus.Translating;
                         translationTaskQueue.Enqueue(token => Task.Run(
                             () => Translate(originalSnapshot, token), token), originalSnapshot);
                     }
@@ -201,6 +217,7 @@ namespace LiveCaptionsTranslator
 
                 if (LogOnlyFlag)
                 {
+                    Caption.CurrentStatus = TranslatorStatus.Paused;
                     Caption.TranslatedCaption = string.Empty;
                     Caption.DisplayTranslatedCaption = "[Paused]";
                     Caption.OverlayNoticePrefix = "[Paused]";
@@ -212,8 +229,14 @@ namespace LiveCaptionsTranslator
                 {
                     // Main page
                     Caption.TranslatedCaption = translatedText;
-                    Caption.DisplayTranslatedCaption =
-                        TextUtil.ShortenDisplaySentence(Caption.TranslatedCaption, TextUtil.VERYLONG_THRESHOLD);
+                    if (translatedText.Contains("[ERROR]") || translatedText.Contains("[WARNING]"))
+                        Caption.OperatorAlertMessage = translatedText;
+                    else
+                    {
+                        Caption.OperatorAlertMessage = string.Empty;
+                        Caption.DisplayTranslatedCaption =
+                            TextUtil.ShortenDisplaySentence(Caption.TranslatedCaption, TextUtil.VERYLONG_THRESHOLD);
+                    }
 
                     // Overlay window
                     if (Caption.TranslatedCaption.Contains("[ERROR]") || Caption.TranslatedCaption.Contains("[WARNING]"))

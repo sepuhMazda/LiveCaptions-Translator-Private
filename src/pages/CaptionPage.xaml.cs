@@ -1,8 +1,14 @@
-﻿using System.Windows;
+using System.ComponentModel;
+using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
+using Wpf.Ui.Controls;
 
+using LiveCaptionsTranslator.models;
 using LiveCaptionsTranslator.Utils;
+using LiveCaptionsTranslator.views.modes;
+using TextBlock = System.Windows.Controls.TextBlock;
 
 namespace LiveCaptionsTranslator
 {
@@ -10,8 +16,12 @@ namespace LiveCaptionsTranslator
     {
         public const int CARD_HEIGHT = 110;
 
-        private static CaptionPage instance;
-        public static CaptionPage Instance => instance;
+        private static CaptionPage? instance;
+        public static CaptionPage? Instance => instance;
+
+        private ConversationFeedView? feedView;
+        private SplitConversationView? splitView;
+        private CompactBarView? compactView;
 
         public CaptionPage()
         {
@@ -19,95 +29,190 @@ namespace LiveCaptionsTranslator
             DataContext = Translator.Caption;
             instance = this;
 
-            Loaded += (s, e) =>
-            {
-                AutoHeight();
-                (App.Current.MainWindow as MainWindow).CaptionLogButton.Visibility = Visibility.Visible;
-            };
-            Unloaded += (s, e) =>
-            {
-                (App.Current.MainWindow as MainWindow).CaptionLogButton.Visibility = Visibility.Collapsed;
-            };
+            Loaded += OnLoaded;
+            Unloaded += OnUnloaded;
 
-            CollapseTranslatedCaption(Translator.Setting.MainWindow.CaptionLogEnabled);
-            ApplyFontSizes();
+            ApplyViewMode(Translator.Setting.ViewMode);
+            UpdateStatusVisuals();
         }
 
-        private async void TextBlock_MouseLeftButtonDown(object sender, RoutedEventArgs e)
+        private void OnLoaded(object sender, RoutedEventArgs e)
         {
-            if (sender is TextBlock textBlock)
+            if (Translator.Caption != null)
             {
-                try
-                {
-                    Clipboard.SetText(textBlock.Text);
-                    SnackbarHost.Show("Copied.", textBlock.Text, SnackbarType.Info, 100);
-                }
-                catch
-                {
-                    SnackbarHost.Show("Copy Failed.", string.Empty, SnackbarType.Error, 100);
-                }
-                await Task.Delay(500);
+                Translator.Caption.PropertyChanged -= Caption_PropertyChanged;
+                Translator.Caption.PropertyChanged += Caption_PropertyChanged;
+            }
+            if (Translator.Setting != null)
+            {
+                Translator.Setting.PropertyChanged -= Setting_PropertyChanged;
+                Translator.Setting.PropertyChanged += Setting_PropertyChanged;
+            }
+
+            ApplyViewMode(Translator.Setting.ViewMode);
+            UpdateStatusVisuals();
+        }
+
+        private void OnUnloaded(object sender, RoutedEventArgs e)
+        {
+            if (Translator.Caption != null)
+                Translator.Caption.PropertyChanged -= Caption_PropertyChanged;
+            if (Translator.Setting != null)
+                Translator.Setting.PropertyChanged -= Setting_PropertyChanged;
+
+            if (Application.Current.MainWindow is MainWindow mw)
+                mw.CaptionLogButton.Visibility = Visibility.Collapsed;
+        }
+
+        private void Caption_PropertyChanged(object? sender, PropertyChangedEventArgs e)
+        {
+            if (e.PropertyName is nameof(Caption.CurrentStatus) or nameof(Caption.OperatorAlertMessage))
+                Dispatcher.InvokeAsync(UpdateStatusVisuals);
+        }
+
+        private void Setting_PropertyChanged(object? sender, PropertyChangedEventArgs e)
+        {
+            if (e.PropertyName == nameof(Setting.ViewMode))
+                Dispatcher.InvokeAsync(() => ApplyViewMode(Translator.Setting.ViewMode));
+        }
+
+        private void UpdateStatusVisuals()
+        {
+            if (Translator.Caption == null)
+                return;
+
+            var status = Translator.Caption.CurrentStatus;
+            StatusText.SetResourceReference(TextBlock.TextProperty, $"Loc.Status.{status}");
+            StatusDot.Fill = status switch
+            {
+                TranslatorStatus.Listening => new SolidColorBrush(System.Windows.Media.Color.FromRgb(0x22, 0xC5, 0x5E)),
+                TranslatorStatus.Translating => new SolidColorBrush(System.Windows.Media.Color.FromRgb(0x38, 0xBD, 0xF8)),
+                TranslatorStatus.Standby => new SolidColorBrush(System.Windows.Media.Color.FromRgb(0x94, 0xA3, 0xB8)),
+                TranslatorStatus.Paused => new SolidColorBrush(System.Windows.Media.Color.FromRgb(0xF5, 0x9E, 0x0B)),
+                TranslatorStatus.Reconnecting => new SolidColorBrush(System.Windows.Media.Color.FromRgb(0xEF, 0x44, 0x44)),
+                _ => Brushes.Gray
+            };
+
+            if (PauseToggleButton.Icon is SymbolIcon pauseIcon)
+            {
+                pauseIcon.Symbol = Translator.LogOnlyFlag ? SymbolRegular.Play16 : SymbolRegular.Pause16;
+                pauseIcon.Filled = Translator.LogOnlyFlag;
+            }
+
+            AlertBadge.Visibility = string.IsNullOrWhiteSpace(Translator.Caption.OperatorAlertMessage)
+                ? Visibility.Collapsed
+                : Visibility.Visible;
+        }
+
+        private void ApplyViewMode(ConversationViewMode mode)
+        {
+            ModeFeedButton.Appearance = mode == ConversationViewMode.Feed
+                ? ControlAppearance.Primary : ControlAppearance.Transparent;
+            ModeSplitButton.Appearance = mode == ConversationViewMode.Split
+                ? ControlAppearance.Primary : ControlAppearance.Transparent;
+            ModeCompactButton.Appearance = mode == ConversationViewMode.Compact
+                ? ControlAppearance.Primary : ControlAppearance.Transparent;
+
+            ModeHost.Content = mode switch
+            {
+                ConversationViewMode.Split => splitView ??= new SplitConversationView(),
+                ConversationViewMode.Compact => compactView ??= new CompactBarView(),
+                _ => feedView ??= new ConversationFeedView(),
+            };
+
+            if (Application.Current.MainWindow is MainWindow mw)
+            {
+                mw.CaptionLogButton.Visibility = mode == ConversationViewMode.Compact
+                    ? Visibility.Visible
+                    : Visibility.Collapsed;
+            }
+
+            AutoHeight();
+        }
+
+        private void ModeFeedButton_Click(object sender, RoutedEventArgs e) =>
+            Translator.Setting.ViewMode = ConversationViewMode.Feed;
+
+        private void ModeSplitButton_Click(object sender, RoutedEventArgs e) =>
+            Translator.Setting.ViewMode = ConversationViewMode.Split;
+
+        private void ModeCompactButton_Click(object sender, RoutedEventArgs e) =>
+            Translator.Setting.ViewMode = ConversationViewMode.Compact;
+
+        private void PauseToggleButton_Click(object sender, RoutedEventArgs e)
+        {
+            (Application.Current.MainWindow as MainWindow)?.TogglePauseState();
+            UpdateStatusVisuals();
+        }
+
+        private void ClearSessionButton_Click(object sender, RoutedEventArgs e)
+        {
+            Translator.Caption?.ClearSessionFeed();
+            Translator.ClearContexts();
+        }
+
+        internal static void CopyTextBlock(object sender)
+        {
+            if (sender is not TextBlock textBlock || string.IsNullOrWhiteSpace(textBlock.Text))
+                return;
+
+            try
+            {
+                Clipboard.SetText(textBlock.Text);
+                string title = Application.Current?.TryFindResource("Loc.Common.Copied") as string ?? "Copied.";
+                SnackbarHost.Show(title, textBlock.Text, SnackbarType.Info, 100);
+            }
+            catch
+            {
+                SnackbarHost.Show("Copy Failed.", string.Empty, SnackbarType.Error, 100);
             }
         }
 
-        private void ApplyFontSizes()
-        {
-            OriginalCaption.FontSize = Translator.Setting.MainWindow.OriginalFontSize;
-            TranslatedCaption.FontSize = Translator.Setting.MainWindow.TranslatedFontSize;
-        }
-
-        private void OriginalCard_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
+        internal static void HandleFontWheel(MouseWheelEventArgs e, bool isOriginal)
         {
             if (Keyboard.Modifiers != ModifierKeys.Control)
                 return;
-            Translator.Setting.MainWindow.OriginalFontSize =
-                AdjustFontSize(Translator.Setting.MainWindow.OriginalFontSize, e.Delta);
-            ApplyFontSizes();
-            e.Handled = true;
-        }
 
-        private void TranslatedCard_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
-        {
-            if (Keyboard.Modifiers != ModifierKeys.Control)
-                return;
-            Translator.Setting.MainWindow.TranslatedFontSize =
-                AdjustFontSize(Translator.Setting.MainWindow.TranslatedFontSize, e.Delta);
-            ApplyFontSizes();
+            int delta = e.Delta > 0 ? StyleConsts.DELTA_FONT_SIZE : -StyleConsts.DELTA_FONT_SIZE;
+            if (isOriginal)
+            {
+                Translator.Setting.MainWindow.OriginalFontSize = Math.Clamp(
+                    Translator.Setting.MainWindow.OriginalFontSize + delta,
+                    StyleConsts.MIN_FONT_SIZE, StyleConsts.MAX_MAIN_FONT_SIZE);
+            }
+            else
+            {
+                Translator.Setting.MainWindow.TranslatedFontSize = Math.Clamp(
+                    Translator.Setting.MainWindow.TranslatedFontSize + delta,
+                    StyleConsts.MIN_FONT_SIZE, StyleConsts.MAX_MAIN_FONT_SIZE);
+            }
             e.Handled = true;
-        }
-
-        private static int AdjustFontSize(int current, int wheelDelta)
-        {
-            int next = current + (wheelDelta > 0 ? StyleConsts.DELTA_FONT_SIZE : -StyleConsts.DELTA_FONT_SIZE);
-            return Math.Clamp(next, StyleConsts.MIN_FONT_SIZE, StyleConsts.MAX_FONT_SIZE);
         }
 
         public void CollapseTranslatedCaption(bool isCollapsed)
         {
-            var converter = new GridLengthConverter();
+            if (compactView == null)
+                return;
 
-            if (isCollapsed)
-            {
-                TranslatedCaption_Row.Height = (GridLength)converter.ConvertFromString("Auto");
-                LogCards.Visibility = Visibility.Visible;
-            }
-            else
-            {
-                TranslatedCaption_Row.Height = (GridLength)converter.ConvertFromString("*");
-                LogCards.Visibility = Visibility.Collapsed;
-            }
+            var converter = new GridLengthConverter();
+            compactView.TranslatedCaption_Row.Height = (GridLength)converter.ConvertFromString(isCollapsed ? "Auto" : "*")!;
         }
 
         public void AutoHeight()
         {
+            if (Translator.Setting.ViewMode != ConversationViewMode.Compact)
+                return;
+            if (Application.Current.MainWindow is not MainWindow mw)
+                return;
+
             if (Translator.Setting.MainWindow.CaptionLogEnabled)
-                (App.Current.MainWindow as MainWindow).AutoHeightAdjust(
+                mw.AutoHeightAdjust(
                     minHeight: CARD_HEIGHT * (Translator.Setting.DisplaySentences + 1),
                     maxHeight: CARD_HEIGHT * (Translator.Setting.DisplaySentences + 1));
             else
-                (App.Current.MainWindow as MainWindow).AutoHeightAdjust(
-                    minHeight: (int)App.Current.MainWindow.MinHeight,
-                    maxHeight: (int)App.Current.MainWindow.MinHeight);
+                mw.AutoHeightAdjust(
+                    minHeight: (int)mw.MinHeight,
+                    maxHeight: (int)mw.MinHeight);
         }
     }
 }

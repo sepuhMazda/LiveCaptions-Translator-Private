@@ -1,0 +1,134 @@
+<UserControl
+    x:Class="LiveCaptionsTranslator.views.modes.ConversationFeedView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:local="clr-namespace:LiveCaptionsTranslator"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+    mc:Ignorable="d">
+
+    <Grid>
+        <ScrollViewer
+            x:Name="FeedScrollViewer"
+            Padding="4,0,8,0"
+            ScrollChanged="FeedScrollViewer_ScrollChanged"
+            VerticalScrollBarVisibility="Auto">
+            <ItemsControl
+                x:Name="FeedItemsControl"
+                ItemsSource="{Binding SessionFeed}"
+                VirtualizingPanel.IsVirtualizing="True"
+                VirtualizingPanel.ScrollUnit="Pixel">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Border
+                            Margin="0,0,0,8"
+                            Padding="12,9"
+                            CornerRadius="8">
+                            <Border.Style>
+                                <Style TargetType="Border">
+                                    <Setter Property="Background" Value="#0C888888" />
+                                    <Setter Property="BorderBrush" Value="#26888888" />
+                                    <Setter Property="BorderThickness" Value="1" />
+                                    <Setter Property="Opacity" Value="0.82" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsActive}" Value="True">
+                                            <Setter Property="Background" Value="#1638BDF8" />
+                                            <Setter Property="BorderBrush" Value="#38BDF8" />
+                                            <Setter Property="BorderThickness" Value="3,1,1,1" />
+                                            <Setter Property="Opacity" Value="1.0" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Border.Style>
+
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+
+                                <Grid Grid.Row="0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+
+                                    <TextBlock
+                                        Grid.Column="0"
+                                        Cursor="Hand"
+                                        FontSize="{Binding Source={x:Static local:Translator.Setting}, Path=MainWindow.OriginalFontSize}"
+                                        MouseLeftButtonDown="TextBlock_MouseLeftButtonDown"
+                                        Opacity="0.72"
+                                        PreviewMouseWheel="OriginalText_PreviewMouseWheel"
+                                        Text="{Binding SourceText}"
+                                        TextWrapping="Wrap"
+                                        ToolTip="{DynamicResource Loc.Common.Copy}" />
+
+                                    <TextBlock
+                                        Grid.Column="1"
+                                        Margin="10,2,0,0"
+                                        VerticalAlignment="Top"
+                                        FontSize="11"
+                                        Opacity="0.55"
+                                        Text="{Binding TimeDisplay, Mode=OneWay}" />
+                                </Grid>
+
+                                <TextBlock
+                                    Grid.Row="1"
+                                    Margin="0,5,0,0"
+                                    Cursor="Hand"
+                                    FontSize="{Binding Source={x:Static local:Translator.Setting}, Path=MainWindow.TranslatedFontSize}"
+                                    FontWeight="SemiBold"
+                                    MouseLeftButtonDown="TextBlock_MouseLeftButtonDown"
+                                    PreviewMouseWheel="TranslatedText_PreviewMouseWheel"
+                                    Text="{Binding TranslatedText}"
+                                    TextWrapping="Wrap"
+                                    ToolTip="{DynamicResource Loc.Common.Copy}" />
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+
+        <StackPanel
+            HorizontalAlignment="Center"
+            VerticalAlignment="Center"
+            IsHitTestVisible="False">
+            <StackPanel.Style>
+                <Style TargetType="StackPanel">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding SessionFeed.Count}" Value="0">
+                            <Setter Property="Visibility" Value="Visible" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </StackPanel.Style>
+            <ui:SymbolIcon
+                HorizontalAlignment="Center"
+                FontSize="28"
+                Opacity="0.45"
+                Symbol="Mic24" />
+            <TextBlock
+                Margin="24,8,24,0"
+                FontSize="13"
+                Opacity="0.6"
+                Text="{DynamicResource Loc.Feed.EmptyHint}"
+                TextAlignment="Center"
+                TextWrapping="Wrap" />
+        </StackPanel>
+
+        <ui:Button
+            x:Name="JumpToLatestButton"
+            Margin="0,0,18,12"
+            HorizontalAlignment="Right"
+            VerticalAlignment="Bottom"
+            Appearance="Primary"
+            Click="JumpToLatestButton_Click"
+            Content="{DynamicResource Loc.Feed.JumpLatest}"
+            Icon="{ui:SymbolIcon ArrowDown16}"
+            Visibility="Collapsed" />
+    </Grid>
+</UserControl>

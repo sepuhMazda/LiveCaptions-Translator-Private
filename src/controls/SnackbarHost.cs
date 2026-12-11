@@ -1,4 +1,4 @@
-﻿using Wpf.Ui.Controls;
+using Wpf.Ui.Controls;
 
 namespace LiveCaptionsTranslator
 {
@@ -10,6 +10,13 @@ namespace LiveCaptionsTranslator
         public static void Show(string title = "", string message = "", SnackbarType type = SnackbarType.Info,
                                 int width = 500, int timeout = 1, bool closeButton = false)
         {
+            var dispatcher = System.Windows.Application.Current?.Dispatcher;
+            if (dispatcher != null && !dispatcher.CheckAccess())
+            {
+                dispatcher.InvokeAsync(() => Show(title, message, type, width, timeout, closeButton));
+                return;
+            }
+
             ControlAppearance appearance;
             SymbolIcon icon;
             Snackbar? snackbar;

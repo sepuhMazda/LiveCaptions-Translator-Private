@@ -40,5 +40,12 @@
     <sys:String x:Key="Loc.Common.Export">Ekspor</sys:String>
     <sys:String x:Key="Loc.Common.Yes">Ya</sys:String>
     <sys:String x:Key="Loc.Common.No">Tidak</sys:String>
+    <sys:String x:Key="Loc.Common.Pause">Jeda</sys:String>
+    <sys:String x:Key="Loc.Common.Resume">Lanjut</sys:String>
+
+    <sys:String x:Key="Loc.Feed.JumpLatest">Terbaru</sys:String>
+    <sys:String x:Key="Loc.Feed.EmptyHint">Siap mendengarkan — terjemahan akan tetap tampil saat hening.</sys:String>
+    <sys:String x:Key="Loc.Split.Original">Teks Asli</sys:String>
+    <sys:String x:Key="Loc.Split.Translation">Terjemahan</sys:String>
 
 </ResourceDictionary>

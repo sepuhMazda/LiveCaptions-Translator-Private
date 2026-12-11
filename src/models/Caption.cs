@@ -1,14 +1,18 @@
-﻿using System.ComponentModel;
+using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using System.Text;
+using System.Windows;
 
 using LiveCaptionsTranslator.utils;
+using LiveCaptionsTranslator.Utils;
 
 namespace LiveCaptionsTranslator.models
 {
     public class Caption : INotifyPropertyChanged
     {
         public const int MAX_CONTEXTS = 10;
+        public const int MAX_SESSION_FEED = 200;
 
         private static Caption? instance = null;
         public event PropertyChangedEventHandler? PropertyChanged;
@@ -18,11 +22,15 @@ namespace LiveCaptionsTranslator.models
         private string overlayOriginalCaption = " ";
         private string overlayCurrentTranslation = " ";
         private string overlayNoticePrefix = " ";
+        private TranslatorStatus currentStatus = TranslatorStatus.Listening;
+        private string operatorAlertMessage = string.Empty;
+        private string latestSessionTranslation = string.Empty;
 
         public string OriginalCaption { get; set; } = string.Empty;
         public string TranslatedCaption { get; set; } = string.Empty;
 
         public Queue<TranslationHistoryEntry> Contexts { get; } = new(MAX_CONTEXTS);
+        public ObservableCollection<ConversationEntry> SessionFeed { get; } = new();
 
         public IEnumerable<TranslationHistoryEntry> AwareContexts => GetPreviousContexts(Translator.Setting.NumContexts);
         public string AwareContextsCaption => GetPreviousText(Translator.Setting.NumContexts, TextType.Caption);
@@ -79,6 +87,108 @@ namespace LiveCaptionsTranslator.models
 
         public string OverlayPreviousTranslation =>
             GetPreviousText(Translator.Setting.DisplaySentences, TextType.Translation);
+
+        public TranslatorStatus CurrentStatus
+        {
+            get => currentStatus;
+            set
+            {
+                if (currentStatus == value)
+                    return;
+                currentStatus = value;
+                OnPropertyChanged();
+            }
+        }
+        public string OperatorAlertMessage
+        {
+            get => operatorAlertMessage;
+            set
+            {
+                if (string.CompareOrdinal(operatorAlertMessage, value) == 0)
+                    return;
+                operatorAlertMessage = value;
+                OnPropertyChanged();
+            }
+        }
+        public string LatestSessionTranslation
+        {
+            get => latestSessionTranslation;
+            private set
+            {
+                if (string.CompareOrdinal(latestSessionTranslation, value) == 0)
+                    return;
+                latestSessionTranslation = value;
+                OnPropertyChanged();
+            }
+        }
+
+        public void UpsertSessionEntry(string sourceText, string translatedText, bool isOverwrite, bool isFinal)
+        {
+            if (string.IsNullOrWhiteSpace(translatedText))
+                return;
+
+            if (translatedText.Contains("[ERROR]") || translatedText.Contains("[WARNING]"))
+            {
+                OperatorAlertMessage = translatedText;
+                return;
+            }
+
+            string cleanTranslation = RegexPatterns.NoticePrefix().Replace(translatedText, string.Empty).Trim();
+            if (string.IsNullOrWhiteSpace(cleanTranslation))
+                return;
+
+            OperatorAlertMessage = string.Empty;
+            LatestSessionTranslation = cleanTranslation;
+
+            RunOnUI(() =>
+            {
+                if (SessionFeed.Count > 0 && isOverwrite)
+                {
+                    var current = SessionFeed[^1];
+                    current.SourceText = sourceText;
+                    current.TranslatedText = cleanTranslation;
+                    current.IsInterim = !isFinal;
+                    current.IsActive = true;
+                    return;
+                }
+
+                if (SessionFeed.Count > 0)
+                {
+                    SessionFeed[^1].IsActive = false;
+                    SessionFeed[^1].IsInterim = false;
+                }
+
+                SessionFeed.Add(new ConversationEntry
+                {
+                    SourceText = sourceText,
+                    TranslatedText = cleanTranslation,
+                    IsActive = true,
+                    IsInterim = !isFinal
+                });
+
+                while (SessionFeed.Count > MAX_SESSION_FEED)
+                    SessionFeed.RemoveAt(0);
+            });
+        }
+
+        public void ClearSessionFeed()
+        {
+            OperatorAlertMessage = string.Empty;
+            LatestSessionTranslation = string.Empty;
+            DisplayOriginalCaption = string.Empty;
+            DisplayTranslatedCaption = string.Empty;
+
+            RunOnUI(() => SessionFeed.Clear());
+        }
+
+        private static void RunOnUI(Action action)
+        {
+            var dispatcher = Application.Current?.Dispatcher;
+            if (dispatcher != null && !dispatcher.CheckAccess())
+                dispatcher.InvokeAsync(action);
+            else
+                action();
+        }
 
         private Caption()
         {

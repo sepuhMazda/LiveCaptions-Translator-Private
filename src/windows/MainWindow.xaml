@@ -7,10 +7,10 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
     Title="LiveCaptions Translator"
-    Width="750"
-    Height="170"
-    MinWidth="750"
-    MinHeight="170"
+    Width="680"
+    Height="480"
+    MinWidth="420"
+    MinHeight="160"
     Background="Transparent"
     ExtendsContentIntoTitleBar="True"
     LocationChanged="MainWindow_LocationChanged"
@@ -32,7 +32,7 @@
             <ui:TitleBar
                 Grid.Row="0"
                 Height="27"
-                ShowMaximize="False">
+                ShowMaximize="True">
                 <ui:TitleBar.Header>
                     <ui:TextBlock
                         Padding="15,0,0,0"

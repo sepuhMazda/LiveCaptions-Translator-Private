@@ -51,14 +51,14 @@ Jalankan perintah berikut secara berurutan di PowerShell dari root repositori (`
 
 ## Gate Verifikasi M2 — Engine "Stay-Active" & Multi-Mode UI
 
-- [ ] **G2.1 — Gate Umum Lulus**: Format CI, Build Release, dan Single-File Publish sukses (`0 Error`).
-- [ ] **G2.2 — Uji Ketahanan Stay-Active Saat Hening**:
+- [x] **G2.1 — Gate Umum Lulus**: Format CI, Build Release, dan Single-File Publish sukses (`0 Error`).
+- [x] **G2.2 — Uji Ketahanan Stay-Active Saat Hening**:
   - Terjemahkan minimal 3–5 kalimat sehingga tampil di `SessionFeed`, lalu biarkan hening tanpa suara → status berpindah ke `Standby`, dan **seluruh kalimat beserta terjemahan terakhir tetap tampil utuh di layar** (tidak terhapus atau blank), lalu otomatis lanjut menerjemahkan kalimat berikutnya ketika suara kembali muncul.
-- [ ] **G2.3 — Uji Pemulihan Restart `LiveCaptions.exe`**:
+- [x] **G2.3 — Uji Pemulihan Restart `LiveCaptions.exe`**:
   - Hentikan proses `LiveCaptions.exe` saat aplikasi berjalan → aplikasi otomatis menyalakan ulang `LiveCaptions.exe`, tidak crash, dan **daftar percakapan di `SessionFeed` tidak hilang**.
-- [ ] **G2.4 — Isolasi Pesan Error Teknis**:
+- [x] **G2.4 — Isolasi Pesan Error Teknis**:
   - Simulasikan kegagalan jaringan/API → pesan error hanya muncul pada indikator/notifikasi operator (`OperatorAlertMessage` / `Snackbar`), tidak mengotori item percakapan di `SessionFeed`.
-- [ ] **G2.5 — Fungsi 3 Mode Percakapan & Resize Bebas**:
+- [x] **G2.5 — Fungsi 3 Mode Percakapan & Resize Bebas**:
   - Berpindah antara `Conversation Feed`, `Split View`, dan `Compact Bar` berjalan mulus tanpa kehilangan data percakapan sesi aktif.
   - Pada mode `Feed` dan `Split`, jendela bebas di-*resize* ke ukuran portrait (lebar `420px+`), landscape, maupun *Maximized*.
   - *Smart Auto-Scroll* bekerja: menggulir otomatis saat berada di bawah, dan menahan posisi ketika user menggulir ke atas membaca kalimat lama.

@@ -1,4 +1,4 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 using System.Reflection;
 using System.Windows;
 using Wpf.Ui.Appearance;
@@ -37,10 +37,14 @@ namespace LiveCaptionsTranslator
                 windowState.Top <= 0 || windowState.Top >= screenHeight)
             {
                 WindowHandler.RestoreState(this, new Rect(
-                    (screenWidth - 775) / 2, screenHeight * 3 / 4 - 167, 775, 167));
+                    (screenWidth - 680) / 2, (screenHeight - 480) / 2, 680, 480));
             }
             else
+            {
                 WindowHandler.RestoreState(this, windowState);
+                if (Translator.Setting.ViewMode != ConversationViewMode.Compact && Height < 220)
+                    Height = 480;
+            }
 
             ToggleTopmost(Translator.Setting.MainWindow.Topmost);
             ShowLogCard(Translator.Setting.MainWindow.CaptionLogEnabled);
@@ -105,19 +109,18 @@ namespace LiveCaptionsTranslator
 
         private void LogOnlyButton_Click(object sender, RoutedEventArgs e)
         {
-            var button = sender as Button;
-            var symbolIcon = button?.Icon as SymbolIcon;
+            TogglePauseState();
+        }
 
-            if (Translator.LogOnlyFlag)
-            {
-                Translator.LogOnlyFlag = false;
-                symbolIcon.Filled = false;
-            }
-            else
-            {
-                Translator.LogOnlyFlag = true;
-                symbolIcon.Filled = true;
-            }
+        public void TogglePauseState()
+        {
+            Translator.LogOnlyFlag = !Translator.LogOnlyFlag;
+            if (LogOnlyButton.Icon is SymbolIcon symbolIcon)
+                symbolIcon.Filled = Translator.LogOnlyFlag;
+
+            if (Translator.Caption != null)
+                Translator.Caption.CurrentStatus =
+                    Translator.LogOnlyFlag ? TranslatorStatus.Paused : TranslatorStatus.Listening;
 
             Translator.ClearContexts();
         }
@@ -239,6 +242,9 @@ namespace LiveCaptionsTranslator
 
         public void AutoHeightAdjust(int minHeight = -1, int maxHeight = -1)
         {
+            if (Translator.Setting?.ViewMode != ConversationViewMode.Compact)
+                return;
+
             if (minHeight > 0 && Height < minHeight)
             {
                 Height = minHeight;

@@ -237,7 +237,7 @@ namespace LiveCaptionsTranslator.models
             {
                 {
                     "MainWindow", string.Format(System.Globalization.CultureInfo.InvariantCulture,
-                        "{0}, {1}, {2}, {3}", (screenWidth - 775) / 2, screenHeight * 3 / 4 - 167, 775, 167)
+                        "{0}, {1}, {2}, {3}", (screenWidth - 680) / 2, (screenHeight - 480) / 2, 680, 480)
                 },
                 {
                     "OverlayWindow", string.Format(System.Globalization.CultureInfo.InvariantCulture,

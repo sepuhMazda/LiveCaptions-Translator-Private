@@ -40,5 +40,12 @@
     <sys:String x:Key="Loc.Common.Export">Export</sys:String>
     <sys:String x:Key="Loc.Common.Yes">Yes</sys:String>
     <sys:String x:Key="Loc.Common.No">No</sys:String>
+    <sys:String x:Key="Loc.Common.Pause">Pause</sys:String>
+    <sys:String x:Key="Loc.Common.Resume">Resume</sys:String>
+
+    <sys:String x:Key="Loc.Feed.JumpLatest">Latest</sys:String>
+    <sys:String x:Key="Loc.Feed.EmptyHint">Listening — translations will stay on screen during silence.</sys:String>
+    <sys:String x:Key="Loc.Split.Original">Original</sys:String>
+    <sys:String x:Key="Loc.Split.Translation">Translation</sys:String>
 
 </ResourceDictionary>

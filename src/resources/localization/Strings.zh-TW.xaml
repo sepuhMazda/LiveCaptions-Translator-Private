@@ -40,5 +40,12 @@
     <sys:String x:Key="Loc.Common.Export">匯出</sys:String>
     <sys:String x:Key="Loc.Common.Yes">是</sys:String>
     <sys:String x:Key="Loc.Common.No">否</sys:String>
+    <sys:String x:Key="Loc.Common.Pause">暫停</sys:String>
+    <sys:String x:Key="Loc.Common.Resume">繼續</sys:String>
+
+    <sys:String x:Key="Loc.Feed.JumpLatest">最新</sys:String>
+    <sys:String x:Key="Loc.Feed.EmptyHint">正在聆聽 — 靜音時譯文仍將保留在畫面上。</sys:String>
+    <sys:String x:Key="Loc.Split.Original">原文</sys:String>
+    <sys:String x:Key="Loc.Split.Translation">譯文</sys:String>
 
 </ResourceDictionary>

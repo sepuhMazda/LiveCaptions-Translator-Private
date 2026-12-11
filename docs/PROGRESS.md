@@ -13,8 +13,8 @@
 | Milestone | Nama Tahap | Status | Syarat Masuk |
 | :--- | :--- | :--- | :--- |
 | **M1** | Fondasi Konfigurasi, Lokalisasi 4 Bahasa & Stabilitas Core | `VERIFIED_DONE` | Persetujuan user (*Proceed*) |
-| **M2** | Engine "Stay-Active" & Multi-Mode UI Ala Microsoft Translator | `NEXT_UP` | M1 = `VERIFIED_DONE` |
-| **M3** | Dedicated TV Presentation Mode (75"+) | `LOCKED` | M2 = `VERIFIED_DONE` |
+| **M2** | Engine "Stay-Active" & Multi-Mode UI Ala Microsoft Translator | `VERIFIED_DONE` | M1 = `VERIFIED_DONE` |
+| **M3** | Dedicated TV Presentation Mode (75"+) | `NEXT_UP` | M2 = `VERIFIED_DONE` |
 | **M4** | Dual-Persona Settings & Manajemen Log/Ekspor | `LOCKED` | M3 = `VERIFIED_DONE` |
 | **M5** | Preset Profil Cepat & PIN Lock *(Backlog Fase 2)* | `DEFERRED_PHASE_2` | M4 = `VERIFIED_DONE` + Instruksi Fase 2 |
 
@@ -31,16 +31,16 @@
 - [x] Buat 4 kamus bahasa Pack URI (`en-US`, `id-ID`, `zh-CN`, `zh-TW`) + `src/utils/LocalizationManager.cs` + integrasi `App.xaml` & `MainWindow.xaml`
 - [x] **Verifikasi Gate M1 (`docs/VERIFICATION_GATES.md` G1.1 – G1.5)** lulus 100%
 
-### Milestone 2 (M2) — Status: `NEXT_UP`
-- [ ] Buat `src/models/ConversationEntry.cs`
-- [ ] Implementasikan `SessionFeed` (`Dispatcher`-safe), `CurrentStatus`, & `OperatorAlertMessage` di `Caption.cs` / `Translator.cs` / `TranslationTaskQueue.cs`
-- [ ] Pastikan perilaku *Stay-Active* saat hening & saat `LiveCaptions.exe` restart tidak menghapus `SessionFeed`
-- [ ] Bebaskan resize `MainWindow` untuk mode `Feed` dan `Split`
-- [ ] Buat 3 view percakapan: `ConversationFeedView.xaml`, `SplitConversationView.xaml`, `CompactBarView.xaml` + toolbar status di `CaptionPage.xaml`
-- [ ] Pastikan `OverlayWindow` bebas regresi
-- [ ] **Verifikasi Gate M2 (`docs/VERIFICATION_GATES.md` G2.1 – G2.5)** lulus 100%
+### Milestone 2 (M2) — Status: `VERIFIED_DONE`
+- [x] Buat `src/models/ConversationEntry.cs`
+- [x] Implementasikan `SessionFeed` (`Dispatcher`-safe), `CurrentStatus`, & `OperatorAlertMessage` di `Caption.cs` / `Translator.cs` / `TranslationTaskQueue.cs`
+- [x] Pastikan perilaku *Stay-Active* saat hening & saat `LiveCaptions.exe` restart tidak menghapus `SessionFeed`
+- [x] Bebaskan resize `MainWindow` untuk mode `Feed` dan `Split`
+- [x] Buat 3 view percakapan: `ConversationFeedView.xaml`, `SplitConversationView.xaml`, `CompactBarView.xaml` + toolbar status di `CaptionPage.xaml`
+- [x] Pastikan `OverlayWindow` bebas regresi
+- [x] **Verifikasi Gate M2 (`docs/VERIFICATION_GATES.md` G2.1 – G2.5)** lulus 100%
 
-### Milestone 3 (M3) — Status: `LOCKED`
+### Milestone 3 (M3) — Status: `NEXT_UP`
 - [ ] Tambahkan P/Invoke Multi-Monitor & Per-Monitor DPI di `src/apis/WindowsAPI.cs`
 - [ ] Buat `src/utils/MonitorManager.cs` dengan dukungan konversi DPI 4K & listener `DisplaySettingsChanged`
 - [ ] Buat `src/windows/PresentationWindow.xaml` (+ `.cs`) dengan Clean View, font hingga `140pt`, 3 tema High-Contrast, hierarki 3-warna, dan auto-hide toolbar single-screen
@@ -70,3 +70,9 @@
   - Lokalisasi & Bahasa: `"id-ID"` ditambahkan di seluruh 6 dictionary `SupportedLanguages` (uji live `Google` `tl=id-ID` lulus); 4 kamus bahasa (`en-US`, `id-ID`, `zh-CN`, `zh-TW`) berbasis Pack URI `/LiveCaptionsTranslator;component/...` serta `LocalizationManager` lulus uji runtime STA & Single-File Publish (`8.93 MB`).
   - Konfigurasi: `TvWindowState`, enum baru, dan properti `Setting` baru lulus uji backward-compatibility terhadap `setting.json` lama maupun nilai eksplisit `null`.
   - **Langkah Berikutnya**: **Milestone 2 (M2 — Engine "Stay-Active" & Multi-Mode UI Ala Microsoft Translator)** kini berstatus `NEXT_UP`.
+
+- **2026-12-11 (Milestone 2 Selesai & Terverifikasi — `VERIFIED_DONE`)**:
+  - Git commit checkpoint M1 tercatat di `613c401`.
+  - Engine *Stay-Active*: `ConversationEntry`, `Caption.SessionFeed` (`Dispatcher`-safe, maks 200 item), `CurrentStatus`, `LatestSessionTranslation`, dan `OperatorAlertMessage` telah diimplementasikan. Kalimat di layar tetap utuh saat hening (`Standby`) maupun saat `ClearContexts()` / `LiveCaptions.exe` restart, dan pesan `[ERROR]` / `[WARNING]` serta prefix `[xxx ms]` diisolasi dari `SessionFeed`.
+  - UI Fleksibel & 3 Mode: `MainWindow` mendukung resize bebas (min `420x160`) & Maximize; `CaptionPage` kini menjadi host status bar + Mode Switcher untuk [ConversationFeedView.xaml](file:///d:/realtime%20translator/src/views/modes/ConversationFeedView.xaml), [SplitConversationView.xaml](file:///d:/realtime%20translator/src/views/modes/SplitConversationView.xaml), dan [CompactBarView.xaml](file:///d:/realtime%20translator/src/views/modes/CompactBarView.xaml); `OverlayWindow` terverifikasi bebas regresi.
+  - **Langkah Berikutnya**: **Milestone 3 (M3 — Dedicated TV Presentation Mode 75"+)** kini berstatus `NEXT_UP`.

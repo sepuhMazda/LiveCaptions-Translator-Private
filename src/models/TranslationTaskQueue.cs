@@ -1,4 +1,7 @@
-﻿namespace LiveCaptionsTranslator.models
+using LiveCaptionsTranslator.utils;
+using LiveCaptionsTranslator.Utils;
+
+namespace LiveCaptionsTranslator.models
 {
     public class TranslationTaskQueue
     {
@@ -42,8 +45,16 @@
             output = translationTask.Task.Result;
             var translatedText = output.Item1;
 
-            // Log after translation.
+            // Log and update stay-active session feed after translation.
             bool isOverwrite = await Translator.IsOverwrite(translationTask.OriginalText);
+            bool isFinal = !string.IsNullOrEmpty(translationTask.OriginalText) &&
+                           Array.IndexOf(TextUtil.PUNC_EOS, translationTask.OriginalText[^1]) != -1;
+            Translator.Caption?.UpsertSessionEntry(
+                translationTask.OriginalText, translatedText, isOverwrite, isFinal);
+            if (Translator.Caption != null)
+                Translator.Caption.CurrentStatus =
+                    Translator.LogOnlyFlag ? TranslatorStatus.Paused : TranslatorStatus.Listening;
+
             if (!isOverwrite)
                 await Translator.AddContexts();
             await Translator.Log(translationTask.OriginalText, translatedText, isOverwrite);
