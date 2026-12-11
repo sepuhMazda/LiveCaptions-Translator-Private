@@ -91,4 +91,14 @@
     <sys:String x:Key="Loc.Split.Original">Teks Asli</sys:String>
     <sys:String x:Key="Loc.Split.Translation">Terjemahan</sys:String>
 
+    <sys:String x:Key="Loc.Profile.Section">Profil Cepat</sys:String>
+    <sys:String x:Key="Loc.Profile.SaveCurrent">Simpan Saat Ini</sys:String>
+    <sys:String x:Key="Loc.Profile.Applied">Profil diterapkan.</sys:String>
+    <sys:String x:Key="Loc.Pin.Title">Kunci PIN Power User</sys:String>
+    <sys:String x:Key="Loc.Pin.EnterPrompt">Masukkan 4 digit PIN untuk membuka Mode Power User:</sys:String>
+    <sys:String x:Key="Loc.Pin.SetPrompt">Masukkan 4 digit PIN baru:</sys:String>
+    <sys:String x:Key="Loc.Pin.SetBtn">Atur / Ubah PIN</sys:String>
+    <sys:String x:Key="Loc.Pin.RemoveBtn">Hapus PIN</sys:String>
+    <sys:String x:Key="Loc.Pin.Invalid">PIN harus 4 digit atau tidak cocok.</sys:String>
+
 </ResourceDictionary>

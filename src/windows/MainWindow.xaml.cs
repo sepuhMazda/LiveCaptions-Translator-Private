@@ -64,20 +64,26 @@ namespace LiveCaptionsTranslator
             TogglePresentationWindow();
         }
 
-        public void TogglePresentationWindow()
+        public void TogglePresentationWindow() =>
+            SetPresentationWindowOpen(!IsPresentationActive);
+
+        public void SetPresentationWindowOpen(bool open)
         {
-            if (PresentationWindow == null || !PresentationWindow.IsLoaded)
+            if (open)
             {
-                PresentationWindow = new PresentationWindow();
-                PresentationWindow.Closed += (_, _) =>
+                if (PresentationWindow == null || !PresentationWindow.IsLoaded)
                 {
-                    PresentationWindow = null;
-                    UpdateTvButtonVisual();
-                    PresentationStateChanged?.Invoke();
-                };
-                PresentationWindow.Show();
+                    PresentationWindow = new PresentationWindow();
+                    PresentationWindow.Closed += (_, _) =>
+                    {
+                        PresentationWindow = null;
+                        UpdateTvButtonVisual();
+                        PresentationStateChanged?.Invoke();
+                    };
+                    PresentationWindow.Show();
+                }
             }
-            else
+            else if (PresentationWindow != null)
             {
                 PresentationWindow.Close();
                 PresentationWindow = null;
@@ -93,15 +99,23 @@ namespace LiveCaptionsTranslator
                 icon.Filled = IsPresentationActive;
         }
 
-        private void OverlayModeButton_Click(object sender, RoutedEventArgs e)
-        {
-            var button = sender as Button;
-            var symbolIcon = button?.Icon as SymbolIcon;
+        private void OverlayModeButton_Click(object sender, RoutedEventArgs e) =>
+            SetOverlayWindowOpen(OverlayWindow == null);
 
-            if (OverlayWindow == null)
+        public void SetOverlayWindowOpen(bool open)
+        {
+            var symbolIcon = OverlayModeButton?.Icon as SymbolIcon;
+
+            if (open)
             {
-                symbolIcon.Symbol = SymbolRegular.ClosedCaption24;
-                symbolIcon.Filled = true;
+                if (OverlayWindow != null)
+                    return;
+
+                if (symbolIcon != null)
+                {
+                    symbolIcon.Symbol = SymbolRegular.ClosedCaption24;
+                    symbolIcon.Filled = true;
+                }
 
                 OverlayWindow = new OverlayWindow();
                 OverlayWindow.SizeChanged +=
@@ -124,10 +138,13 @@ namespace LiveCaptionsTranslator
 
                 OverlayWindow.Show();
             }
-            else
+            else if (OverlayWindow != null)
             {
-                symbolIcon.Symbol = SymbolRegular.ClosedCaptionOff24;
-                symbolIcon.Filled = false;
+                if (symbolIcon != null)
+                {
+                    symbolIcon.Symbol = SymbolRegular.ClosedCaptionOff24;
+                    symbolIcon.Filled = false;
+                }
 
                 switch (OverlayWindow.OnlyMode)
                 {
@@ -143,6 +160,14 @@ namespace LiveCaptionsTranslator
                 OverlayWindow.Close();
                 OverlayWindow = null;
             }
+        }
+
+        public void ApplyQuickProfileWindows(models.QuickProfile profile)
+        {
+            ToggleTopmost(profile.Topmost);
+            ShowLogCard(profile.CaptionLogEnabled);
+            SetPresentationWindowOpen(profile.OpenTvWindow);
+            SetOverlayWindowOpen(profile.OpenOverlayWindow);
         }
 
         private void LogOnlyButton_Click(object sender, RoutedEventArgs e)

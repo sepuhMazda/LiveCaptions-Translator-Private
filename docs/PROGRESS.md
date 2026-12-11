@@ -16,7 +16,7 @@
 | **M2** | Engine "Stay-Active" & Multi-Mode UI Ala Microsoft Translator | `VERIFIED_DONE` | M1 = `VERIFIED_DONE` |
 | **M3** | Dedicated TV Presentation Mode (75"+) | `VERIFIED_DONE` | M2 = `VERIFIED_DONE` |
 | **M4** | Dual-Persona Settings & Manajemen Log/Ekspor | `VERIFIED_DONE` | M3 = `VERIFIED_DONE` |
-| **M5** | Preset Profil Cepat & PIN Lock *(Backlog Fase 2)* | `NEXT_UP` | M4 = `VERIFIED_DONE` + Instruksi Fase 2 |
+| **M5** | Preset Profil Cepat & PIN Lock *(Backlog Fase 2)* | `VERIFIED_DONE` | M4 = `VERIFIED_DONE` + Instruksi Fase 2 |
 
 ---
 
@@ -53,6 +53,12 @@
 - [x] Tambahkan ekspor `.txt` dan `.srt` di `HistoryLogger.cs` & `src/pages/HistoryPage.xaml.cs`
 - [x] Lengkapi seluruh binding lokalisasi `{DynamicResource Loc.*}` di semua halaman
 - [x] **Verifikasi Gate M4 (`docs/VERIFICATION_GATES.md` G4.1 – G4.5)** lulus 100%
+
+### Milestone 5 (M5) — Status: `VERIFIED_DONE`
+- [x] Buat `src/models/QuickProfile.cs` dengan 3 preset bawaan (`Seminar / TV 75+`, `Meeting Harian`, `Nonton / Overlay`) & dukungan profil kustom
+- [x] Implementasikan `ApplyQuickProfile`, `SaveCurrentAsProfile`, & hashing SHA-256 4-digit PIN Power User di `src/models/Setting.cs`
+- [x] Tambahkan kontrol `ApplyQuickProfileWindows` di `MainWindow.xaml.cs` dan UI Quick Profiles + PIN Lock dialog di `SettingPage.xaml` (+ `.cs`) + lokalisasi 4 bahasa
+- [x] **Verifikasi Gate M5 (`docs/VERIFICATION_GATES.md` G5.1 – G5.3)** lulus 100%
 
 ---
 
@@ -91,3 +97,10 @@
   - Lokalisasi Menyeluruh: Seluruh 4 bahasa (`en-US`, `id-ID`, `zh-CN`, `zh-TW`) memiliki 78 key identik (`diff=0`) di seluruh halaman.
   - Build & Publish CI: `dotnet format --verify-no-changes` dan single-file publish `win-x64` (`8.99 MB`) + `win-arm64` (`8.78 MB`) lulus dengan 0 Error.
   - **Langkah Berikutnya**: Seluruh Milestone utama (**M1–M4**) selesai dan terverifikasi; **M5 (Quick Profile Presets & PIN Lock)** siap dikerjakan jika pengguna menginstruksikan Fase 2.
+
+- **2026-12-11 (Milestone 5 Selesai & Terverifikasi — `VERIFIED_DONE`, Fase 2 Tuntas)**:
+  - Git commit checkpoint M4 tercatat di `2beabc1`.
+  - Preset Profil Cepat: [QuickProfile.cs](file:///d:/realtime%20translator/src/models/QuickProfile.cs) menyediakan 3 preset 1-klik (`"Seminar / TV 75+"`, `"Meeting Harian"`, `"Nonton / Overlay"`) + fitur simpan profil kustom di [SettingPage.xaml](file:///d:/realtime%20translator/src/pages/SettingPage.xaml) dan orkestrasi jendela TV/Overlay di [MainWindow.xaml.cs](file:///d:/realtime%20translator/src/windows/MainWindow.xaml.cs).
+  - PIN Lock Power User: [Setting.cs](file:///d:/realtime%20translator/src/models/Setting.cs) memvalidasi PIN 4 digit, menyimpannya dalam bentuk hash SHA-256 (tanpa plaintext di `setting.json`), serta memverifikasi PIN lewat dialog di [SettingPage.xaml.cs](file:///d:/realtime%20translator/src/pages/SettingPage.xaml.cs) sebelum membuka Power User Mode.
+  - Verifikasi & Publish: 87 key di 4 kamus bahasa sinkron (`diff=0`), 9 skenario uji `VerifyM5` lulus, `dotnet format --verify-no-changes` lulus, dan single-file publish `win-x64` (`9.00 MB`) + `win-arm64` (`8.79 MB`) lulus dengan 0 Error.
+  - **Status Akhir**: Seluruh roadmap **M1–M5** tuntas dan terverifikasi 100%.

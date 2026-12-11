@@ -94,4 +94,14 @@ Jalankan perintah berikut secara berurutan di PowerShell dari root repositori (`
 - [x] **G4.4 — Ekspor Multi-Format UTF-8 (`CSV`, `TXT`, `SRT`)**:
   - Ekspor data percakapan yang memuat karakter Bahasa Indonesia dan Mandarin (`zh-CN` / `zh-TW`) ke `.csv`, `.txt`, dan `.srt` → ketiga file terbentuk valid, ber-encoding UTF-8 bersih tanpa karakter rusak, dan format timestamp `.srt` valid.
 - [x] **G4.5 — Audit UI 4 Bahasa Menyeluruh**:
-  - Ganti bahasa UI secara berurutan ke `en-US`, `id-ID`, `zh-CN`, dan `zh-TW`, lalu buka `CaptionPage`, `PresentationWindow`, `SettingPage`, `HistoryPage`, dan `InfoPage` → seluruh 78 key di 4 kamus sinkron (`diff=0`) tanpa crash atau resource hilang.
+  - Ganti bahasa UI secara berurutan ke `en-US`, `id-ID`, `zh-CN`, dan `zh-TW`, lalu buka `CaptionPage`, `PresentationWindow`, `SettingPage`, `HistoryPage`, dan `InfoPage` → seluruh 87 key di 4 kamus sinkron (`diff=0`) tanpa crash atau resource hilang.
+
+---
+
+## Gate Verifikasi M5 — Preset Profil Cepat & PIN Lock Opsional (Fase 2)
+
+- [x] **G5.1 — Gate Umum Lulus**: Format CI (`--verify-no-changes`), Build Release (`0 Error`), dan Single-File Publish `win-x64` + `win-arm64` sukses.
+- [x] **G5.2 — Preset Profil Cepat (*Quick Profiles*)**:
+  - 3 profil bawaan (`"Seminar / TV 75+"`, `"Meeting Harian"`, `"Nonton / Overlay"`) otomatis tersedia pada `setting.json` lama maupun baru, dan menerapkan mode tampilan + jendela TV/Overlay dalam 1 klik, serta mendukung simpan profil kustom.
+- [x] **G5.3 — Proteksi PIN 4 Digit Power User**:
+  - PIN non-4-digit ditolak (`ArgumentException`), PIN disimpan dalam bentuk hash SHA-256 (tanpa plaintext di `setting.json`), verifikasi benar/salah akurat, dan opsi hapus PIN bekerja bersih.

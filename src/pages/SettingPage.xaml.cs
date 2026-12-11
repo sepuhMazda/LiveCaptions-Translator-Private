@@ -53,6 +53,7 @@ namespace LiveCaptionsTranslator
                 {
                     ViewModeBox.SelectedIndex = Math.Clamp((int)Translator.Setting.ViewMode, 0, 2);
                     TvThemeBox.SelectedIndex = Math.Clamp((int)Translator.Setting.TvWindow.Theme, 0, 2);
+                    PowerUserSwitch.IsChecked = Translator.Setting.IsPowerUserMode;
                 }
 
                 RefreshMonitorList();
@@ -235,6 +236,120 @@ namespace LiveCaptionsTranslator
             {
                 SnackbarHost.Show("[ERROR]", ex.Message, SnackbarType.Error, timeout: 3, closeButton: true);
             }
+        }
+
+        private void ApplyProfileButton_Click(object sender, RoutedEventArgs e)
+        {
+            if (Translator.Setting == null || sender is not FrameworkElement { Tag: QuickProfile profile })
+                return;
+
+            Translator.Setting.ApplyQuickProfile(profile);
+            (Application.Current.MainWindow as MainWindow)?.ApplyQuickProfileWindows(profile);
+            RefreshControlsState();
+
+            string msg = Application.Current?.TryFindResource("Loc.Profile.Applied") as string ?? "Profile applied.";
+            SnackbarHost.Show(profile.Name, msg, SnackbarType.Success);
+        }
+
+        private void SaveProfileButton_Click(object sender, RoutedEventArgs e)
+        {
+            if (Translator.Setting == null || string.IsNullOrWhiteSpace(NewProfileNameBox.Text))
+                return;
+
+            Translator.Setting.SaveCurrentAsProfile(NewProfileNameBox.Text);
+            NewProfileNameBox.Text = string.Empty;
+            ProfilesItemsControl.ItemsSource = null;
+            ProfilesItemsControl.ItemsSource = Translator.Setting.Profiles;
+        }
+
+        private async void PowerUserSwitch_Checked(object sender, RoutedEventArgs e)
+        {
+            if (isInitializing || Translator.Setting == null)
+                return;
+
+            if (Translator.Setting.HasPowerUserPin)
+            {
+                string prompt = Application.Current?.TryFindResource("Loc.Pin.EnterPrompt") as string
+                                ?? "Enter 4-digit PIN:";
+                string? entered = await PromptPinDialogAsync(prompt);
+                if (!Translator.Setting.VerifyPowerUserPin(entered))
+                {
+                    isInitializing = true;
+                    PowerUserSwitch.IsChecked = false;
+                    isInitializing = false;
+                    string err = Application.Current?.TryFindResource("Loc.Pin.Invalid") as string
+                                 ?? "Invalid PIN.";
+                    SnackbarHost.Show("[ERROR]", err, SnackbarType.Error);
+                    return;
+                }
+            }
+
+            Translator.Setting.IsPowerUserMode = true;
+        }
+
+        private void PowerUserSwitch_Unchecked(object sender, RoutedEventArgs e)
+        {
+            if (isInitializing || Translator.Setting == null)
+                return;
+            Translator.Setting.IsPowerUserMode = false;
+        }
+
+        private async void SetPinButton_Click(object sender, RoutedEventArgs e)
+        {
+            if (Translator.Setting == null)
+                return;
+
+            string prompt = Application.Current?.TryFindResource("Loc.Pin.SetPrompt") as string
+                            ?? "Enter a new 4-digit PIN:";
+            string? pin = await PromptPinDialogAsync(prompt);
+            if (pin == null)
+                return;
+
+            try
+            {
+                Translator.Setting.SetPowerUserPin(pin);
+                SnackbarHost.Show("OK", Application.Current?.TryFindResource("Loc.Pin.Title") as string ?? "PIN", SnackbarType.Success);
+            }
+            catch
+            {
+                string err = Application.Current?.TryFindResource("Loc.Pin.Invalid") as string
+                             ?? "PIN must be 4 digits.";
+                SnackbarHost.Show("[ERROR]", err, SnackbarType.Error);
+            }
+        }
+
+        private void RemovePinButton_Click(object sender, RoutedEventArgs e)
+        {
+            Translator.Setting?.SetPowerUserPin(null);
+        }
+
+        private static async Task<string?> PromptPinDialogAsync(string promptText)
+        {
+            var host = (Application.Current.MainWindow as MainWindow)?.DialogHostContainer;
+            if (host == null)
+                return null;
+
+            var pinBox = new Wpf.Ui.Controls.PasswordBox { MaxLength = 4, Margin = new Thickness(0, 8, 0, 0) };
+            var panel = new StackPanel();
+            panel.Children.Add(new System.Windows.Controls.TextBlock { Text = promptText, TextWrapping = TextWrapping.Wrap });
+            panel.Children.Add(pinBox);
+
+            var dialog = new ContentDialog
+            {
+                Title = Application.Current?.TryFindResource("Loc.Pin.Title") as string ?? "PIN",
+                Content = panel,
+                PrimaryButtonText = Application.Current?.TryFindResource("Loc.Common.Yes") as string ?? "OK",
+                CloseButtonText = Application.Current?.TryFindResource("Loc.Common.No") as string ?? "Cancel",
+                DefaultButton = ContentDialogButton.Primary,
+                DialogHost = host,
+                Padding = new Thickness(8, 4, 8, 8)
+            };
+
+            host.Visibility = Visibility.Visible;
+            var result = await dialog.ShowAsync();
+            host.Visibility = Visibility.Collapsed;
+
+            return result == ContentDialogResult.Primary ? pinBox.Password : null;
         }
 
         public void LoadAPISetting()

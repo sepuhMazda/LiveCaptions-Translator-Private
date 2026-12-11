@@ -14,6 +14,35 @@
     <ScrollViewer Padding="14,10,18,16" VerticalScrollBarVisibility="Auto">
         <StackPanel Orientation="Vertical">
 
+            <!-- Quick Profiles (1-Click Presets) -->
+            <TextBlock
+                Margin="2,0,0,8"
+                FontSize="13"
+                FontWeight="SemiBold"
+                Opacity="0.75"
+                Text="{DynamicResource Loc.Profile.Section}" />
+
+            <ItemsControl
+                x:Name="ProfilesItemsControl"
+                Margin="0,0,0,14"
+                ItemsSource="{Binding Profiles}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <WrapPanel />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <ui:Button
+                            Margin="0,0,8,6"
+                            Appearance="Secondary"
+                            Click="ApplyProfileButton_Click"
+                            Content="{Binding Name}"
+                            Tag="{Binding}" />
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
             <!-- Simple Mode Section (Always Visible) -->
             <TextBlock
                 Margin="2,0,0,8"
@@ -157,7 +186,8 @@
                 </ui:CardControl.Header>
                 <ui:ToggleSwitch
                     x:Name="PowerUserSwitch"
-                    IsChecked="{Binding IsPowerUserMode, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                    Checked="PowerUserSwitch_Checked"
+                    Unchecked="PowerUserSwitch_Unchecked" />
             </ui:CardControl>
 
             <!-- Power User Section -->
@@ -312,6 +342,39 @@
                             Margin="6,0,0,0"
                             Click="ResetDbFolder_Click"
                             Content="{DynamicResource Loc.Setting.ResetDefault}" />
+                    </StackPanel>
+                </ui:CardControl>
+
+                <ui:CardControl Margin="0,0,0,8">
+                    <ui:CardControl.Header>
+                        <TextBlock VerticalAlignment="Center" Text="{DynamicResource Loc.Profile.Section}" />
+                    </ui:CardControl.Header>
+                    <StackPanel Orientation="Horizontal">
+                        <ui:TextBox
+                            x:Name="NewProfileNameBox"
+                            Width="150"
+                            PlaceholderText="Profile name" />
+                        <ui:Button
+                            Margin="6,0,0,0"
+                            Click="SaveProfileButton_Click"
+                            Content="{DynamicResource Loc.Profile.SaveCurrent}" />
+                    </StackPanel>
+                </ui:CardControl>
+
+                <ui:CardControl Margin="0,0,0,8">
+                    <ui:CardControl.Header>
+                        <TextBlock VerticalAlignment="Center" Text="{DynamicResource Loc.Pin.Title}" />
+                    </ui:CardControl.Header>
+                    <StackPanel Orientation="Horizontal">
+                        <ui:Button
+                            Click="SetPinButton_Click"
+                            Content="{DynamicResource Loc.Pin.SetBtn}" />
+                        <ui:Button
+                            x:Name="RemovePinButton"
+                            Margin="6,0,0,0"
+                            Click="RemovePinButton_Click"
+                            Content="{DynamicResource Loc.Pin.RemoveBtn}"
+                            IsEnabled="{Binding HasPowerUserPin}" />
                     </StackPanel>
                 </ui:CardControl>
             </StackPanel>

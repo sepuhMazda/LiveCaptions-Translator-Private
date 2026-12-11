@@ -91,4 +91,14 @@
     <sys:String x:Key="Loc.Split.Original">原文</sys:String>
     <sys:String x:Key="Loc.Split.Translation">譯文</sys:String>
 
+    <sys:String x:Key="Loc.Profile.Section">快速設定檔</sys:String>
+    <sys:String x:Key="Loc.Profile.SaveCurrent">儲存目前設定</sys:String>
+    <sys:String x:Key="Loc.Profile.Applied">已套用設定檔。</sys:String>
+    <sys:String x:Key="Loc.Pin.Title">進階模式 PIN 鎖</sys:String>
+    <sys:String x:Key="Loc.Pin.EnterPrompt">請輸入 4 位數 PIN 碼以解鎖進階使用者模式：</sys:String>
+    <sys:String x:Key="Loc.Pin.SetPrompt">請輸入新的 4 位數 PIN 碼：</sys:String>
+    <sys:String x:Key="Loc.Pin.SetBtn">設定 / 變更 PIN</sys:String>
+    <sys:String x:Key="Loc.Pin.RemoveBtn">移除 PIN</sys:String>
+    <sys:String x:Key="Loc.Pin.Invalid">PIN 必須為 4 位數字或不符合。</sys:String>
+
 </ResourceDictionary>

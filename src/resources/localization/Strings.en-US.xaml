@@ -91,4 +91,14 @@
     <sys:String x:Key="Loc.Split.Original">Original</sys:String>
     <sys:String x:Key="Loc.Split.Translation">Translation</sys:String>
 
+    <sys:String x:Key="Loc.Profile.Section">Quick Profiles</sys:String>
+    <sys:String x:Key="Loc.Profile.SaveCurrent">Save Current</sys:String>
+    <sys:String x:Key="Loc.Profile.Applied">Profile applied.</sys:String>
+    <sys:String x:Key="Loc.Pin.Title">Power User PIN Lock</sys:String>
+    <sys:String x:Key="Loc.Pin.EnterPrompt">Enter 4-digit PIN to unlock Power User mode:</sys:String>
+    <sys:String x:Key="Loc.Pin.SetPrompt">Enter a new 4-digit PIN:</sys:String>
+    <sys:String x:Key="Loc.Pin.SetBtn">Set / Change PIN</sys:String>
+    <sys:String x:Key="Loc.Pin.RemoveBtn">Remove PIN</sys:String>
+    <sys:String x:Key="Loc.Pin.Invalid">PIN must be 4 digits or did not match.</sys:String>
+
 </ResourceDictionary>
