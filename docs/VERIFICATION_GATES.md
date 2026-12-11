@@ -1,0 +1,97 @@
+# VERIFICATION_GATES.md — Standar Pengujian & Exit Criteria
+
+Sebuah Milestone **DILARANG** ditandai selesai (`VERIFIED_DONE`) sebelum **Gate Umum** dan **Gate Spesifik Milestone** terkait dijalankan serta lulus tanpa pengecualian.
+
+---
+
+## Gate Umum (Wajib Lulus di Akhir SETIAP Milestone M1, M2, M3, M4)
+
+Jalankan perintah berikut secara berurutan di PowerShell dari root repositori (`d:\realtime translator`):
+
+1. **Format Kode Sesuai Standar CI**:
+   ```powershell
+   dotnet format ./LiveCaptionsTranslator.csproj
+   dotnet format ./LiveCaptionsTranslator.csproj --verify-no-changes --verbosity diagnostic
+   ```
+   *Syarat Lulus*: Exit code `0` (tidak ada pelanggaran whitespace/format yang akan menggagalkan GitHub Actions).
+
+2. **Kompilasi Debug & Release**:
+   ```powershell
+   dotnet build ./LiveCaptionsTranslator.csproj -c Release
+   ```
+   *Syarat Lulus*: **0 Error**.
+
+3. **Verifikasi Single-File Publish (Mencegah Regresi Pack URI / Resource)**:
+   ```powershell
+   dotnet publish ./LiveCaptionsTranslator.csproj -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o ./publish/verify-x64
+   ```
+   *Syarat Lulus*: Exit code `0` dan file `./publish/verify-x64/LiveCaptionsTranslator.exe` terbentuk tanpa error (hapus folder `./publish` setelah selesai uji agar workspace tetap bersih).
+
+4. **Audit Kepatuhan Ponytail (`ponytail-review`)**:
+   - Tinjau seluruh `git diff` pada Milestone terkait menggunakan aturan skill **`ponytail-review`** (*correct, safe, holds under load, tested, fast, lean*).
+   - *Syarat Lulus*: Tidak ada temuan kategori **Must fix** maupun bloat/abstraksi wrapper/paket NuGet baru yang melanggar prinsip Ponytail.
+
+---
+
+## Gate Verifikasi M1 — Fondasi, Lokalisasi 4 Bahasa & Stabilitas Core
+
+- [x] **G1.1 — Gate Umum Lulus**: Format CI, Build Release, dan Single-File Publish sukses (`0 Error`).
+- [x] **G1.2 — Kompatibilitas `setting.json`**:
+  - Uji memuat `setting.json` format lama (tanpa properti baru) → aplikasi menyala tanpa `NullReferenceException` / `JsonException` dan mengisi nilai default dengan benar.
+  - Uji menyala tanpa `setting.json` → file baru terbentuk otomatis dengan skema lengkap.
+- [x] **G1.3 — Lokalisasi Live 4 Bahasa**:
+  - Panggil `LocalizationManager.ApplyLanguage` untuk `"en-US"`, `"id-ID"`, `"zh-CN"`, dan `"zh-TW"` saat runtime → seluruh resource key ter-resolve tanpa string kosong atau crash Pack URI (termasuk saat dijalankan dari hasil *Single-File Publish*).
+- [x] **G1.4 — Pemetaan Bahasa Target `id-ID`**:
+  - Verifikasi melalui inspeksi/uji bahwa `"id-ID"` tersedia di seluruh 6 dictionary `SupportedLanguages` (`TranslateAPIConfig`, `DeepLConfig`, `YoudaoConfig`, `MTranServerConfig`, `BaiduConfig`, `LibreTranslateConfig`) dan terjemahan uji ke `id-ID` berhasil berjalan.
+- [x] **G1.5 — Verifikasi Thread-Safety & Idle CPU**:
+  - Tidak ada lagi pemanggilan `client.DefaultRequestHeaders.Clear()` di `src/apis/TranslateAPI.cs`.
+  - Saat aplikasi menyala dalam keadaan hening (belum ada teks di `LiveCaptions`), pemakaian CPU proses berada pada kondisi idle normal (< 2%).
+
+---
+
+## Gate Verifikasi M2 — Engine "Stay-Active" & Multi-Mode UI
+
+- [ ] **G2.1 — Gate Umum Lulus**: Format CI, Build Release, dan Single-File Publish sukses (`0 Error`).
+- [ ] **G2.2 — Uji Ketahanan Stay-Active Saat Hening**:
+  - Terjemahkan minimal 3–5 kalimat sehingga tampil di `SessionFeed`, lalu biarkan hening tanpa suara → status berpindah ke `Standby`, dan **seluruh kalimat beserta terjemahan terakhir tetap tampil utuh di layar** (tidak terhapus atau blank), lalu otomatis lanjut menerjemahkan kalimat berikutnya ketika suara kembali muncul.
+- [ ] **G2.3 — Uji Pemulihan Restart `LiveCaptions.exe`**:
+  - Hentikan proses `LiveCaptions.exe` saat aplikasi berjalan → aplikasi otomatis menyalakan ulang `LiveCaptions.exe`, tidak crash, dan **daftar percakapan di `SessionFeed` tidak hilang**.
+- [ ] **G2.4 — Isolasi Pesan Error Teknis**:
+  - Simulasikan kegagalan jaringan/API → pesan error hanya muncul pada indikator/notifikasi operator (`OperatorAlertMessage` / `Snackbar`), tidak mengotori item percakapan di `SessionFeed`.
+- [ ] **G2.5 — Fungsi 3 Mode Percakapan & Resize Bebas**:
+  - Berpindah antara `Conversation Feed`, `Split View`, dan `Compact Bar` berjalan mulus tanpa kehilangan data percakapan sesi aktif.
+  - Pada mode `Feed` dan `Split`, jendela bebas di-*resize* ke ukuran portrait (lebar `420px+`), landscape, maupun *Maximized*.
+  - *Smart Auto-Scroll* bekerja: menggulir otomatis saat berada di bawah, dan menahan posisi ketika user menggulir ke atas membaca kalimat lama.
+  - `OverlayWindow` tetap tampil dan memperbarui subtitle secara normal.
+
+---
+
+## Gate Verifikasi M3 — Dedicated TV Presentation Mode (75"+)
+
+- [ ] **G3.1 — Gate Umum Lulus**: Format CI, Build Release, dan Single-File Publish sukses (`0 Error`).
+- [ ] **G3.2 — Akurasi Multi-Monitor & Skala DPI 4K**:
+  - `MonitorManager` berhasil mendeteksi monitor yang terpasang melalui Win32 API (tanpa WinForms).
+  - Saat `PresentationWindow` dibuka pada monitor target (baik monitor kedua maupun monitor tunggal dengan scaling 125%–250%), jendela tepat memenuhi 100% layar penuh tanpa offset atau terpotong.
+- [ ] **G3.3 — Clean View & Isolasi Audiens TV**:
+  - Layar `PresentationWindow` sama sekali tidak menampilkan titlebar, border jendela, menu navigasi, prefix latensi `[xxx ms]`, ataupun pesan `[ERROR]` / `[WARNING]` saat koneksi API terputus.
+- [ ] **G3.4 — Keterbacaan Jarak Jauh & Hierarki 3-Warna**:
+  - Ukuran font TV dapat diatur secara *live* dari `32pt` hingga `140pt` (beserta mode `AutoScale4K`).
+  - Ketiga preset tema High-Contrast (`PureBlack`, `DeepNavy`, `HighContrastGold`) menampilkan perbedaan warna yang tegas antara **Kalimat Aktif**, **Kalimat Riwayat (redup)**, dan **Teks Bahasa Asli**, serta opsi sembunyikan teks asli bekerja instan.
+- [ ] **G3.5 — Auto-Hide Single-Screen & Fallback HDMI**:
+  - Kursor mouse dan mini-toolbar pada `PresentationWindow` otomatis bersembunyi setelah 2.5 detik tanpa gerakan mouse, dan tombol `Esc` / `F11` keluar dari mode fullscreen dengan aman.
+
+---
+
+## Gate Verifikasi M4 — Dual-Persona Settings & Manajemen Log/Ekspor (Final Release Gate)
+
+- [ ] **G4.1 — Gate Umum Lulus**: Format CI, Build Release, dan Single-File Publish untuk `win-x64` dan `win-arm64` sukses (`0 Error`).
+- [ ] **G4.2 — Alur Kerja Power User → Simple Mode ("Tinggal Pakai")**:
+  - Pada keadaan default (`IsPowerUserMode = false`), halaman Setting hanya menampilkan kontrol dasar yang bersih (Bahasa UI, Bahasa Target, Mode Tampilan, Pengaturan TV).
+  - Saat `IsPowerUserMode = true`, seluruh pengaturan API, Prompt, Interval, Context, kontrol `LiveCaptions`, dan Lokasi Database muncul.
+  - Saat Power User mengatur API khusus lalu mengembalikan `IsPowerUserMode = false` dan me-*restart* aplikasi, konfigurasi API tersebut **tetap aktif bekerja** sementara tampilan Setting tetap berada pada mode bersih (Simple Mode).
+- [ ] **G4.3 — Pemindahan Lokasi Database SQLite Tanpa File Lock**:
+  - Ubah `DatabaseDirectory` ke folder baru → koneksi lama tertutup bersih (`ClearPool`), file `translation_history.db` terbentuk/tersalin di folder baru tanpa `IOException` (*file in use*), terjemahan baru tercatat di lokasi baru, dan lokasi tetap bertahan setelah *restart* aplikasi.
+- [ ] **G4.4 — Ekspor Multi-Format UTF-8 (`CSV`, `TXT`, `SRT`)**:
+  - Ekspor data percakapan yang memuat karakter Bahasa Indonesia dan Mandarin (`zh-CN` / `zh-TW`) ke `.csv`, `.txt`, dan `.srt` → ketiga file terbentuk valid, ber-encoding UTF-8 bersih tanpa karakter rusak, dan format timestamp `.srt` valid.
+- [ ] **G4.5 — Audit UI 4 Bahasa Menyeluruh**:
+  - Ganti bahasa UI secara berurutan ke `en-US`, `id-ID`, `zh-CN`, dan `zh-TW`, lalu buka `CaptionPage` (3 mode), `PresentationWindow`, `SettingPage` (Simple & Power User), `HistoryPage`, dan `InfoPage` → seluruh label telah terlokalisasi tanpa ada key `{DynamicResource}` yang kosong/hilang.

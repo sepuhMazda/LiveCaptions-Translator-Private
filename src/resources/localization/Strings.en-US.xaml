@@ -1,0 +1,44 @@
+<ResourceDictionary
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:sys="clr-namespace:System;assembly=mscorlib">
+
+    <sys:String x:Key="Loc.Main.Title">LiveCaptions Translator</sys:String>
+    <sys:String x:Key="Loc.Nav.Caption">Caption</sys:String>
+    <sys:String x:Key="Loc.Nav.Setting">Setting</sys:String>
+    <sys:String x:Key="Loc.Nav.History">History</sys:String>
+    <sys:String x:Key="Loc.Nav.Info">Info</sys:String>
+
+    <sys:String x:Key="Loc.Main.LogCards">Log Cards of Captions</sys:String>
+    <sys:String x:Key="Loc.Main.PauseTranslation">Pause Translation (Log Only)</sys:String>
+    <sys:String x:Key="Loc.Main.OverlayWindow">Overlay Window</sys:String>
+    <sys:String x:Key="Loc.Main.AlwaysOnTop">Always on Top</sys:String>
+
+    <sys:String x:Key="Loc.Status.Listening">Listening</sys:String>
+    <sys:String x:Key="Loc.Status.Translating">Translating</sys:String>
+    <sys:String x:Key="Loc.Status.Standby">Standby</sys:String>
+    <sys:String x:Key="Loc.Status.Paused">Paused</sys:String>
+    <sys:String x:Key="Loc.Status.Reconnecting">Reconnecting</sys:String>
+
+    <sys:String x:Key="Loc.Mode.Feed">Feed</sys:String>
+    <sys:String x:Key="Loc.Mode.Split">Split</sys:String>
+    <sys:String x:Key="Loc.Mode.Compact">Compact</sys:String>
+
+    <sys:String x:Key="Loc.Tv.Launch">TV Mode</sys:String>
+    <sys:String x:Key="Loc.Tv.LiveBadge">LIVE ON TV</sys:String>
+    <sys:String x:Key="Loc.Tv.Exit">Exit TV</sys:String>
+
+    <sys:String x:Key="Loc.Setting.Language">App Language</sys:String>
+    <sys:String x:Key="Loc.Setting.TargetLanguage">Target Language</sys:String>
+    <sys:String x:Key="Loc.Setting.ViewMode">Conversation Mode</sys:String>
+    <sys:String x:Key="Loc.Setting.PowerUserMode">Power User Mode</sys:String>
+    <sys:String x:Key="Loc.Setting.DatabasePath">Logs Storage Folder</sys:String>
+
+    <sys:String x:Key="Loc.Common.Clear">Clear</sys:String>
+    <sys:String x:Key="Loc.Common.Copy">Copy</sys:String>
+    <sys:String x:Key="Loc.Common.Copied">Copied.</sys:String>
+    <sys:String x:Key="Loc.Common.Export">Export</sys:String>
+    <sys:String x:Key="Loc.Common.Yes">Yes</sys:String>
+    <sys:String x:Key="Loc.Common.No">No</sys:String>
+
+</ResourceDictionary>

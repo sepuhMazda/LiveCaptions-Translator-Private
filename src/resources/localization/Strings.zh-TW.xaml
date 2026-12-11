@@ -1,0 +1,44 @@
+<ResourceDictionary
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:sys="clr-namespace:System;assembly=mscorlib">
+
+    <sys:String x:Key="Loc.Main.Title">LiveCaptions Translator</sys:String>
+    <sys:String x:Key="Loc.Nav.Caption">字幕</sys:String>
+    <sys:String x:Key="Loc.Nav.Setting">設定</sys:String>
+    <sys:String x:Key="Loc.Nav.History">歷史</sys:String>
+    <sys:String x:Key="Loc.Nav.Info">資訊</sys:String>
+
+    <sys:String x:Key="Loc.Main.LogCards">字幕記錄卡片</sys:String>
+    <sys:String x:Key="Loc.Main.PauseTranslation">暫停翻譯（僅記錄）</sys:String>
+    <sys:String x:Key="Loc.Main.OverlayWindow">懸浮字幕視窗</sys:String>
+    <sys:String x:Key="Loc.Main.AlwaysOnTop">視窗置頂</sys:String>
+
+    <sys:String x:Key="Loc.Status.Listening">正在聆聽</sys:String>
+    <sys:String x:Key="Loc.Status.Translating">正在翻譯</sys:String>
+    <sys:String x:Key="Loc.Status.Standby">待機保持</sys:String>
+    <sys:String x:Key="Loc.Status.Paused">已暫停</sys:String>
+    <sys:String x:Key="Loc.Status.Reconnecting">正在重連</sys:String>
+
+    <sys:String x:Key="Loc.Mode.Feed">對話流</sys:String>
+    <sys:String x:Key="Loc.Mode.Split">分割檢視</sys:String>
+    <sys:String x:Key="Loc.Mode.Compact">精簡</sys:String>
+
+    <sys:String x:Key="Loc.Tv.Launch">電視模式</sys:String>
+    <sys:String x:Key="Loc.Tv.LiveBadge">電視投影中</sys:String>
+    <sys:String x:Key="Loc.Tv.Exit">退出電視</sys:String>
+
+    <sys:String x:Key="Loc.Setting.Language">介面語言</sys:String>
+    <sys:String x:Key="Loc.Setting.TargetLanguage">目標語言</sys:String>
+    <sys:String x:Key="Loc.Setting.ViewMode">對話檢視模式</sys:String>
+    <sys:String x:Key="Loc.Setting.PowerUserMode">進階使用者模式</sys:String>
+    <sys:String x:Key="Loc.Setting.DatabasePath">記錄儲存資料夾</sys:String>
+
+    <sys:String x:Key="Loc.Common.Clear">清除</sys:String>
+    <sys:String x:Key="Loc.Common.Copy">複製</sys:String>
+    <sys:String x:Key="Loc.Common.Copied">已複製。</sys:String>
+    <sys:String x:Key="Loc.Common.Export">匯出</sys:String>
+    <sys:String x:Key="Loc.Common.Yes">是</sys:String>
+    <sys:String x:Key="Loc.Common.No">否</sys:String>
+
+</ResourceDictionary>

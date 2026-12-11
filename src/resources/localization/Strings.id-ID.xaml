@@ -1,0 +1,44 @@
+<ResourceDictionary
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:sys="clr-namespace:System;assembly=mscorlib">
+
+    <sys:String x:Key="Loc.Main.Title">LiveCaptions Translator</sys:String>
+    <sys:String x:Key="Loc.Nav.Caption">Teks</sys:String>
+    <sys:String x:Key="Loc.Nav.Setting">Pengaturan</sys:String>
+    <sys:String x:Key="Loc.Nav.History">Riwayat</sys:String>
+    <sys:String x:Key="Loc.Nav.Info">Info</sys:String>
+
+    <sys:String x:Key="Loc.Main.LogCards">Kartu Riwayat Teks</sys:String>
+    <sys:String x:Key="Loc.Main.PauseTranslation">Jeda Terjemahan (Catat Saja)</sys:String>
+    <sys:String x:Key="Loc.Main.OverlayWindow">Jendela Overlay</sys:String>
+    <sys:String x:Key="Loc.Main.AlwaysOnTop">Selalu di Atas</sys:String>
+
+    <sys:String x:Key="Loc.Status.Listening">Mendengarkan</sys:String>
+    <sys:String x:Key="Loc.Status.Translating">Menerjemahkan</sys:String>
+    <sys:String x:Key="Loc.Status.Standby">Siaga</sys:String>
+    <sys:String x:Key="Loc.Status.Paused">Dijeda</sys:String>
+    <sys:String x:Key="Loc.Status.Reconnecting">Menghubungkan Ulang</sys:String>
+
+    <sys:String x:Key="Loc.Mode.Feed">Percakapan</sys:String>
+    <sys:String x:Key="Loc.Mode.Split">Belah Layar</sys:String>
+    <sys:String x:Key="Loc.Mode.Compact">Ringkas</sys:String>
+
+    <sys:String x:Key="Loc.Tv.Launch">Mode TV</sys:String>
+    <sys:String x:Key="Loc.Tv.LiveBadge">TAYANG DI TV</sys:String>
+    <sys:String x:Key="Loc.Tv.Exit">Tutup TV</sys:String>
+
+    <sys:String x:Key="Loc.Setting.Language">Bahasa Aplikasi</sys:String>
+    <sys:String x:Key="Loc.Setting.TargetLanguage">Bahasa Tujuan</sys:String>
+    <sys:String x:Key="Loc.Setting.ViewMode">Mode Percakapan</sys:String>
+    <sys:String x:Key="Loc.Setting.PowerUserMode">Mode Power User</sys:String>
+    <sys:String x:Key="Loc.Setting.DatabasePath">Folder Penyimpanan Log</sys:String>
+
+    <sys:String x:Key="Loc.Common.Clear">Bersihkan</sys:String>
+    <sys:String x:Key="Loc.Common.Copy">Salin</sys:String>
+    <sys:String x:Key="Loc.Common.Copied">Tersalin.</sys:String>
+    <sys:String x:Key="Loc.Common.Export">Ekspor</sys:String>
+    <sys:String x:Key="Loc.Common.Yes">Ya</sys:String>
+    <sys:String x:Key="Loc.Common.No">Tidak</sys:String>
+
+</ResourceDictionary>

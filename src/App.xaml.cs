@@ -1,4 +1,4 @@
-﻿using System.Windows;
+using System.Windows;
 
 using LiveCaptionsTranslator.utils;
 
@@ -14,6 +14,12 @@ namespace LiveCaptionsTranslator
             Task.Run(() => Translator.SyncLoop());
             Task.Run(() => Translator.TranslateLoop());
             Task.Run(() => Translator.DisplayLoop());
+        }
+
+        protected override void OnStartup(StartupEventArgs e)
+        {
+            LocalizationManager.ApplyLanguage(Translator.Setting?.UILanguage);
+            base.OnStartup(e);
         }
 
         private static void OnProcessExit(object sender, EventArgs e)

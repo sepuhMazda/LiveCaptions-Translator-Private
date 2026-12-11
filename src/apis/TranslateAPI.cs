@@ -51,6 +51,16 @@ namespace LiveCaptionsTranslator.apis
         };
         private static int openai_fallback_index = 0;
 
+        // Per-request HttpRequestMessage avoids racing on shared HttpClient.DefaultRequestHeaders.
+        private static async Task<HttpResponseMessage> PostAsync(
+            string url, HttpContent content, CancellationToken token, string? authHeader = null)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, url) { Content = content };
+            if (!string.IsNullOrEmpty(authHeader))
+                request.Headers.TryAddWithoutValidation("Authorization", authHeader);
+            return await client.SendAsync(request, token);
+        }
+
         public static async Task<string> OpenAI(string text, CancellationToken token = default)
         {
             var config = Translator.Setting["OpenAI"] as OpenAIConfig;
@@ -79,8 +89,8 @@ namespace LiveCaptionsTranslator.apis
                 }
             }
 
-            client.DefaultRequestHeaders.Clear();
-            client.DefaultRequestHeaders.Add("Authorization", $"Bearer {config.ApiKey}");
+            string authHeader = $"Bearer {config.ApiKey}";
+            string apiUrl = TextUtil.NormalizeUrl(config.ApiUrl);
 
             HttpResponseMessage response;
             try
@@ -90,12 +100,13 @@ namespace LiveCaptionsTranslator.apis
                     var requestData = LLMRequestDataFactory.Create(openai_fallback_index,
                         config.ModelName, messages, config.Temperature);
                     string jsonContent = JsonSerializer.Serialize(requestData, requestData.GetType());
-                    var content = new StringContent(jsonContent, Encoding.UTF8, "application/json");
+                    using var content = new StringContent(jsonContent, Encoding.UTF8, "application/json");
 
-                    response = await client.PostAsync(TextUtil.NormalizeUrl(config.ApiUrl), content, token);
+                    response = await PostAsync(apiUrl, content, token, authHeader);
                     if (response.StatusCode != HttpStatusCode.BadRequest &&
                         response.StatusCode != HttpStatusCode.UnprocessableEntity)
                         break;
+                    response.Dispose();
                     Thread.Sleep(15);
 
                     openai_fallback_index++;
@@ -161,13 +172,12 @@ namespace LiveCaptionsTranslator.apis
             var requestData = LLMRequestDataFactory.Create("Ollama", config.ModelName, messages, config.Temperature);
             requestData.keep_alive = config.keep_alive;
             string jsonContent = JsonSerializer.Serialize(requestData, requestData.GetType());
-            var content = new StringContent(jsonContent, Encoding.UTF8, "application/json");
-            client.DefaultRequestHeaders.Clear();
+            using var content = new StringContent(jsonContent, Encoding.UTF8, "application/json");
 
             HttpResponseMessage response;
             try
             {
-                response = await client.PostAsync(apiUrl, content, token);
+                response = await PostAsync(apiUrl, content, token);
             }
             catch (OperationCanceledException ex)
             {
@@ -227,13 +237,12 @@ namespace LiveCaptionsTranslator.apis
             };
 
             string jsonContent = JsonSerializer.Serialize(requestData);
-            var content = new StringContent(jsonContent, Encoding.UTF8, "application/json");
-            client.DefaultRequestHeaders.Clear();
+            using var content = new StringContent(jsonContent, Encoding.UTF8, "application/json");
 
             HttpResponseMessage response;
             try
             {
-                response = await client.PostAsync(apiUrl, content, token);
+                response = await PostAsync(apiUrl, content, token);
             }
             catch (OperationCanceledException ex)
             {
@@ -310,14 +319,12 @@ namespace LiveCaptionsTranslator.apis
             var requestData = LLMRequestDataFactory.Create("OpenRouter", config.ModelName, messages, config.Temperature);
 
             string jsonContent = JsonSerializer.Serialize(requestData, requestData.GetType());
-            var content = new StringContent(jsonContent, Encoding.UTF8, "application/json");
-            client.DefaultRequestHeaders.Clear();
-            client.DefaultRequestHeaders.Add("Authorization", $"Bearer {config?.ApiKey}");
+            using var content = new StringContent(jsonContent, Encoding.UTF8, "application/json");
 
             HttpResponseMessage response;
             try
             {
-                response = await client.PostAsync(apiUrl, content, token);
+                response = await PostAsync(apiUrl, content, token, $"Bearer {config?.ApiKey}");
             }
             catch (OperationCanceledException ex)
             {
@@ -451,15 +458,12 @@ namespace LiveCaptionsTranslator.apis
             };
 
             string jsonContent = JsonSerializer.Serialize(requestData);
-            var content = new StringContent(jsonContent, Encoding.UTF8, "application/json");
-
-            client.DefaultRequestHeaders.Clear();
-            client.DefaultRequestHeaders.Add("Authorization", $"DeepL-Auth-Key {config?.ApiKey}");
+            using var content = new StringContent(jsonContent, Encoding.UTF8, "application/json");
 
             HttpResponseMessage response;
             try
             {
-                response = await client.PostAsync(apiUrl, content, token);
+                response = await PostAsync(apiUrl, content, token, $"DeepL-Auth-Key {config?.ApiKey}");
             }
             catch (OperationCanceledException ex)
             {
@@ -511,13 +515,12 @@ namespace LiveCaptionsTranslator.apis
                 ["sign"] = sign
             };
 
-            var content = new FormUrlEncodedContent(parameters);
-            client.DefaultRequestHeaders.Clear();
+            using var content = new FormUrlEncodedContent(parameters);
 
             HttpResponseMessage response;
             try
             {
-                response = await client.PostAsync(config.ApiUrl, content, token);
+                response = await PostAsync(config.ApiUrl, content, token);
             }
             catch (OperationCanceledException ex)
             {
@@ -563,15 +566,12 @@ namespace LiveCaptionsTranslator.apis
             };
 
             string jsonContent = JsonSerializer.Serialize(requestData);
-            var content = new StringContent(jsonContent, Encoding.UTF8, "application/json");
-
-            client.DefaultRequestHeaders.Clear();
-            client.DefaultRequestHeaders.Add("Authorization", $"Bearer {config?.ApiKey}");
+            using var content = new StringContent(jsonContent, Encoding.UTF8, "application/json");
 
             HttpResponseMessage response;
             try
             {
-                response = await client.PostAsync(apiUrl, content, token);
+                response = await PostAsync(apiUrl, content, token, $"Bearer {config?.ApiKey}");
             }
             catch (OperationCanceledException ex)
             {
@@ -616,13 +616,12 @@ namespace LiveCaptionsTranslator.apis
                 ["sign"] = sign
             };
 
-            var content = new FormUrlEncodedContent(parameters);
-            client.DefaultRequestHeaders.Clear();
+            using var content = new FormUrlEncodedContent(parameters);
 
             HttpResponseMessage response;
             try
             {
-                response = await client.PostAsync(config.ApiUrl, content, token);
+                response = await PostAsync(config.ApiUrl, content, token);
             }
             catch (OperationCanceledException ex)
             {
@@ -669,14 +668,12 @@ namespace LiveCaptionsTranslator.apis
             };
 
             string jsonContent = JsonSerializer.Serialize(requestData);
-            var content = new StringContent(jsonContent, Encoding.UTF8, "application/json");
-
-            client.DefaultRequestHeaders.Clear();
+            using var content = new StringContent(jsonContent, Encoding.UTF8, "application/json");
 
             HttpResponseMessage response;
             try
             {
-                response = await client.PostAsync(apiUrl, content, token);
+                response = await PostAsync(apiUrl, content, token);
             }
             catch (OperationCanceledException ex)
             {

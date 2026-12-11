@@ -140,4 +140,107 @@ namespace LiveCaptionsTranslator.models
             Translator.Setting?.Save();
         }
     }
+
+    public class TvWindowState : INotifyPropertyChanged
+    {
+        public event PropertyChangedEventHandler? PropertyChanged;
+
+        private string targetMonitorDevice = "";
+        private int fontSize = 64;
+        private bool autoScale4K = true;
+        private TvTheme theme = TvTheme.PureBlack;
+        private bool showSourceText = true;
+        private string activeTextColor = "#FFFFFF";
+        private string historyTextColor = "#7C8798";
+        private string sourceTextColor = "#38BDF8";
+        private int maxHistoryItems = 4;
+
+        public string TargetMonitorDevice
+        {
+            get => targetMonitorDevice;
+            set
+            {
+                targetMonitorDevice = value;
+                OnPropertyChanged();
+            }
+        }
+        public int FontSize
+        {
+            get => fontSize;
+            set
+            {
+                fontSize = value;
+                OnPropertyChanged();
+            }
+        }
+        public bool AutoScale4K
+        {
+            get => autoScale4K;
+            set
+            {
+                autoScale4K = value;
+                OnPropertyChanged();
+            }
+        }
+        public TvTheme Theme
+        {
+            get => theme;
+            set
+            {
+                theme = value;
+                OnPropertyChanged();
+            }
+        }
+        public bool ShowSourceText
+        {
+            get => showSourceText;
+            set
+            {
+                showSourceText = value;
+                OnPropertyChanged();
+            }
+        }
+        public string ActiveTextColor
+        {
+            get => activeTextColor;
+            set
+            {
+                activeTextColor = value;
+                OnPropertyChanged();
+            }
+        }
+        public string HistoryTextColor
+        {
+            get => historyTextColor;
+            set
+            {
+                historyTextColor = value;
+                OnPropertyChanged();
+            }
+        }
+        public string SourceTextColor
+        {
+            get => sourceTextColor;
+            set
+            {
+                sourceTextColor = value;
+                OnPropertyChanged();
+            }
+        }
+        public int MaxHistoryItems
+        {
+            get => maxHistoryItems;
+            set
+            {
+                maxHistoryItems = value;
+                OnPropertyChanged();
+            }
+        }
+
+        public void OnPropertyChanged([CallerMemberName] string propName = "")
+        {
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propName));
+            Translator.Setting?.Save();
+        }
+    }
 }

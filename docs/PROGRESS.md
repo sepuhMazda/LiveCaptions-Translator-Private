@@ -1,0 +1,72 @@
+# PROGRESS.md — Status Eksekusi Live & Handover Agen
+
+> **INSTRUKSI WAJIB UNTUK AGEN**:
+> 1. Baca file ini pertama kali sebelum memulai perubahan kode apapun.
+> 2. Kerjakan **HANYA** Milestone yang berstatus `NEXT_UP` atau `IN_PROGRESS`.
+> 3. Perbarui centang `[x]` pada daftar tugas dan daftar Gate Verifikasi segera setelah masing-masing item terverifikasi.
+> 4. Tambahkan ringkasan singkat di bagian **Riwayat Handover Sesi** setiap kali mengakhiri giliran besar atau menyelesaikan satu Milestone.
+
+---
+
+## Ringkasan Status Milestone
+
+| Milestone | Nama Tahap | Status | Syarat Masuk |
+| :--- | :--- | :--- | :--- |
+| **M1** | Fondasi Konfigurasi, Lokalisasi 4 Bahasa & Stabilitas Core | `VERIFIED_DONE` | Persetujuan user (*Proceed*) |
+| **M2** | Engine "Stay-Active" & Multi-Mode UI Ala Microsoft Translator | `NEXT_UP` | M1 = `VERIFIED_DONE` |
+| **M3** | Dedicated TV Presentation Mode (75"+) | `LOCKED` | M2 = `VERIFIED_DONE` |
+| **M4** | Dual-Persona Settings & Manajemen Log/Ekspor | `LOCKED` | M3 = `VERIFIED_DONE` |
+| **M5** | Preset Profil Cepat & PIN Lock *(Backlog Fase 2)* | `DEFERRED_PHASE_2` | M4 = `VERIFIED_DONE` + Instruksi Fase 2 |
+
+---
+
+## Checklist Detail per Milestone
+
+### Milestone 1 (M1) — Status: `VERIFIED_DONE`
+- [x] Perbaiki *idle CPU busy-loop* di `src/Translator.cs` (`Thread.Sleep(25)` saat `fullText` kosong)
+- [x] Refactor `src/apis/TranslateAPI.cs` ke `HttpRequestMessage` per-request (hapus `client.DefaultRequestHeaders.Clear()`)
+- [x] Tambahkan `"id-ID"` ke seluruh 6 dictionary `SupportedLanguages` di `src/models/TranslateAPIConfig.cs`
+- [x] Perbarui enum & batas font (`140pt`) di `src/utils/StyleEnums.cs`
+- [x] Tambahkan `TvWindowState` di `src/models/WindowState.cs` & properti baru yang *backward-compatible* di `src/models/Setting.cs`
+- [x] Buat 4 kamus bahasa Pack URI (`en-US`, `id-ID`, `zh-CN`, `zh-TW`) + `src/utils/LocalizationManager.cs` + integrasi `App.xaml` & `MainWindow.xaml`
+- [x] **Verifikasi Gate M1 (`docs/VERIFICATION_GATES.md` G1.1 – G1.5)** lulus 100%
+
+### Milestone 2 (M2) — Status: `NEXT_UP`
+- [ ] Buat `src/models/ConversationEntry.cs`
+- [ ] Implementasikan `SessionFeed` (`Dispatcher`-safe), `CurrentStatus`, & `OperatorAlertMessage` di `Caption.cs` / `Translator.cs` / `TranslationTaskQueue.cs`
+- [ ] Pastikan perilaku *Stay-Active* saat hening & saat `LiveCaptions.exe` restart tidak menghapus `SessionFeed`
+- [ ] Bebaskan resize `MainWindow` untuk mode `Feed` dan `Split`
+- [ ] Buat 3 view percakapan: `ConversationFeedView.xaml`, `SplitConversationView.xaml`, `CompactBarView.xaml` + toolbar status di `CaptionPage.xaml`
+- [ ] Pastikan `OverlayWindow` bebas regresi
+- [ ] **Verifikasi Gate M2 (`docs/VERIFICATION_GATES.md` G2.1 – G2.5)** lulus 100%
+
+### Milestone 3 (M3) — Status: `LOCKED`
+- [ ] Tambahkan P/Invoke Multi-Monitor & Per-Monitor DPI di `src/apis/WindowsAPI.cs`
+- [ ] Buat `src/utils/MonitorManager.cs` dengan dukungan konversi DPI 4K & listener `DisplaySettingsChanged`
+- [ ] Buat `src/windows/PresentationWindow.xaml` (+ `.cs`) dengan Clean View, font hingga `140pt`, 3 tema High-Contrast, hierarki 3-warna, dan auto-hide toolbar single-screen
+- [ ] Integrasikan tombol peluncur & indikator status *LIVE ON TV* di `MainWindow` / `CaptionPage`
+- [ ] **Verifikasi Gate M3 (`docs/VERIFICATION_GATES.md` G3.1 – G3.5)** lulus 100%
+
+### Milestone 4 (M4) — Status: `LOCKED`
+- [ ] Redesain `src/pages/SettingPage.xaml` (+ `.cs`) mengikuti pola binding eksisting (Simple Mode vs Switch Power User Mode)
+- [ ] Implementasikan dynamic database directory + `SqliteConnection.ClearPool` di `src/utils/HistoryLogger.cs`
+- [ ] Tambahkan ekspor `.txt` dan `.srt` di `HistoryLogger.cs` & `src/pages/HistoryPage.xaml.cs`
+- [ ] Lengkapi seluruh binding lokalisasi `{DynamicResource Loc.*}` di semua halaman
+- [ ] **Verifikasi Gate M4 (`docs/VERIFICATION_GATES.md` G4.1 – G4.5)** lulus 100%
+
+---
+
+## Riwayat Handover Sesi
+
+- **2026-12-11 (Inisiasi & Perencanaan Arsitektur)**:
+  - Analisis penuh codebase selesai dilakukan.
+  - Wawancara kebutuhan selesai: fokus pada UI/UX ala Microsoft Translator yang *stay-active* saat hening, mendukung multi-mode percakapan, ramah 2 tipe user (*Simple Mode* vs *Power User Mode*), mendukung 4 bahasa utama (`id-ID`, `zh-CN`, `zh-TW`, `en-US`), serta keunggulan utama **Dedicated TV Mode 75"+** (Dual-Screen & Single-Screen, High-Contrast 3-warna, Clean View).
+  - Seluruh dokumen konteks agen (`AGENTS.md`, `docs/ARCHITECTURE.md`, `docs/ROADMAP.md`, `docs/VERIFICATION_GATES.md`, `docs/PROGRESS.md`) telah dibuat, plugin global **`ponytail`** (`DietrichGebert/ponytail` v5.3.3) telah dipasang, dan arsitektur telah dirampingkan agar 100% comply dengan aturan Ponytail (tanpa boilerplate wrapper ViewModel atau dependency baru).
+  - **Langkah Berikutnya**: Menunggu konfirmasi *Proceed* dari pengguna untuk memulai **Milestone 1 (M1)**.
+
+- **2026-12-11 (Milestone 1 Selesai & Terverifikasi — `VERIFIED_DONE`)**:
+  - `.NET 8 SDK` (`8.0.428`) terpasang; seluruh perubahan M1 dikompilasi dan diuji.
+  - Perbaikan core: `Thread.Sleep(25)` saat `fullText` kosong di `Translator.SyncLoop` (Idle CPU terukur **0.234%** pada single-file `.exe`), penghapusan `client.DefaultRequestHeaders.Clear()` di `TranslateAPI.cs` menggunakan helper `PostAsync` per-request (+ `response.Dispose()` pada retry loop OpenAI).
+  - Lokalisasi & Bahasa: `"id-ID"` ditambahkan di seluruh 6 dictionary `SupportedLanguages` (uji live `Google` `tl=id-ID` lulus); 4 kamus bahasa (`en-US`, `id-ID`, `zh-CN`, `zh-TW`) berbasis Pack URI `/LiveCaptionsTranslator;component/...` serta `LocalizationManager` lulus uji runtime STA & Single-File Publish (`8.93 MB`).
+  - Konfigurasi: `TvWindowState`, enum baru, dan properti `Setting` baru lulus uji backward-compatibility terhadap `setting.json` lama maupun nilai eksplisit `null`.
+  - **Langkah Berikutnya**: **Milestone 2 (M2 — Engine "Stay-Active" & Multi-Mode UI Ala Microsoft Translator)** kini berstatus `NEXT_UP`.

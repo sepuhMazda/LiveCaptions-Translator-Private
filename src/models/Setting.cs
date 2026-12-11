@@ -6,6 +6,8 @@ using System.Text.Json.Serialization;
 using System.Windows;
 
 using LiveCaptionsTranslator.apis;
+using LiveCaptionsTranslator.utils;
+using LiveCaptionsTranslator.Utils;
 
 namespace LiveCaptionsTranslator.models
 {
@@ -25,9 +27,14 @@ namespace LiveCaptionsTranslator.models
         private string targetLanguage;
         private string prompt;
         private string? ignoredUpdateVersion;
+        private string uiLanguage = "en-US";
+        private bool isPowerUserMode = false;
+        private ConversationViewMode viewMode = ConversationViewMode.Feed;
+        private string databaseDirectory = "";
 
         private MainWindowState mainWindowState;
         private OverlayWindowState overlayWindowState;
+        private TvWindowState tvWindowState;
         private Dictionary<string, string> windowBounds;
 
         private Dictionary<string, List<TranslateAPIConfig>> configs;
@@ -107,6 +114,44 @@ namespace LiveCaptionsTranslator.models
                 OnPropertyChanged("IgnoredUpdateVersion");
             }
         }
+        public string UILanguage
+        {
+            get => uiLanguage;
+            set
+            {
+                uiLanguage = value;
+                if (Translator.Setting != null)
+                    LocalizationManager.ApplyLanguage(uiLanguage);
+                OnPropertyChanged();
+            }
+        }
+        public bool IsPowerUserMode
+        {
+            get => isPowerUserMode;
+            set
+            {
+                isPowerUserMode = value;
+                OnPropertyChanged();
+            }
+        }
+        public ConversationViewMode ViewMode
+        {
+            get => viewMode;
+            set
+            {
+                viewMode = value;
+                OnPropertyChanged();
+            }
+        }
+        public string DatabaseDirectory
+        {
+            get => databaseDirectory;
+            set
+            {
+                databaseDirectory = value;
+                OnPropertyChanged();
+            }
+        }
 
         public MainWindowState MainWindow
         {
@@ -124,6 +169,15 @@ namespace LiveCaptionsTranslator.models
             {
                 overlayWindowState = value;
                 OnPropertyChanged("OverlayWindow");
+            }
+        }
+        public TvWindowState TvWindow
+        {
+            get => tvWindowState;
+            set
+            {
+                tvWindowState = value;
+                OnPropertyChanged();
             }
         }
         public Dictionary<string, string> WindowBounds
@@ -175,6 +229,7 @@ namespace LiveCaptionsTranslator.models
 
             mainWindowState = new MainWindowState();
             overlayWindowState = new OverlayWindowState();
+            tvWindowState = new TvWindowState();
 
             double screenWidth = SystemParameters.PrimaryScreenWidth;
             double screenHeight = SystemParameters.PrimaryScreenHeight;
@@ -254,6 +309,16 @@ namespace LiveCaptionsTranslator.models
             }
             else
                 setting = new Setting();
+
+            // Ensure upgrade safety when older setting.json contains explicit nulls
+            setting.uiLanguage = string.IsNullOrWhiteSpace(setting.uiLanguage) ? "en-US" : setting.uiLanguage;
+            setting.databaseDirectory ??= "";
+            setting.mainWindowState ??= new MainWindowState();
+            setting.overlayWindowState ??= new OverlayWindowState();
+            setting.tvWindowState ??= new TvWindowState();
+            setting.windowBounds ??= new Dictionary<string, string>();
+            setting.configs ??= new Dictionary<string, List<TranslateAPIConfig>>();
+            setting.configIndices ??= new Dictionary<string, int>();
 
             // Ensure all required API configs are present
             foreach (string key in TranslateAPI.TRANSLATE_FUNCTIONS.Keys)

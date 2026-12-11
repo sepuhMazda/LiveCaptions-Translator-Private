@@ -1,4 +1,4 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 using System.IO;
 using System.Text;
 using System.Windows.Automation;
@@ -72,7 +72,10 @@ namespace LiveCaptionsTranslator
                     continue;
                 }
                 if (string.IsNullOrEmpty(fullText))
+                {
+                    Thread.Sleep(25);
                     continue;
+                }
 
                 // Preprocess
                 fullText = RegexPatterns.Acronym().Replace(fullText, "$1$2");

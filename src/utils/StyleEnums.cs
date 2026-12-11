@@ -33,9 +33,34 @@ namespace LiveCaptionsTranslator.Utils
         Black = 8
     }
 
+    public enum ConversationViewMode
+    {
+        Feed = 0,
+        Split = 1,
+        Compact = 2
+    }
+
+    public enum TranslatorStatus
+    {
+        Listening = 0,
+        Translating = 1,
+        Standby = 2,
+        Paused = 3,
+        Reconnecting = 4
+    }
+
+    public enum TvTheme
+    {
+        PureBlack = 0,
+        DeepNavy = 1,
+        HighContrastGold = 2
+    }
+
     public static class StyleConsts
     {
-        public const int MAX_FONT_SIZE = 40;
+        public const int MAX_FONT_SIZE = 140;
+        public const int MAX_MAIN_FONT_SIZE = 48;
+        public const int MAX_TV_FONT_SIZE = 140;
         public const int MIN_FONT_SIZE = 8;
         public const int DELTA_FONT_SIZE = 1;
 
