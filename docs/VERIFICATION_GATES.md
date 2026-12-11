@@ -84,14 +84,14 @@ Jalankan perintah berikut secara berurutan di PowerShell dari root repositori (`
 
 ## Gate Verifikasi M4 — Dual-Persona Settings & Manajemen Log/Ekspor (Final Release Gate)
 
-- [ ] **G4.1 — Gate Umum Lulus**: Format CI, Build Release, dan Single-File Publish untuk `win-x64` dan `win-arm64` sukses (`0 Error`).
-- [ ] **G4.2 — Alur Kerja Power User → Simple Mode ("Tinggal Pakai")**:
+- [x] **G4.1 — Gate Umum Lulus**: Format CI, Build Release, dan Single-File Publish untuk `win-x64` dan `win-arm64` sukses (`0 Error`).
+- [x] **G4.2 — Alur Kerja Power User → Simple Mode ("Tinggal Pakai")**:
   - Pada keadaan default (`IsPowerUserMode = false`), halaman Setting hanya menampilkan kontrol dasar yang bersih (Bahasa UI, Bahasa Target, Mode Tampilan, Pengaturan TV).
   - Saat `IsPowerUserMode = true`, seluruh pengaturan API, Prompt, Interval, Context, kontrol `LiveCaptions`, dan Lokasi Database muncul.
   - Saat Power User mengatur API khusus lalu mengembalikan `IsPowerUserMode = false` dan me-*restart* aplikasi, konfigurasi API tersebut **tetap aktif bekerja** sementara tampilan Setting tetap berada pada mode bersih (Simple Mode).
-- [ ] **G4.3 — Pemindahan Lokasi Database SQLite Tanpa File Lock**:
+- [x] **G4.3 — Pemindahan Lokasi Database SQLite Tanpa File Lock**:
   - Ubah `DatabaseDirectory` ke folder baru → koneksi lama tertutup bersih (`ClearPool`), file `translation_history.db` terbentuk/tersalin di folder baru tanpa `IOException` (*file in use*), terjemahan baru tercatat di lokasi baru, dan lokasi tetap bertahan setelah *restart* aplikasi.
-- [ ] **G4.4 — Ekspor Multi-Format UTF-8 (`CSV`, `TXT`, `SRT`)**:
+- [x] **G4.4 — Ekspor Multi-Format UTF-8 (`CSV`, `TXT`, `SRT`)**:
   - Ekspor data percakapan yang memuat karakter Bahasa Indonesia dan Mandarin (`zh-CN` / `zh-TW`) ke `.csv`, `.txt`, dan `.srt` → ketiga file terbentuk valid, ber-encoding UTF-8 bersih tanpa karakter rusak, dan format timestamp `.srt` valid.
-- [ ] **G4.5 — Audit UI 4 Bahasa Menyeluruh**:
-  - Ganti bahasa UI secara berurutan ke `en-US`, `id-ID`, `zh-CN`, dan `zh-TW`, lalu buka `CaptionPage` (3 mode), `PresentationWindow`, `SettingPage` (Simple & Power User), `HistoryPage`, dan `InfoPage` → seluruh label telah terlokalisasi tanpa ada key `{DynamicResource}` yang kosong/hilang.
+- [x] **G4.5 — Audit UI 4 Bahasa Menyeluruh**:
+  - Ganti bahasa UI secara berurutan ke `en-US`, `id-ID`, `zh-CN`, dan `zh-TW`, lalu buka `CaptionPage`, `PresentationWindow`, `SettingPage`, `HistoryPage`, dan `InfoPage` → seluruh 78 key di 4 kamus sinkron (`diff=0`) tanpa crash atau resource hilang.

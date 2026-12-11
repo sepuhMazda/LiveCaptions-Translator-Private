@@ -36,7 +36,46 @@
     <sys:String x:Key="Loc.Setting.TargetLanguage">Bahasa Tujuan</sys:String>
     <sys:String x:Key="Loc.Setting.ViewMode">Mode Percakapan</sys:String>
     <sys:String x:Key="Loc.Setting.PowerUserMode">Mode Power User</sys:String>
+    <sys:String x:Key="Loc.Setting.PowerUserDesc">Tampilkan pengaturan lanjutan API, prompt, interval, LiveCaptions, dan lokasi database.</sys:String>
     <sys:String x:Key="Loc.Setting.DatabasePath">Folder Penyimpanan Log</sys:String>
+    <sys:String x:Key="Loc.Setting.SectionGeneral">Umum &amp; Tampilan</sys:String>
+    <sys:String x:Key="Loc.Setting.SectionTv">Layar TV Khusus (75"+)</sys:String>
+    <sys:String x:Key="Loc.Setting.TvMonitor">Monitor Target</sys:String>
+    <sys:String x:Key="Loc.Setting.TvAutoMonitor">Otomatis (TV Eksternal / Utama)</sys:String>
+    <sys:String x:Key="Loc.Setting.TvTheme">Tema Kontras Tinggi</sys:String>
+    <sys:String x:Key="Loc.Setting.TvFontSize">Ukuran Font TV</sys:String>
+    <sys:String x:Key="Loc.Setting.TvAutoScale4K">Skala Otomatis TV 4K</sys:String>
+    <sys:String x:Key="Loc.Setting.TvShowSource">Tampilkan Teks Asli di TV</sys:String>
+    <sys:String x:Key="Loc.Setting.TranslateAPI">Mesin Terjemahan (API)</sys:String>
+    <sys:String x:Key="Loc.Setting.ApiConfig">Atur API</sys:String>
+    <sys:String x:Key="Loc.Setting.SystemPrompt">System Prompt (LLM)</sys:String>
+    <sys:String x:Key="Loc.Setting.ApiInterval">Interval API</sys:String>
+    <sys:String x:Key="Loc.Setting.ContextAware">Sadar Konteks</sys:String>
+    <sys:String x:Key="Loc.Setting.Contexts">Jumlah Konteks</sys:String>
+    <sys:String x:Key="Loc.Setting.DisplaySentences">Kalimat Tampil</sys:String>
+    <sys:String x:Key="Loc.Setting.ShowLatency">Tampilkan Latensi</sys:String>
+    <sys:String x:Key="Loc.Setting.LiveCaptions">Windows LiveCaptions</sys:String>
+    <sys:String x:Key="Loc.Setting.Show">Tampilkan</sys:String>
+    <sys:String x:Key="Loc.Setting.Hide">Sembunyikan</sys:String>
+    <sys:String x:Key="Loc.Setting.Restart">Mulai Ulang</sys:String>
+    <sys:String x:Key="Loc.Setting.Browse">Pilih Folder</sys:String>
+    <sys:String x:Key="Loc.Setting.ResetDefault">Default</sys:String>
+
+    <sys:String x:Key="Loc.History.Search">Cari</sys:String>
+    <sys:String x:Key="Loc.History.Prev">Sebelumnya</sys:String>
+    <sys:String x:Key="Loc.History.Next">Halaman Berikutnya</sys:String>
+    <sys:String x:Key="Loc.History.DeleteAll">Hapus Semua</sys:String>
+    <sys:String x:Key="Loc.History.Refresh">Muat Ulang</sys:String>
+    <sys:String x:Key="Loc.History.ColTime">Waktu</sys:String>
+    <sys:String x:Key="Loc.History.ColCaption">Teks Asli</sys:String>
+    <sys:String x:Key="Loc.History.ColTranslated">Terjemahan</sys:String>
+    <sys:String x:Key="Loc.History.ColApi">API</sys:String>
+
+    <sys:String x:Key="Loc.Info.Intro">Saran, laporan bug, dan kontribusi sangat kami sambut melalui GitHub. Jika aplikasi ini membantu, silakan beri bintang pada repositori.</sys:String>
+    <sys:String x:Key="Loc.Info.Repository">Repositori:</sys:String>
+    <sys:String x:Key="Loc.Info.Wiki">Wiki:</sys:String>
+    <sys:String x:Key="Loc.Info.Maintainer">Pengelola:</sys:String>
+    <sys:String x:Key="Loc.Info.Version">Versi:</sys:String>
 
     <sys:String x:Key="Loc.Common.Clear">Bersihkan</sys:String>
     <sys:String x:Key="Loc.Common.Copy">Salin</sys:String>

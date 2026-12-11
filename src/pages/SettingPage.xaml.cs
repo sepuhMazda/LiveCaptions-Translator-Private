@@ -1,12 +1,14 @@
-﻿using System.Reflection;
+using System.IO;
+using System.Reflection;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Input;
+using Microsoft.Win32;
 using Wpf.Ui.Appearance;
+using Wpf.Ui.Controls;
 
 using LiveCaptionsTranslator.models;
 using LiveCaptionsTranslator.utils;
-using Wpf.Ui.Controls;
+using LiveCaptionsTranslator.Utils;
 
 namespace LiveCaptionsTranslator
 {
@@ -14,22 +16,94 @@ namespace LiveCaptionsTranslator
     {
         private static SettingWindow? SettingWindow;
 
+        private sealed class MonitorOption
+        {
+            public string DeviceName { get; init; } = string.Empty;
+            public string Label { get; init; } = string.Empty;
+        }
+
+        private bool isInitializing = true;
+
         public SettingPage()
         {
             InitializeComponent();
             ApplicationThemeManager.ApplySystemTheme();
             DataContext = Translator.Setting;
 
-            Loaded += (s, e) =>
+            Loaded += (_, _) =>
             {
-                (App.Current.MainWindow as MainWindow)?.AutoHeightAdjust(maxHeight: (int)App.Current.MainWindow.MinHeight);
-                CheckForFirstUse();
+                (Application.Current.MainWindow as MainWindow)?.AutoHeightAdjust(
+                    maxHeight: (int)Application.Current.MainWindow.MinHeight);
+                RefreshControlsState();
             };
 
+            UILangBox.ItemsSource = LocalizationManager.SupportedUILanguages;
             TranslateAPIBox.ItemsSource = Translator.Setting?.Configs.Keys;
-            TranslateAPIBox.SelectedIndex = 0;
-
             LoadAPISetting();
+            RefreshControlsState();
+            isInitializing = false;
+        }
+
+        private void RefreshControlsState()
+        {
+            isInitializing = true;
+            try
+            {
+                if (Translator.Setting != null)
+                {
+                    ViewModeBox.SelectedIndex = Math.Clamp((int)Translator.Setting.ViewMode, 0, 2);
+                    TvThemeBox.SelectedIndex = Math.Clamp((int)Translator.Setting.TvWindow.Theme, 0, 2);
+                }
+
+                RefreshMonitorList();
+                UpdateLiveCaptionsButtonLabel();
+                UpdateDbPathDisplay();
+            }
+            finally
+            {
+                isInitializing = false;
+            }
+        }
+
+        private void RefreshMonitorList()
+        {
+            string autoLabel = Application.Current?.TryFindResource("Loc.Setting.TvAutoMonitor") as string
+                               ?? "Auto (External TV / Primary)";
+            var options = new List<MonitorOption>
+            {
+                new() { DeviceName = string.Empty, Label = autoLabel }
+            };
+            foreach (var mon in MonitorManager.GetMonitors())
+                options.Add(new MonitorOption { DeviceName = mon.DeviceName, Label = mon.FriendlyName });
+
+            TvMonitorBox.ItemsSource = options;
+            string selected = Translator.Setting?.TvWindow.TargetMonitorDevice ?? string.Empty;
+            TvMonitorBox.SelectedItem = options.FirstOrDefault(o =>
+                string.Equals(o.DeviceName, selected, StringComparison.OrdinalIgnoreCase)) ?? options[0];
+        }
+
+        private void UpdateLiveCaptionsButtonLabel()
+        {
+            if (Translator.Window == null)
+                return;
+
+            try
+            {
+                bool isHidden = Translator.Window.Current.BoundingRectangle == Rect.Empty;
+                ButtonText.SetResourceReference(System.Windows.Controls.TextBlock.TextProperty,
+                    isHidden ? "Loc.Setting.Show" : "Loc.Setting.Hide");
+            }
+            catch
+            {
+                ButtonText.SetResourceReference(System.Windows.Controls.TextBlock.TextProperty, "Loc.Setting.Show");
+            }
+        }
+
+        private void UpdateDbPathDisplay()
+        {
+            string path = SQLiteHistoryLogger.GetDatabaseFilePath();
+            DbPathText.Text = path;
+            DbPathText.ToolTip = path;
         }
 
         private void LiveCaptionsButton_click(object sender, RoutedEventArgs e)
@@ -37,37 +111,72 @@ namespace LiveCaptionsTranslator
             if (Translator.Window == null)
                 return;
 
-            var button = sender as Wpf.Ui.Controls.Button;
-            var text = ButtonText.Text;
-
             bool isHide = Translator.Window.Current.BoundingRectangle == Rect.Empty;
             if (isHide)
-            {
                 LiveCaptionsHandler.RestoreLiveCaptions(Translator.Window);
-                ButtonText.Text = "Hide";
-            }
             else
-            {
                 LiveCaptionsHandler.HideLiveCaptions(Translator.Window);
-                ButtonText.Text = "Show";
-            }
+
+            UpdateLiveCaptionsButtonLabel();
         }
 
-        private void TranslateAPIBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        private async void RestartLiveCaptions_Click(object sender, RoutedEventArgs e)
         {
-            LoadAPISetting();
+            await Task.Run(() =>
+            {
+                var win = LiveCaptionsHandler.LaunchLiveCaptions();
+                LiveCaptionsHandler.FixLiveCaptions(win);
+                LiveCaptionsHandler.HideLiveCaptions(win);
+                Translator.Window = win;
+            });
+            UpdateLiveCaptionsButtonLabel();
         }
+
+        private void TranslateAPIBox_SelectionChanged(object sender, SelectionChangedEventArgs e) =>
+            LoadAPISetting();
 
         private void TargetLangBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
-            if (TargetLangBox.SelectedItem != null)
-                Translator.Setting.TargetLanguage = TargetLangBox.SelectedItem.ToString();
+            if (TargetLangBox.SelectedItem != null && Translator.Setting != null)
+                Translator.Setting.TargetLanguage = TargetLangBox.SelectedItem.ToString()!;
         }
 
         private void TargetLangBox_LostFocus(object sender, RoutedEventArgs e)
         {
-            Translator.Setting.TargetLanguage = TargetLangBox.Text;
+            if (Translator.Setting != null && !string.IsNullOrWhiteSpace(TargetLangBox.Text))
+                Translator.Setting.TargetLanguage = TargetLangBox.Text;
         }
+
+        private void ViewModeBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (isInitializing || Translator.Setting == null || ViewModeBox.SelectedIndex < 0)
+                return;
+            Translator.Setting.ViewMode = (ConversationViewMode)ViewModeBox.SelectedIndex;
+        }
+
+        private void TvThemeBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (isInitializing || Translator.Setting == null || TvThemeBox.SelectedIndex < 0)
+                return;
+            Translator.Setting.TvWindow.Theme = (TvTheme)TvThemeBox.SelectedIndex;
+        }
+
+        private void TvMonitorBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (isInitializing || Translator.Setting == null || TvMonitorBox.SelectedItem is not MonitorOption opt)
+                return;
+            Translator.Setting.TvWindow.TargetMonitorDevice = opt.DeviceName;
+        }
+
+        private void RefreshMonitors_Click(object sender, RoutedEventArgs e)
+        {
+            isInitializing = true;
+            RefreshMonitorList();
+            isInitializing = false;
+        }
+
+        private void TvLaunchSettingButton_Click(object sender, RoutedEventArgs e) =>
+            (Application.Current.MainWindow as MainWindow)?.TogglePresentationWindow();
 
         private void APISettingButton_click(object sender, RoutedEventArgs e)
         {
@@ -76,114 +185,82 @@ namespace LiveCaptionsTranslator
             else
             {
                 SettingWindow = new SettingWindow();
-                SettingWindow.Closed += (sender, args) => SettingWindow = null;
+                SettingWindow.Closed += (_, _) => SettingWindow = null;
                 SettingWindow.Show();
             }
         }
 
         private void Contexts_ValueChanged(object sender, NumberBoxValueChangedEventArgs args)
         {
-            if (Translator.Setting.DisplaySentences > Translator.Setting.NumContexts)
+            if (Translator.Setting != null && Translator.Setting.DisplaySentences > Translator.Setting.NumContexts)
                 Translator.Setting.DisplaySentences = Translator.Setting.NumContexts;
         }
 
         private void DisplaySentences_ValueChanged(object sender, NumberBoxValueChangedEventArgs args)
         {
+            if (Translator.Setting == null)
+                return;
             if (Translator.Setting.DisplaySentences > Translator.Setting.NumContexts)
                 Translator.Setting.NumContexts = Translator.Setting.DisplaySentences;
-            Translator.Caption.OnPropertyChanged("DisplayLogCards");
-            Translator.Caption.OnPropertyChanged("OverlayPreviousTranslation");
+            Translator.Caption?.OnPropertyChanged("DisplayLogCards");
+            Translator.Caption?.OnPropertyChanged("OverlayPreviousTranslation");
         }
 
-        private void LiveCaptionsInfo_MouseEnter(object sender, MouseEventArgs e)
+        private async void BrowseDbFolder_Click(object sender, RoutedEventArgs e)
         {
-            LiveCaptionsInfoFlyout.Show();
+            var dialog = new OpenFolderDialog
+            {
+                InitialDirectory = Directory.Exists(Translator.Setting?.DatabaseDirectory)
+                    ? Translator.Setting!.DatabaseDirectory
+                    : Directory.GetCurrentDirectory()
+            };
+            if (dialog.ShowDialog() != true)
+                return;
+
+            await SwitchDatabaseFolder(dialog.FolderName);
         }
 
-        private void LiveCaptionsInfo_MouseLeave(object sender, MouseEventArgs e)
-        {
-            LiveCaptionsInfoFlyout.Hide();
-        }
+        private async void ResetDbFolder_Click(object sender, RoutedEventArgs e) =>
+            await SwitchDatabaseFolder(string.Empty);
 
-        private void FrequencyInfo_MouseEnter(object sender, MouseEventArgs e)
+        private async Task SwitchDatabaseFolder(string targetFolder)
         {
-            FrequencyInfoFlyout.Show();
-        }
-
-        private void FrequencyInfo_MouseLeave(object sender, MouseEventArgs e)
-        {
-            FrequencyInfoFlyout.Hide();
-        }
-
-        private void TranslateAPIInfo_MouseEnter(object sender, MouseEventArgs e)
-        {
-            TranslateAPIInfoFlyout.Show();
-        }
-
-        private void TranslateAPIInfo_MouseLeave(object sender, MouseEventArgs e)
-        {
-            TranslateAPIInfoFlyout.Hide();
-        }
-
-        private void TargetLangInfo_MouseEnter(object sender, MouseEventArgs e)
-        {
-            TargetLangInfoFlyout.Show();
-        }
-
-        private void TargetLangInfo_MouseLeave(object sender, MouseEventArgs e)
-        {
-            TargetLangInfoFlyout.Hide();
-        }
-
-        private void CaptionLogMaxInfo_MouseEnter(object sender, MouseEventArgs e)
-        {
-            CaptionLogMaxInfoFlyout.Show();
-        }
-
-        private void CaptionLogMaxInfo_MouseLeave(object sender, MouseEventArgs e)
-        {
-            CaptionLogMaxInfoFlyout.Hide();
-        }
-
-        private void ContextAwareInfo_MouseEnter(object sender, MouseEventArgs e)
-        {
-            ContextAwareInfoFlyout.Show();
-        }
-
-        private void ContextAwareInfo_MouseLeave(object sender, MouseEventArgs e)
-        {
-            ContextAwareInfoFlyout.Hide();
-        }
-
-        private void CheckForFirstUse()
-        {
-            if (Translator.FirstUseFlag)
-                ButtonText.Text = "Hide";
+            try
+            {
+                await SQLiteHistoryLogger.SwitchDatabaseDirectoryAsync(targetFolder, copyExistingDb: true);
+                UpdateDbPathDisplay();
+                SnackbarHost.Show("OK", SQLiteHistoryLogger.GetDatabaseFilePath(), SnackbarType.Success);
+            }
+            catch (Exception ex)
+            {
+                SnackbarHost.Show("[ERROR]", ex.Message, SnackbarType.Error, timeout: 3, closeButton: true);
+            }
         }
 
         public void LoadAPISetting()
         {
+            if (Translator.Setting == null)
+                return;
+
             var configType = Translator.Setting[Translator.Setting.ApiName].GetType();
             var languagesProp = configType.GetProperty(
                 "SupportedLanguages", BindingFlags.Public | BindingFlags.Static);
 
-            // Traverse base classes to find `SupportedLanguages`
             while (configType != null && languagesProp == null)
             {
                 configType = configType.BaseType;
-                languagesProp = configType.GetProperty(
+                languagesProp = configType?.GetProperty(
                     "SupportedLanguages", BindingFlags.Public | BindingFlags.Static);
             }
-            if (languagesProp == null)
-                languagesProp = typeof(TranslateAPIConfig).GetProperty(
-                    "SupportedLanguages", BindingFlags.Public | BindingFlags.Static);
+            languagesProp ??= typeof(TranslateAPIConfig).GetProperty(
+                "SupportedLanguages", BindingFlags.Public | BindingFlags.Static);
 
-            var supportedLanguages = (Dictionary<string, string>)languagesProp.GetValue(null);
+            var supportedLanguages = (Dictionary<string, string>)languagesProp!.GetValue(null)!;
             TargetLangBox.ItemsSource = supportedLanguages.Keys;
 
             string targetLang = Translator.Setting.TargetLanguage;
             if (!supportedLanguages.ContainsKey(targetLang))
-                supportedLanguages[targetLang] = targetLang;    // add custom language to supported languages
+                supportedLanguages[targetLang] = targetLang;
             TargetLangBox.SelectedItem = targetLang;
         }
     }

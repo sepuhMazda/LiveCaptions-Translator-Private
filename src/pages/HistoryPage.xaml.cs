@@ -1,4 +1,4 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
 using Microsoft.Win32;
@@ -116,9 +116,9 @@ namespace LiveCaptionsTranslator
         {
             SaveFileDialog saveFileDialog = new SaveFileDialog
             {
-                Filter = "CSV (*.csv)|*.csv|All file (*.*)|*.*",
+                Filter = "CSV (*.csv)|*.csv|Text Transcript (*.txt)|*.txt|SubRip Subtitle (*.srt)|*.srt",
                 DefaultExt = ".csv",
-                FileName = $"exported_{DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss")}.csv",
+                FileName = $"exported_{DateTime.Now:yyyy-MM-dd_HH-mm-ss}",
                 InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments)
             };
 
@@ -126,7 +126,19 @@ namespace LiveCaptionsTranslator
             {
                 try
                 {
-                    await SQLiteHistoryLogger.ExportToCSV(saveFileDialog.FileName);
+                    string ext = System.IO.Path.GetExtension(saveFileDialog.FileName).ToLowerInvariant();
+                    switch (ext)
+                    {
+                        case ".txt":
+                            await SQLiteHistoryLogger.ExportToTXT(saveFileDialog.FileName);
+                            break;
+                        case ".srt":
+                            await SQLiteHistoryLogger.ExportToSRT(saveFileDialog.FileName);
+                            break;
+                        default:
+                            await SQLiteHistoryLogger.ExportToCSV(saveFileDialog.FileName);
+                            break;
+                    }
                     SnackbarHost.Show("Saved Success.", $"File saved to: {saveFileDialog.FileName}", SnackbarType.Success);
                 }
                 catch (Exception ex)

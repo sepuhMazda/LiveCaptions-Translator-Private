@@ -1,4 +1,4 @@
-﻿using System.IO;
+using System.IO;
 using System.Text;
 using System.Globalization;
 using Microsoft.Data.Sqlite;
@@ -10,10 +10,20 @@ namespace LiveCaptionsTranslator.utils
 {
     public static class SQLiteHistoryLogger
     {
-        public static readonly string CONNECTION_STRING = "Data Source=translation_history.db;";
+        public const string DATABASE_FILENAME = "translation_history.db";
 
-        private static SqliteConnection _sharedConnection;
+        private static SqliteConnection? _sharedConnection;
         private static readonly object _connectionLock = new object();
+
+        public static string GetDatabaseFilePath(string? directoryOverride = null)
+        {
+            string? dir = directoryOverride ?? Translator.Setting?.DatabaseDirectory;
+            return string.IsNullOrWhiteSpace(dir)
+                ? Path.Combine(Directory.GetCurrentDirectory(), DATABASE_FILENAME)
+                : Path.Combine(dir, DATABASE_FILENAME);
+        }
+
+        public static string ConnectionString => $"Data Source={GetDatabaseFilePath()};";
 
         static SQLiteHistoryLogger()
         {
@@ -22,9 +32,7 @@ namespace LiveCaptionsTranslator.utils
 
         private static void InitializeDatabase()
         {
-            GetConnection();
-
-            using (var command = new SqliteCommand(@"
+            using var command = new SqliteCommand(@"
                 CREATE TABLE IF NOT EXISTS TranslationHistory (
                     Id INTEGER PRIMARY KEY AUTOINCREMENT,
                     Timestamp TEXT,
@@ -32,10 +40,8 @@ namespace LiveCaptionsTranslator.utils
                     TranslatedText TEXT,
                     TargetLanguage TEXT,
                     ApiUsed TEXT
-                );", GetConnection()))
-            {
-                command.ExecuteNonQuery();
-            }
+                );", GetConnection());
+            command.ExecuteNonQuery();
         }
 
         private static SqliteConnection GetConnection()
@@ -44,7 +50,7 @@ namespace LiveCaptionsTranslator.utils
             {
                 if (_sharedConnection == null)
                 {
-                    _sharedConnection = new SqliteConnection(CONNECTION_STRING);
+                    _sharedConnection = new SqliteConnection(ConnectionString);
                     _sharedConnection.Open();
                 }
                 else if (_sharedConnection.State != System.Data.ConnectionState.Open)
@@ -56,13 +62,63 @@ namespace LiveCaptionsTranslator.utils
                     catch
                     {
                         _sharedConnection.Dispose();
-                        _sharedConnection = new SqliteConnection(CONNECTION_STRING);
+                        _sharedConnection = new SqliteConnection(ConnectionString);
                         _sharedConnection.Open();
                     }
                 }
 
                 return _sharedConnection;
             }
+        }
+
+        public static Task SwitchDatabaseDirectoryAsync(string? newDirectory, bool copyExistingDb = true)
+        {
+            string targetDir = string.IsNullOrWhiteSpace(newDirectory)
+                ? string.Empty
+                : Path.GetFullPath(newDirectory.Trim());
+
+            string oldDbPath = GetDatabaseFilePath();
+            string newDbPath = GetDatabaseFilePath(targetDir);
+
+            if (string.Equals(oldDbPath, newDbPath, StringComparison.OrdinalIgnoreCase))
+            {
+                if (Translator.Setting != null)
+                    Translator.Setting.DatabaseDirectory = targetDir;
+                return Task.CompletedTask;
+            }
+
+            if (!string.IsNullOrEmpty(targetDir))
+            {
+                Directory.CreateDirectory(targetDir);
+                // Verify write permission before closing the active connection.
+                string probePath = Path.Combine(targetDir, $".lct_write_test_{Guid.NewGuid():N}");
+                using (File.Create(probePath, 1, FileOptions.DeleteOnClose))
+                {
+                }
+            }
+
+            lock (_connectionLock)
+            {
+                if (_sharedConnection != null)
+                {
+                    if (_sharedConnection.State != System.Data.ConnectionState.Closed)
+                        _sharedConnection.Close();
+                    SqliteConnection.ClearPool(_sharedConnection);
+                    _sharedConnection.Dispose();
+                    _sharedConnection = null;
+                }
+                SqliteConnection.ClearAllPools();
+
+                if (copyExistingDb && File.Exists(oldDbPath) && !File.Exists(newDbPath))
+                    File.Copy(oldDbPath, newDbPath, overwrite: false);
+
+                if (Translator.Setting != null)
+                    Translator.Setting.DatabaseDirectory = targetDir;
+
+                InitializeDatabase();
+            }
+
+            return Task.CompletedTask;
         }
 
         public static async Task LogTranslation(string sourceText, string translatedText,
@@ -214,35 +270,87 @@ namespace LiveCaptionsTranslator.utils
 
         public static async Task ExportToCSV(string filePath, CancellationToken token = default)
         {
-            var history = new List<TranslationHistoryEntry>();
-
-            string selectQuery = @"
-                SELECT Timestamp, SourceText, TranslatedText, TargetLanguage, ApiUsed
-                FROM TranslationHistory
-                ORDER BY Timestamp DESC";
-
-            using (var command = new SqliteCommand(selectQuery, GetConnection()))
-            using (var reader = await command.ExecuteReaderAsync(token))
-            {
-                while (await reader.ReadAsync(token))
-                {
-                    string unixTime = reader.GetString(reader.GetOrdinal("Timestamp"));
-                    DateTime localTime = DateTimeOffset.FromUnixTimeSeconds((long)Convert.ToDouble(unixTime)).LocalDateTime;
-                    history.Add(new TranslationHistoryEntry
-                    {
-                        Timestamp = localTime.ToString("yyyy-MM-dd HH:mm:ss"),
-                        TimestampFull = localTime.ToString("yyyy-MM-dd HH:mm:ss"),
-                        SourceText = reader.GetString(reader.GetOrdinal("SourceText")),
-                        TranslatedText = reader.GetString(reader.GetOrdinal("TranslatedText")),
-                        TargetLanguage = reader.GetString(reader.GetOrdinal("TargetLanguage")),
-                        ApiUsed = reader.GetString(reader.GetOrdinal("ApiUsed"))
-                    });
-                }
-            }
+            var rows = await LoadExportRowsAsync(ascending: false, token);
+            var history = rows.Select(r => r.Entry).ToList();
 
             using var writer = new StreamWriter(filePath, false, new UTF8Encoding(true));
             using var csvWriter = new CsvWriter(writer, CultureInfo.InvariantCulture);
             await csvWriter.WriteRecordsAsync(history, token);
+        }
+
+        public static async Task ExportToTXT(string filePath, CancellationToken token = default)
+        {
+            var rows = await LoadExportRowsAsync(ascending: true, token);
+            using var writer = new StreamWriter(filePath, false, new UTF8Encoding(true));
+
+            foreach (var (entry, _) in rows)
+            {
+                await writer.WriteLineAsync($"[{entry.TimestampFull}]");
+                await writer.WriteLineAsync($"Source: {entry.SourceText}");
+                await writer.WriteLineAsync($"Translation: {entry.TranslatedText}");
+                await writer.WriteLineAsync();
+            }
+        }
+
+        public static async Task ExportToSRT(string filePath, CancellationToken token = default)
+        {
+            var rows = await LoadExportRowsAsync(ascending: true, token);
+            using var writer = new StreamWriter(filePath, false, new UTF8Encoding(true));
+            if (rows.Count == 0)
+                return;
+
+            long baseUnix = rows[0].UnixSeconds;
+            for (int i = 0; i < rows.Count; i++)
+            {
+                token.ThrowIfCancellationRequested();
+                long startSec = Math.Max(0, rows[i].UnixSeconds - baseUnix);
+                long endSec = (i + 1 < rows.Count)
+                    ? Math.Clamp(rows[i + 1].UnixSeconds - baseUnix, startSec + 1, startSec + 8)
+                    : startSec + 4;
+
+                string startStamp = TimeSpan.FromSeconds(startSec).ToString(@"hh\:mm\:ss\,fff");
+                string endStamp = TimeSpan.FromSeconds(endSec).ToString(@"hh\:mm\:ss\,fff");
+                var entry = rows[i].Entry;
+
+                await writer.WriteLineAsync((i + 1).ToString(CultureInfo.InvariantCulture));
+                await writer.WriteLineAsync($"{startStamp} --> {endStamp}");
+                await writer.WriteLineAsync(entry.TranslatedText);
+                if (!string.IsNullOrWhiteSpace(entry.SourceText) &&
+                    !string.Equals(entry.SourceText, entry.TranslatedText, StringComparison.Ordinal))
+                    await writer.WriteLineAsync(entry.SourceText);
+                await writer.WriteLineAsync();
+            }
+        }
+
+        private static async Task<List<(TranslationHistoryEntry Entry, long UnixSeconds)>> LoadExportRowsAsync(
+            bool ascending, CancellationToken token)
+        {
+            var rows = new List<(TranslationHistoryEntry, long)>();
+            string orderDir = ascending ? "ASC" : "DESC";
+            string selectQuery = $@"
+                SELECT Timestamp, SourceText, TranslatedText, TargetLanguage, ApiUsed
+                FROM TranslationHistory
+                ORDER BY Id {orderDir}";
+
+            using var command = new SqliteCommand(selectQuery, GetConnection());
+            using var reader = await command.ExecuteReaderAsync(token);
+            while (await reader.ReadAsync(token))
+            {
+                string unixTime = reader.GetString(reader.GetOrdinal("Timestamp"));
+                long unixSeconds = (long)Convert.ToDouble(unixTime, CultureInfo.InvariantCulture);
+                DateTime localTime = DateTimeOffset.FromUnixTimeSeconds(unixSeconds).LocalDateTime;
+                var entry = new TranslationHistoryEntry
+                {
+                    Timestamp = localTime.ToString("yyyy-MM-dd HH:mm:ss"),
+                    TimestampFull = localTime.ToString("yyyy-MM-dd HH:mm:ss"),
+                    SourceText = reader.GetString(reader.GetOrdinal("SourceText")),
+                    TranslatedText = reader.GetString(reader.GetOrdinal("TranslatedText")),
+                    TargetLanguage = reader.GetString(reader.GetOrdinal("TargetLanguage")),
+                    ApiUsed = reader.GetString(reader.GetOrdinal("ApiUsed"))
+                };
+                rows.Add((entry, unixSeconds));
+            }
+            return rows;
         }
 
         // DEPRECATED

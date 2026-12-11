@@ -36,7 +36,46 @@
     <sys:String x:Key="Loc.Setting.TargetLanguage">目标语言</sys:String>
     <sys:String x:Key="Loc.Setting.ViewMode">对话视图模式</sys:String>
     <sys:String x:Key="Loc.Setting.PowerUserMode">高级用户模式</sys:String>
+    <sys:String x:Key="Loc.Setting.PowerUserDesc">显示 API、提示词、请求间隔、LiveCaptions 及日志数据库路径等高级设置。</sys:String>
     <sys:String x:Key="Loc.Setting.DatabasePath">日志存储文件夹</sys:String>
+    <sys:String x:Key="Loc.Setting.SectionGeneral">常规与显示</sys:String>
+    <sys:String x:Key="Loc.Setting.SectionTv">大屏电视演示 (75"+)</sys:String>
+    <sys:String x:Key="Loc.Setting.TvMonitor">目标显示器</sys:String>
+    <sys:String x:Key="Loc.Setting.TvAutoMonitor">自动（外接电视 / 主屏）</sys:String>
+    <sys:String x:Key="Loc.Setting.TvTheme">高对比度主题</sys:String>
+    <sys:String x:Key="Loc.Setting.TvFontSize">电视字体大小</sys:String>
+    <sys:String x:Key="Loc.Setting.TvAutoScale4K">4K 电视自动缩放</sys:String>
+    <sys:String x:Key="Loc.Setting.TvShowSource">电视上显示原文</sys:String>
+    <sys:String x:Key="Loc.Setting.TranslateAPI">翻译引擎 (API)</sys:String>
+    <sys:String x:Key="Loc.Setting.ApiConfig">配置 API</sys:String>
+    <sys:String x:Key="Loc.Setting.SystemPrompt">系统提示词 (LLM)</sys:String>
+    <sys:String x:Key="Loc.Setting.ApiInterval">API 间隔</sys:String>
+    <sys:String x:Key="Loc.Setting.ContextAware">上下文感知</sys:String>
+    <sys:String x:Key="Loc.Setting.Contexts">上下文句数</sys:String>
+    <sys:String x:Key="Loc.Setting.DisplaySentences">显示句数</sys:String>
+    <sys:String x:Key="Loc.Setting.ShowLatency">显示延迟</sys:String>
+    <sys:String x:Key="Loc.Setting.LiveCaptions">Windows LiveCaptions</sys:String>
+    <sys:String x:Key="Loc.Setting.Show">显示</sys:String>
+    <sys:String x:Key="Loc.Setting.Hide">隐藏</sys:String>
+    <sys:String x:Key="Loc.Setting.Restart">重启</sys:String>
+    <sys:String x:Key="Loc.Setting.Browse">选择文件夹</sys:String>
+    <sys:String x:Key="Loc.Setting.ResetDefault">恢复默认</sys:String>
+
+    <sys:String x:Key="Loc.History.Search">搜索</sys:String>
+    <sys:String x:Key="Loc.History.Prev">上一页</sys:String>
+    <sys:String x:Key="Loc.History.Next">下一页</sys:String>
+    <sys:String x:Key="Loc.History.DeleteAll">清空全部</sys:String>
+    <sys:String x:Key="Loc.History.Refresh">刷新</sys:String>
+    <sys:String x:Key="Loc.History.ColTime">时间</sys:String>
+    <sys:String x:Key="Loc.History.ColCaption">原文</sys:String>
+    <sys:String x:Key="Loc.History.ColTranslated">译文</sys:String>
+    <sys:String x:Key="Loc.History.ColApi">API</sys:String>
+
+    <sys:String x:Key="Loc.Info.Intro">欢迎通过 GitHub 提交建议、反馈问题或参与贡献。如果本工具对您有帮助，欢迎点亮 Star 支持。</sys:String>
+    <sys:String x:Key="Loc.Info.Repository">项目仓库：</sys:String>
+    <sys:String x:Key="Loc.Info.Wiki">使用文档：</sys:String>
+    <sys:String x:Key="Loc.Info.Maintainer">维护者：</sys:String>
+    <sys:String x:Key="Loc.Info.Version">版本：</sys:String>
 
     <sys:String x:Key="Loc.Common.Clear">清空</sys:String>
     <sys:String x:Key="Loc.Common.Copy">复制</sys:String>

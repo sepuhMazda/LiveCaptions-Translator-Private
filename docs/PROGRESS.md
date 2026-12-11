@@ -15,8 +15,8 @@
 | **M1** | Fondasi Konfigurasi, Lokalisasi 4 Bahasa & Stabilitas Core | `VERIFIED_DONE` | Persetujuan user (*Proceed*) |
 | **M2** | Engine "Stay-Active" & Multi-Mode UI Ala Microsoft Translator | `VERIFIED_DONE` | M1 = `VERIFIED_DONE` |
 | **M3** | Dedicated TV Presentation Mode (75"+) | `VERIFIED_DONE` | M2 = `VERIFIED_DONE` |
-| **M4** | Dual-Persona Settings & Manajemen Log/Ekspor | `NEXT_UP` | M3 = `VERIFIED_DONE` |
-| **M5** | Preset Profil Cepat & PIN Lock *(Backlog Fase 2)* | `DEFERRED_PHASE_2` | M4 = `VERIFIED_DONE` + Instruksi Fase 2 |
+| **M4** | Dual-Persona Settings & Manajemen Log/Ekspor | `VERIFIED_DONE` | M3 = `VERIFIED_DONE` |
+| **M5** | Preset Profil Cepat & PIN Lock *(Backlog Fase 2)* | `NEXT_UP` | M4 = `VERIFIED_DONE` + Instruksi Fase 2 |
 
 ---
 
@@ -47,12 +47,12 @@
 - [x] Integrasikan tombol peluncur & indikator status *LIVE ON TV* di `MainWindow` / `CaptionPage`
 - [x] **Verifikasi Gate M3 (`docs/VERIFICATION_GATES.md` G3.1 – G3.5)** lulus 100%
 
-### Milestone 4 (M4) — Status: `NEXT_UP`
-- [ ] Redesain `src/pages/SettingPage.xaml` (+ `.cs`) mengikuti pola binding eksisting (Simple Mode vs Switch Power User Mode)
-- [ ] Implementasikan dynamic database directory + `SqliteConnection.ClearPool` di `src/utils/HistoryLogger.cs`
-- [ ] Tambahkan ekspor `.txt` dan `.srt` di `HistoryLogger.cs` & `src/pages/HistoryPage.xaml.cs`
-- [ ] Lengkapi seluruh binding lokalisasi `{DynamicResource Loc.*}` di semua halaman
-- [ ] **Verifikasi Gate M4 (`docs/VERIFICATION_GATES.md` G4.1 – G4.5)** lulus 100%
+### Milestone 4 (M4) — Status: `VERIFIED_DONE`
+- [x] Redesain `src/pages/SettingPage.xaml` (+ `.cs`) mengikuti pola binding eksisting (Simple Mode vs Switch Power User Mode)
+- [x] Implementasikan dynamic database directory + `SqliteConnection.ClearPool` di `src/utils/HistoryLogger.cs`
+- [x] Tambahkan ekspor `.txt` dan `.srt` di `HistoryLogger.cs` & `src/pages/HistoryPage.xaml.cs`
+- [x] Lengkapi seluruh binding lokalisasi `{DynamicResource Loc.*}` di semua halaman
+- [x] **Verifikasi Gate M4 (`docs/VERIFICATION_GATES.md` G4.1 – G4.5)** lulus 100%
 
 ---
 
@@ -83,3 +83,11 @@
   - Dedicated TV Mode: [PresentationWindow.xaml](file:///d:/realtime%20translator/src/windows/PresentationWindow.xaml) (+ `.cs`) mendukung Clean View (tanpa border/titlebar/error), skala font `32pt`–`140pt` + `AutoScale4K`, 3 tema High-Contrast 3-warna (`PureBlack`, `DeepNavy`, `HighContrastGold`), toggle teks sumber, auto-hide toolbar/kursor 2.5 detik, `Esc`/`F11`, dan listener `DisplaySettingsChanged`.
   - Integrasi Operator: Tombol TV Mode & indikator *LIVE ON TV* terpasang di [MainWindow.xaml](file:///d:/realtime%20translator/src/windows/MainWindow.xaml) & [CaptionPage.xaml](file:///d:/realtime%20translator/src/pages/CaptionPage.xaml).
   - **Langkah Berikutnya**: **Milestone 4 (M4 — Dual-Persona Settings & Manajemen Log/Ekspor)** kini berstatus `NEXT_UP`.
+
+- **2026-12-11 (Milestone 4 Selesai & Terverifikasi — `VERIFIED_DONE`, Rilis Utama M1–M4 Tuntas)**:
+  - Git commit checkpoint M3 tercatat di `f87ecac`.
+  - Dual-Persona Settings: [SettingPage.xaml](file:///d:/realtime%20translator/src/pages/SettingPage.xaml) (+ `.cs`) ditata ulang menjadi kartu vertikal bersih (Simple Mode untuk Bahasa UI, Bahasa Tujuan, Mode Percakapan, dan Kontrol TV 75"+; Toggle `Power User Mode` membuka pengaturan API, System Prompt, Interval, Context, `LiveCaptions.exe`, dan Lokasi Database). Mematikan mode Power User mempertahankan konfigurasi API/Prompt sebelumnya.
+  - Dynamic SQLite & Ekspor Multi-Format: [HistoryLogger.cs](file:///d:/realtime%20translator/src/utils/HistoryLogger.cs) mendukung pemindahan folder `translation_history.db` dengan `ClearPool`/`ClearAllPools` bebas lock, serta ekspor `CSV`, `TXT`, dan `SRT` ber-UTF-8 BOM di [HistoryPage.xaml.cs](file:///d:/realtime%20translator/src/pages/HistoryPage.xaml.cs).
+  - Lokalisasi Menyeluruh: Seluruh 4 bahasa (`en-US`, `id-ID`, `zh-CN`, `zh-TW`) memiliki 78 key identik (`diff=0`) di seluruh halaman.
+  - Build & Publish CI: `dotnet format --verify-no-changes` dan single-file publish `win-x64` (`8.99 MB`) + `win-arm64` (`8.78 MB`) lulus dengan 0 Error.
+  - **Langkah Berikutnya**: Seluruh Milestone utama (**M1–M4**) selesai dan terverifikasi; **M5 (Quick Profile Presets & PIN Lock)** siap dikerjakan jika pengguna menginstruksikan Fase 2.

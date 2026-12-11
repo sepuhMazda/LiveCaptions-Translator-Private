@@ -36,7 +36,46 @@
     <sys:String x:Key="Loc.Setting.TargetLanguage">Target Language</sys:String>
     <sys:String x:Key="Loc.Setting.ViewMode">Conversation Mode</sys:String>
     <sys:String x:Key="Loc.Setting.PowerUserMode">Power User Mode</sys:String>
+    <sys:String x:Key="Loc.Setting.PowerUserDesc">Show advanced API, prompt, interval, LiveCaptions, and database path controls.</sys:String>
     <sys:String x:Key="Loc.Setting.DatabasePath">Logs Storage Folder</sys:String>
+    <sys:String x:Key="Loc.Setting.SectionGeneral">General &amp; Display</sys:String>
+    <sys:String x:Key="Loc.Setting.SectionTv">Dedicated TV Display (75"+)</sys:String>
+    <sys:String x:Key="Loc.Setting.TvMonitor">Target Monitor</sys:String>
+    <sys:String x:Key="Loc.Setting.TvAutoMonitor">Auto (External TV / Primary)</sys:String>
+    <sys:String x:Key="Loc.Setting.TvTheme">High-Contrast Theme</sys:String>
+    <sys:String x:Key="Loc.Setting.TvFontSize">TV Font Size</sys:String>
+    <sys:String x:Key="Loc.Setting.TvAutoScale4K">Auto-Scale for 4K TV</sys:String>
+    <sys:String x:Key="Loc.Setting.TvShowSource">Show Source Text on TV</sys:String>
+    <sys:String x:Key="Loc.Setting.TranslateAPI">Translation Engine (API)</sys:String>
+    <sys:String x:Key="Loc.Setting.ApiConfig">Configure API</sys:String>
+    <sys:String x:Key="Loc.Setting.SystemPrompt">System Prompt (LLM)</sys:String>
+    <sys:String x:Key="Loc.Setting.ApiInterval">API Interval</sys:String>
+    <sys:String x:Key="Loc.Setting.ContextAware">Context Aware</sys:String>
+    <sys:String x:Key="Loc.Setting.Contexts">Contexts</sys:String>
+    <sys:String x:Key="Loc.Setting.DisplaySentences">Display Sentences</sys:String>
+    <sys:String x:Key="Loc.Setting.ShowLatency">Show Latency</sys:String>
+    <sys:String x:Key="Loc.Setting.LiveCaptions">Windows LiveCaptions</sys:String>
+    <sys:String x:Key="Loc.Setting.Show">Show</sys:String>
+    <sys:String x:Key="Loc.Setting.Hide">Hide</sys:String>
+    <sys:String x:Key="Loc.Setting.Restart">Restart</sys:String>
+    <sys:String x:Key="Loc.Setting.Browse">Browse</sys:String>
+    <sys:String x:Key="Loc.Setting.ResetDefault">Reset</sys:String>
+
+    <sys:String x:Key="Loc.History.Search">Search</sys:String>
+    <sys:String x:Key="Loc.History.Prev">Previous</sys:String>
+    <sys:String x:Key="Loc.History.Next">Next Page</sys:String>
+    <sys:String x:Key="Loc.History.DeleteAll">Delete All</sys:String>
+    <sys:String x:Key="Loc.History.Refresh">Refresh</sys:String>
+    <sys:String x:Key="Loc.History.ColTime">Time</sys:String>
+    <sys:String x:Key="Loc.History.ColCaption">Caption</sys:String>
+    <sys:String x:Key="Loc.History.ColTranslated">Translated</sys:String>
+    <sys:String x:Key="Loc.History.ColApi">API</sys:String>
+
+    <sys:String x:Key="Loc.Info.Intro">We welcome suggestions, bug reports, and contributions via GitHub. If this tool helps you, consider starring the repository.</sys:String>
+    <sys:String x:Key="Loc.Info.Repository">Repository:</sys:String>
+    <sys:String x:Key="Loc.Info.Wiki">Wiki:</sys:String>
+    <sys:String x:Key="Loc.Info.Maintainer">Maintainer:</sys:String>
+    <sys:String x:Key="Loc.Info.Version">Version:</sys:String>
 
     <sys:String x:Key="Loc.Common.Clear">Clear</sys:String>
     <sys:String x:Key="Loc.Common.Copy">Copy</sys:String>
