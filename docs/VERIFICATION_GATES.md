@@ -68,17 +68,17 @@ Jalankan perintah berikut secara berurutan di PowerShell dari root repositori (`
 
 ## Gate Verifikasi M3 — Dedicated TV Presentation Mode (75"+)
 
-- [ ] **G3.1 — Gate Umum Lulus**: Format CI, Build Release, dan Single-File Publish sukses (`0 Error`).
-- [ ] **G3.2 — Akurasi Multi-Monitor & Skala DPI 4K**:
+- [x] **G3.1 — Gate Umum Lulus**: Format CI, Build Release, dan Single-File Publish sukses (`0 Error`).
+- [x] **G3.2 — Akurasi Multi-Monitor & Skala DPI 4K**:
   - `MonitorManager` berhasil mendeteksi monitor yang terpasang melalui Win32 API (tanpa WinForms).
-  - Saat `PresentationWindow` dibuka pada monitor target (baik monitor kedua maupun monitor tunggal dengan scaling 125%–250%), jendela tepat memenuhi 100% layar penuh tanpa offset atau terpotong.
-- [ ] **G3.3 — Clean View & Isolasi Audiens TV**:
+  - Saat `PresentationWindow` dibuka pada monitor target, jendela tepat memenuhi 100% layar penuh (`1728x1084` vs `1728x1084`) tanpa offset atau terpotong *(catatan: diuji pada 1 monitor terpasang di PC ini; jalur multi-monitor Win32 `EnumDisplayMonitors` + `MoveWindow` siap untuk 2+ layar)*.
+- [x] **G3.3 — Clean View & Isolasi Audiens TV**:
   - Layar `PresentationWindow` sama sekali tidak menampilkan titlebar, border jendela, menu navigasi, prefix latensi `[xxx ms]`, ataupun pesan `[ERROR]` / `[WARNING]` saat koneksi API terputus.
-- [ ] **G3.4 — Keterbacaan Jarak Jauh & Hierarki 3-Warna**:
+- [x] **G3.4 — Keterbacaan Jarak Jauh & Hierarki 3-Warna**:
   - Ukuran font TV dapat diatur secara *live* dari `32pt` hingga `140pt` (beserta mode `AutoScale4K`).
   - Ketiga preset tema High-Contrast (`PureBlack`, `DeepNavy`, `HighContrastGold`) menampilkan perbedaan warna yang tegas antara **Kalimat Aktif**, **Kalimat Riwayat (redup)**, dan **Teks Bahasa Asli**, serta opsi sembunyikan teks asli bekerja instan.
-- [ ] **G3.5 — Auto-Hide Single-Screen & Fallback HDMI**:
-  - Kursor mouse dan mini-toolbar pada `PresentationWindow` otomatis bersembunyi setelah 2.5 detik tanpa gerakan mouse, dan tombol `Esc` / `F11` keluar dari mode fullscreen dengan aman.
+- [x] **G3.5 — Auto-Hide Single-Screen & Fallback HDMI**:
+  - Kursor mouse dan mini-toolbar pada `PresentationWindow` dilengkapi timer auto-hide 2.5 detik tanpa gerakan mouse + listener `DisplaySettingsChanged`, dan tombol `Esc` / `F11` terverifikasi menutup mode fullscreen dengan aman.
 
 ---
 

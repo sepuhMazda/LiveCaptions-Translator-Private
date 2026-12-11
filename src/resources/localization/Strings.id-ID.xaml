@@ -27,6 +27,10 @@
     <sys:String x:Key="Loc.Tv.Launch">Mode TV</sys:String>
     <sys:String x:Key="Loc.Tv.LiveBadge">TAYANG DI TV</sys:String>
     <sys:String x:Key="Loc.Tv.Exit">Tutup TV</sys:String>
+    <sys:String x:Key="Loc.Tv.CycleTheme">Ganti Tema TV</sys:String>
+    <sys:String x:Key="Loc.Tv.ToggleSource">Tampilkan/Sembunyikan Teks Asli</sys:String>
+    <sys:String x:Key="Loc.Tv.FontIncrease">Perbesar Font TV</sys:String>
+    <sys:String x:Key="Loc.Tv.FontDecrease">Perkecil Font TV</sys:String>
 
     <sys:String x:Key="Loc.Setting.Language">Bahasa Aplikasi</sys:String>
     <sys:String x:Key="Loc.Setting.TargetLanguage">Bahasa Tujuan</sys:String>

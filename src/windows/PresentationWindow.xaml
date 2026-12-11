@@ -1,0 +1,182 @@
+<Window
+    x:Class="LiveCaptionsTranslator.PresentationWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:sys="clr-namespace:System;assembly=mscorlib"
+    xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+    Title="Presentation"
+    AllowsTransparency="False"
+    Background="{DynamicResource TvBackgroundBrush}"
+    MouseMove="PresentationWindow_MouseMove"
+    PreviewKeyDown="PresentationWindow_PreviewKeyDown"
+    ResizeMode="NoResize"
+    ShowInTaskbar="True"
+    Topmost="True"
+    WindowStartupLocation="Manual"
+    WindowStyle="None"
+    mc:Ignorable="d">
+
+    <Window.Resources>
+        <SolidColorBrush x:Key="TvBackgroundBrush" Color="#000000" />
+        <SolidColorBrush x:Key="TvActiveTextBrush" Color="#FFFFFF" />
+        <SolidColorBrush x:Key="TvHistoryTextBrush" Color="#6B7280" />
+        <SolidColorBrush x:Key="TvSourceTextBrush" Color="#38BDF8" />
+        <SolidColorBrush x:Key="TvAccentBrush" Color="#38BDF8" />
+
+        <sys:Double x:Key="TvActiveFontSize">64</sys:Double>
+        <sys:Double x:Key="TvHistoryFontSize">50</sys:Double>
+        <sys:Double x:Key="TvSourceFontSize">37</sys:Double>
+        <Visibility x:Key="TvSourceVisibility">Visible</Visibility>
+    </Window.Resources>
+
+    <Grid Background="{DynamicResource TvBackgroundBrush}">
+        <Grid Margin="64,48">
+            <ItemsControl
+                x:Name="TvFeedItems"
+                VerticalAlignment="Bottom"
+                VirtualizingPanel.IsVirtualizing="False">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Grid Margin="0,0,0,28">
+                            <Grid.Triggers>
+                                <EventTrigger RoutedEvent="Loaded">
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation
+                                                Storyboard.TargetProperty="Opacity"
+                                                From="0.35"
+                                                To="1.0"
+                                                Duration="0:0:0.18" />
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </EventTrigger>
+                            </Grid.Triggers>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+
+                            <Border
+                                Grid.Column="0"
+                                Width="6"
+                                Margin="0,4,22,4"
+                                Background="{DynamicResource TvAccentBrush}"
+                                CornerRadius="3">
+                                <Border.Style>
+                                    <Style TargetType="Border">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsActive}" Value="True">
+                                                <Setter Property="Visibility" Value="Visible" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Border.Style>
+                            </Border>
+
+                            <StackPanel Grid.Column="1" Orientation="Vertical">
+                                <TextBlock
+                                    Margin="0,0,0,6"
+                                    FontSize="{DynamicResource TvSourceFontSize}"
+                                    Foreground="{DynamicResource TvSourceTextBrush}"
+                                    Text="{Binding SourceText}"
+                                    TextWrapping="Wrap"
+                                    Visibility="{DynamicResource TvSourceVisibility}">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Opacity" Value="0.62" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsActive}" Value="True">
+                                                    <Setter Property="Opacity" Value="0.95" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+
+                                <TextBlock Text="{Binding TranslatedText}" TextWrapping="Wrap">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="FontSize" Value="{DynamicResource TvHistoryFontSize}" />
+                                            <Setter Property="FontWeight" Value="Medium" />
+                                            <Setter Property="Foreground" Value="{DynamicResource TvHistoryTextBrush}" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsActive}" Value="True">
+                                                    <Setter Property="FontSize" Value="{DynamicResource TvActiveFontSize}" />
+                                                    <Setter Property="FontWeight" Value="Bold" />
+                                                    <Setter Property="Foreground" Value="{DynamicResource TvActiveTextBrush}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </StackPanel>
+                        </Grid>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <TextBlock
+                x:Name="EmptyStateText"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center"
+                FontSize="{DynamicResource TvHistoryFontSize}"
+                Foreground="{DynamicResource TvHistoryTextBrush}"
+                Opacity="0.65"
+                Text="{DynamicResource Loc.Status.Listening}"
+                TextAlignment="Center"
+                TextWrapping="Wrap" />
+        </Grid>
+
+        <Border
+            x:Name="MiniToolbar"
+            Margin="0,20,24,0"
+            Padding="8,6"
+            HorizontalAlignment="Right"
+            VerticalAlignment="Top"
+            Background="#CC18181B"
+            BorderBrush="#40FFFFFF"
+            BorderThickness="1"
+            CornerRadius="10"
+            Visibility="Visible">
+            <StackPanel Orientation="Horizontal">
+                <ui:Button
+                    Margin="0,0,4,0"
+                    Appearance="Transparent"
+                    Click="CycleTheme_Click"
+                    Foreground="White"
+                    Icon="{ui:SymbolIcon Color20}"
+                    ToolTip="{DynamicResource Loc.Tv.CycleTheme}" />
+                <ui:Button
+                    Margin="0,0,4,0"
+                    Appearance="Transparent"
+                    Click="FontDecrease_Click"
+                    Foreground="White"
+                    Icon="{ui:SymbolIcon FontDecrease20}"
+                    ToolTip="{DynamicResource Loc.Tv.FontDecrease}" />
+                <ui:Button
+                    Margin="0,0,4,0"
+                    Appearance="Transparent"
+                    Click="FontIncrease_Click"
+                    Foreground="White"
+                    Icon="{ui:SymbolIcon FontIncrease20}"
+                    ToolTip="{DynamicResource Loc.Tv.FontIncrease}" />
+                <ui:Button
+                    x:Name="ToggleSourceButton"
+                    Margin="0,0,6,0"
+                    Appearance="Transparent"
+                    Click="ToggleSource_Click"
+                    Foreground="White"
+                    Icon="{ui:SymbolIcon TextDescription20}"
+                    ToolTip="{DynamicResource Loc.Tv.ToggleSource}" />
+                <ui:Button
+                    Appearance="Danger"
+                    Click="ExitTv_Click"
+                    Content="{DynamicResource Loc.Tv.Exit}"
+                    Icon="{ui:SymbolIcon Dismiss16}" />
+            </StackPanel>
+        </Border>
+    </Grid>
+</Window>

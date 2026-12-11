@@ -1,4 +1,4 @@
-﻿using System.Runtime.InteropServices;
+using System.Runtime.InteropServices;
 
 namespace LiveCaptionsTranslator.apis
 {
@@ -39,6 +39,21 @@ namespace LiveCaptionsTranslator.apis
 
         [DllImport("user32.dll", SetLastError = true)]
         public static extern bool GetWindowRect(nint hWnd, out RECT lpRect);
+
+        public const int MONITORINFOF_PRIMARY = 0x00000001;
+        public const int MDT_EFFECTIVE_DPI = 0;
+
+        public delegate bool MonitorEnumProc(nint hMonitor, nint hdcMonitor, ref RECT lprcMonitor, nint dwData);
+
+        [DllImport("user32.dll")]
+        public static extern bool EnumDisplayMonitors(
+            nint hdc, nint lprcClip, MonitorEnumProc lpfnEnum, nint dwData);
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        public static extern bool GetMonitorInfoW(nint hMonitor, ref MONITORINFOEX lpmi);
+
+        [DllImport("shcore.dll")]
+        public static extern int GetDpiForMonitor(nint hmonitor, int dpiType, out uint dpiX, out uint dpiY);
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -48,5 +63,16 @@ namespace LiveCaptionsTranslator.apis
         public int Top;
         public int Right;
         public int Bottom;
+    }
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    public struct MONITORINFOEX
+    {
+        public int cbSize;
+        public RECT rcMonitor;
+        public RECT rcWork;
+        public uint dwFlags;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)]
+        public string szDevice;
     }
 }

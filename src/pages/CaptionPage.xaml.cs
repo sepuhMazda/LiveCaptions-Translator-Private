@@ -48,9 +48,15 @@ namespace LiveCaptionsTranslator
                 Translator.Setting.PropertyChanged -= Setting_PropertyChanged;
                 Translator.Setting.PropertyChanged += Setting_PropertyChanged;
             }
+            if (Application.Current.MainWindow is MainWindow mw)
+            {
+                mw.PresentationStateChanged -= UpdateTvLaunchVisual;
+                mw.PresentationStateChanged += UpdateTvLaunchVisual;
+            }
 
             ApplyViewMode(Translator.Setting.ViewMode);
             UpdateStatusVisuals();
+            UpdateTvLaunchVisual();
         }
 
         private void OnUnloaded(object sender, RoutedEventArgs e)
@@ -61,7 +67,10 @@ namespace LiveCaptionsTranslator
                 Translator.Setting.PropertyChanged -= Setting_PropertyChanged;
 
             if (Application.Current.MainWindow is MainWindow mw)
+            {
                 mw.CaptionLogButton.Visibility = Visibility.Collapsed;
+                mw.PresentationStateChanged -= UpdateTvLaunchVisual;
+            }
         }
 
         private void Caption_PropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -149,6 +158,22 @@ namespace LiveCaptionsTranslator
         {
             Translator.Caption?.ClearSessionFeed();
             Translator.ClearContexts();
+        }
+
+        private void TvLaunchButton_Click(object sender, RoutedEventArgs e)
+        {
+            (Application.Current.MainWindow as MainWindow)?.TogglePresentationWindow();
+            UpdateTvLaunchVisual();
+        }
+
+        private void UpdateTvLaunchVisual()
+        {
+            bool isLive = (Application.Current.MainWindow as MainWindow)?.IsPresentationActive == true;
+            TvLaunchButton.Appearance = isLive ? ControlAppearance.Success : ControlAppearance.Secondary;
+            TvLaunchButton.SetResourceReference(ContentControl.ContentProperty,
+                isLive ? "Loc.Tv.LiveBadge" : "Loc.Tv.Launch");
+            if (TvLaunchButton.Icon is SymbolIcon icon)
+                icon.Filled = isLive;
         }
 
         internal static void CopyTextBlock(object sender)

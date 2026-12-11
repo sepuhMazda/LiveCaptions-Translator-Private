@@ -13,7 +13,11 @@ namespace LiveCaptionsTranslator
     public partial class MainWindow : FluentWindow
     {
         public OverlayWindow? OverlayWindow { get; set; } = null;
+        public PresentationWindow? PresentationWindow { get; set; } = null;
         public bool IsAutoHeight { get; set; } = true;
+        public bool IsPresentationActive => PresentationWindow != null && PresentationWindow.IsLoaded;
+
+        public event Action? PresentationStateChanged;
 
         public MainWindow()
         {
@@ -53,6 +57,40 @@ namespace LiveCaptionsTranslator
         private void TopmostButton_Click(object sender, RoutedEventArgs e)
         {
             ToggleTopmost(!this.Topmost);
+        }
+
+        private void TvModeButton_Click(object sender, RoutedEventArgs e)
+        {
+            TogglePresentationWindow();
+        }
+
+        public void TogglePresentationWindow()
+        {
+            if (PresentationWindow == null || !PresentationWindow.IsLoaded)
+            {
+                PresentationWindow = new PresentationWindow();
+                PresentationWindow.Closed += (_, _) =>
+                {
+                    PresentationWindow = null;
+                    UpdateTvButtonVisual();
+                    PresentationStateChanged?.Invoke();
+                };
+                PresentationWindow.Show();
+            }
+            else
+            {
+                PresentationWindow.Close();
+                PresentationWindow = null;
+            }
+
+            UpdateTvButtonVisual();
+            PresentationStateChanged?.Invoke();
+        }
+
+        private void UpdateTvButtonVisual()
+        {
+            if (TvModeButton.Icon is SymbolIcon icon)
+                icon.Filled = IsPresentationActive;
         }
 
         private void OverlayModeButton_Click(object sender, RoutedEventArgs e)

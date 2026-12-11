@@ -59,6 +59,14 @@
                                                  Filled=False}"
                             ToolTip="{DynamicResource Loc.Main.PauseTranslation}" />
                         <ui:Button
+                            x:Name="TvModeButton"
+                            Margin="0,0,5,0"
+                            Appearance="Transparent"
+                            Click="TvModeButton_Click"
+                            Icon="{ui:SymbolIcon Tv24,
+                                                 Filled=False}"
+                            ToolTip="{DynamicResource Loc.Tv.Launch}" />
+                        <ui:Button
                             x:Name="OverlayModeButton"
                             Margin="0,0,5,0"
                             Appearance="Transparent"

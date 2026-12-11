@@ -27,6 +27,10 @@
     <sys:String x:Key="Loc.Tv.Launch">电视模式</sys:String>
     <sys:String x:Key="Loc.Tv.LiveBadge">电视投屏中</sys:String>
     <sys:String x:Key="Loc.Tv.Exit">退出电视</sys:String>
+    <sys:String x:Key="Loc.Tv.CycleTheme">切换电视主题</sys:String>
+    <sys:String x:Key="Loc.Tv.ToggleSource">显示/隐藏原文</sys:String>
+    <sys:String x:Key="Loc.Tv.FontIncrease">增大电视字体</sys:String>
+    <sys:String x:Key="Loc.Tv.FontDecrease">减小电视字体</sys:String>
 
     <sys:String x:Key="Loc.Setting.Language">界面语言</sys:String>
     <sys:String x:Key="Loc.Setting.TargetLanguage">目标语言</sys:String>

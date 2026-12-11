@@ -14,8 +14,8 @@
 | :--- | :--- | :--- | :--- |
 | **M1** | Fondasi Konfigurasi, Lokalisasi 4 Bahasa & Stabilitas Core | `VERIFIED_DONE` | Persetujuan user (*Proceed*) |
 | **M2** | Engine "Stay-Active" & Multi-Mode UI Ala Microsoft Translator | `VERIFIED_DONE` | M1 = `VERIFIED_DONE` |
-| **M3** | Dedicated TV Presentation Mode (75"+) | `NEXT_UP` | M2 = `VERIFIED_DONE` |
-| **M4** | Dual-Persona Settings & Manajemen Log/Ekspor | `LOCKED` | M3 = `VERIFIED_DONE` |
+| **M3** | Dedicated TV Presentation Mode (75"+) | `VERIFIED_DONE` | M2 = `VERIFIED_DONE` |
+| **M4** | Dual-Persona Settings & Manajemen Log/Ekspor | `NEXT_UP` | M3 = `VERIFIED_DONE` |
 | **M5** | Preset Profil Cepat & PIN Lock *(Backlog Fase 2)* | `DEFERRED_PHASE_2` | M4 = `VERIFIED_DONE` + Instruksi Fase 2 |
 
 ---
@@ -40,14 +40,14 @@
 - [x] Pastikan `OverlayWindow` bebas regresi
 - [x] **Verifikasi Gate M2 (`docs/VERIFICATION_GATES.md` G2.1 – G2.5)** lulus 100%
 
-### Milestone 3 (M3) — Status: `NEXT_UP`
-- [ ] Tambahkan P/Invoke Multi-Monitor & Per-Monitor DPI di `src/apis/WindowsAPI.cs`
-- [ ] Buat `src/utils/MonitorManager.cs` dengan dukungan konversi DPI 4K & listener `DisplaySettingsChanged`
-- [ ] Buat `src/windows/PresentationWindow.xaml` (+ `.cs`) dengan Clean View, font hingga `140pt`, 3 tema High-Contrast, hierarki 3-warna, dan auto-hide toolbar single-screen
-- [ ] Integrasikan tombol peluncur & indikator status *LIVE ON TV* di `MainWindow` / `CaptionPage`
-- [ ] **Verifikasi Gate M3 (`docs/VERIFICATION_GATES.md` G3.1 – G3.5)** lulus 100%
+### Milestone 3 (M3) — Status: `VERIFIED_DONE`
+- [x] Tambahkan P/Invoke Multi-Monitor & Per-Monitor DPI di `src/apis/WindowsAPI.cs`
+- [x] Buat `src/utils/MonitorManager.cs` dengan dukungan konversi DPI 4K & listener `DisplaySettingsChanged`
+- [x] Buat `src/windows/PresentationWindow.xaml` (+ `.cs`) dengan Clean View, font hingga `140pt`, 3 tema High-Contrast, hierarki 3-warna, dan auto-hide toolbar single-screen
+- [x] Integrasikan tombol peluncur & indikator status *LIVE ON TV* di `MainWindow` / `CaptionPage`
+- [x] **Verifikasi Gate M3 (`docs/VERIFICATION_GATES.md` G3.1 – G3.5)** lulus 100%
 
-### Milestone 4 (M4) — Status: `LOCKED`
+### Milestone 4 (M4) — Status: `NEXT_UP`
 - [ ] Redesain `src/pages/SettingPage.xaml` (+ `.cs`) mengikuti pola binding eksisting (Simple Mode vs Switch Power User Mode)
 - [ ] Implementasikan dynamic database directory + `SqliteConnection.ClearPool` di `src/utils/HistoryLogger.cs`
 - [ ] Tambahkan ekspor `.txt` dan `.srt` di `HistoryLogger.cs` & `src/pages/HistoryPage.xaml.cs`
@@ -76,3 +76,10 @@
   - Engine *Stay-Active*: `ConversationEntry`, `Caption.SessionFeed` (`Dispatcher`-safe, maks 200 item), `CurrentStatus`, `LatestSessionTranslation`, dan `OperatorAlertMessage` telah diimplementasikan. Kalimat di layar tetap utuh saat hening (`Standby`) maupun saat `ClearContexts()` / `LiveCaptions.exe` restart, dan pesan `[ERROR]` / `[WARNING]` serta prefix `[xxx ms]` diisolasi dari `SessionFeed`.
   - UI Fleksibel & 3 Mode: `MainWindow` mendukung resize bebas (min `420x160`) & Maximize; `CaptionPage` kini menjadi host status bar + Mode Switcher untuk [ConversationFeedView.xaml](file:///d:/realtime%20translator/src/views/modes/ConversationFeedView.xaml), [SplitConversationView.xaml](file:///d:/realtime%20translator/src/views/modes/SplitConversationView.xaml), dan [CompactBarView.xaml](file:///d:/realtime%20translator/src/views/modes/CompactBarView.xaml); `OverlayWindow` terverifikasi bebas regresi.
   - **Langkah Berikutnya**: **Milestone 3 (M3 — Dedicated TV Presentation Mode 75"+)** kini berstatus `NEXT_UP`.
+
+- **2026-12-11 (Milestone 3 Selesai & Terverifikasi — `VERIFIED_DONE`)**:
+  - Git commit checkpoint M2 tercatat di `6e0c579`.
+  - Multi-Monitor & DPI: P/Invoke `EnumDisplayMonitors`, `GetMonitorInfoW`, dan `GetDpiForMonitor` ditambahkan di [WindowsAPI.cs](file:///d:/realtime%20translator/src/apis/WindowsAPI.cs) + [MonitorManager.cs](file:///d:/realtime%20translator/src/utils/MonitorManager.cs) (penempatan fullscreen tepat `1728x1084` sesuai bounds layar Win32).
+  - Dedicated TV Mode: [PresentationWindow.xaml](file:///d:/realtime%20translator/src/windows/PresentationWindow.xaml) (+ `.cs`) mendukung Clean View (tanpa border/titlebar/error), skala font `32pt`–`140pt` + `AutoScale4K`, 3 tema High-Contrast 3-warna (`PureBlack`, `DeepNavy`, `HighContrastGold`), toggle teks sumber, auto-hide toolbar/kursor 2.5 detik, `Esc`/`F11`, dan listener `DisplaySettingsChanged`.
+  - Integrasi Operator: Tombol TV Mode & indikator *LIVE ON TV* terpasang di [MainWindow.xaml](file:///d:/realtime%20translator/src/windows/MainWindow.xaml) & [CaptionPage.xaml](file:///d:/realtime%20translator/src/pages/CaptionPage.xaml).
+  - **Langkah Berikutnya**: **Milestone 4 (M4 — Dual-Persona Settings & Manajemen Log/Ekspor)** kini berstatus `NEXT_UP`.

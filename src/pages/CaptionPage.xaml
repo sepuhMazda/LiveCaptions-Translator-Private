@@ -106,12 +106,23 @@
                 <ui:Button
                     x:Name="ClearSessionButton"
                     Height="26"
+                    Margin="0,0,4,0"
                     Padding="7,2"
                     Appearance="Transparent"
                     Click="ClearSessionButton_Click"
                     Content="{DynamicResource Loc.Common.Clear}"
                     FontSize="11.5"
                     Icon="{ui:SymbolIcon Delete16}" />
+
+                <ui:Button
+                    x:Name="TvLaunchButton"
+                    Height="26"
+                    Padding="8,2"
+                    Appearance="Secondary"
+                    Click="TvLaunchButton_Click"
+                    Content="{DynamicResource Loc.Tv.Launch}"
+                    FontSize="11.5"
+                    Icon="{ui:SymbolIcon Tv20}" />
             </StackPanel>
         </Grid>
 
