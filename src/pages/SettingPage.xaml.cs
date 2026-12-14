@@ -112,25 +112,33 @@ namespace LiveCaptionsTranslator
             if (Translator.Window == null)
                 return;
 
-            bool isHide = Translator.Window.Current.BoundingRectangle == Rect.Empty;
-            if (isHide)
-                LiveCaptionsHandler.RestoreLiveCaptions(Translator.Window);
-            else
-                LiveCaptionsHandler.HideLiveCaptions(Translator.Window);
+            try
+            {
+                bool isHide = Translator.Window.Current.BoundingRectangle == Rect.Empty;
+                if (isHide)
+                    LiveCaptionsHandler.RestoreLiveCaptions(Translator.Window);
+                else
+                    LiveCaptionsHandler.HideLiveCaptions(Translator.Window);
 
-            UpdateLiveCaptionsButtonLabel();
+                UpdateLiveCaptionsButtonLabel();
+            }
+            catch (Exception ex)
+            {
+                AppError.NotifyOperator("SettingPage.ToggleLiveCaptions", ex, showSnackbar: true);
+            }
         }
 
         private async void RestartLiveCaptions_Click(object sender, RoutedEventArgs e)
         {
-            await Task.Run(() =>
+            try
             {
-                var win = LiveCaptionsHandler.LaunchLiveCaptions();
-                LiveCaptionsHandler.FixLiveCaptions(win);
-                LiveCaptionsHandler.HideLiveCaptions(win);
-                Translator.Window = win;
-            });
-            UpdateLiveCaptionsButtonLabel();
+                await Task.Run(() => Translator.InitializeLiveCaptions());
+                UpdateLiveCaptionsButtonLabel();
+            }
+            catch (Exception ex)
+            {
+                AppError.NotifyOperator("SettingPage.RestartLiveCaptions", ex, showSnackbar: true);
+            }
         }
 
         private void TranslateAPIBox_SelectionChanged(object sender, SelectionChangedEventArgs e) =>

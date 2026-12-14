@@ -41,7 +41,10 @@ namespace LiveCaptionsTranslator.apis
         };
 
         public static Func<string, CancellationToken, Task<string>> TranslateFunction =>
-            TRANSLATE_FUNCTIONS[Translator.Setting.ApiName];
+            TRANSLATE_FUNCTIONS.TryGetValue(Translator.Setting.ApiName, out var fn)
+                ? fn
+                : (_, _) => Task.FromResult(
+                    $"[ERROR] Unsupported translation API: '{Translator.Setting.ApiName}'. Please select a valid API in Settings.");
         public static bool IsLLMBased => LLM_BASED_APIS.Contains(Translator.Setting.ApiName);
         public static string Prompt => Translator.Setting.Prompt;
 

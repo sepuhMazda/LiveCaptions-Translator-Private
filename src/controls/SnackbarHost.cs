@@ -5,7 +5,7 @@ namespace LiveCaptionsTranslator
     class SnackbarHost
     {
         public static Snackbar? mainSnackbar;
-        public static MainWindow? mainWindow = (MainWindow)App.Current.MainWindow;
+        public static MainWindow? mainWindow => System.Windows.Application.Current?.MainWindow as MainWindow;
 
         public static void Show(string title = "", string message = "", SnackbarType type = SnackbarType.Info,
                                 int width = 500, int timeout = 1, bool closeButton = false)

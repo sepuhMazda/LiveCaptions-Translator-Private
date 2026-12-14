@@ -33,11 +33,18 @@
 
     <Grid Background="{DynamicResource TvBackgroundBrush}">
         <Grid Margin="64,48">
-            <ItemsControl
-                x:Name="TvFeedItems"
-                VerticalAlignment="Bottom"
-                VirtualizingPanel.IsVirtualizing="False">
-                <ItemsControl.ItemTemplate>
+            <ScrollViewer
+                x:Name="TvScrollViewer"
+                Focusable="False"
+                HorizontalScrollBarVisibility="Disabled"
+                SizeChanged="TvLayout_SizeChanged"
+                VerticalScrollBarVisibility="Hidden">
+                <ItemsControl
+                    x:Name="TvFeedItems"
+                    VerticalAlignment="Bottom"
+                    SizeChanged="TvLayout_SizeChanged"
+                    VirtualizingPanel.IsVirtualizing="False">
+                    <ItemsControl.ItemTemplate>
                     <DataTemplate>
                         <Grid Margin="0,0,0,28">
                             <Grid.Triggers>
@@ -114,9 +121,10 @@
                                 </TextBlock>
                             </StackPanel>
                         </Grid>
-                    </DataTemplate>
+                        </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
+            </ScrollViewer>
 
             <TextBlock
                 x:Name="EmptyStateText"

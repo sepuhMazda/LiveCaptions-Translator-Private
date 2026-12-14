@@ -87,9 +87,16 @@ namespace LiveCaptionsTranslator
 
             if (result == ContentDialogResult.Primary)
             {
-                currentPage = 1;
-                await SQLiteHistoryLogger.ClearHistory();
-                await LoadHistory();
+                try
+                {
+                    currentPage = 1;
+                    await SQLiteHistoryLogger.ClearHistory();
+                    await LoadHistory();
+                }
+                catch (Exception ex)
+                {
+                    LiveCaptionsTranslator.utils.AppError.NotifyOperator("History.Clear", ex, showSnackbar: true);
+                }
             }
         }
 
@@ -186,16 +193,23 @@ namespace LiveCaptionsTranslator
 
         public async Task LoadHistory()
         {
-            var data = await SQLiteHistoryLogger.LoadHistoryAsync(currentPage, maxRowPerPage, SearchText);
-            List<TranslationHistoryEntry> history = data.Item1;
-
-            maxPage = (data.Item2 > 0) ? data.Item2 : 1;
-
-            await Dispatcher.InvokeAsync(() =>
+            try
             {
-                HistoryDataGrid.ItemsSource = history;
-                PageNumber.Text = currentPage.ToString() + "/" + maxPage.ToString();
-            });
+                var data = await SQLiteHistoryLogger.LoadHistoryAsync(currentPage, maxRowPerPage, SearchText);
+                List<TranslationHistoryEntry> history = data.Item1;
+
+                maxPage = (data.Item2 > 0) ? data.Item2 : 1;
+
+                await Dispatcher.InvokeAsync(() =>
+                {
+                    HistoryDataGrid.ItemsSource = history;
+                    PageNumber.Text = currentPage.ToString() + "/" + maxPage.ToString();
+                });
+            }
+            catch (Exception ex)
+            {
+                LiveCaptionsTranslator.utils.AppError.NotifyOperator("History.Load", ex, showSnackbar: true);
+            }
         }
     }
 }

@@ -6,33 +6,18 @@ namespace LiveCaptionsTranslator.views.modes
 {
     public partial class SplitConversationView : UserControl
     {
+        private readonly FeedAutoScroll _autoScroll;
+
         public SplitConversationView()
         {
             InitializeComponent();
+            _autoScroll = new FeedAutoScroll(SplitScrollViewer, JumpToLatestButton);
+            Loaded += (_, _) => _autoScroll.Attach();
+            Unloaded += (_, _) => _autoScroll.Detach();
         }
 
-        private void SplitRoot_SizeChanged(object sender, SizeChangedEventArgs e)
-        {
-            bool isPortrait = ActualWidth < 600;
-            if (isPortrait)
-            {
-                LeftColumn.Width = new GridLength(1, GridUnitType.Star);
-                RightColumn.Width = new GridLength(0);
-                TopRow.Height = new GridLength(1, GridUnitType.Star);
-                BottomRow.Height = new GridLength(1, GridUnitType.Star);
-                Grid.SetRow(TranslationPanel, 1);
-                Grid.SetColumn(TranslationPanel, 0);
-            }
-            else
-            {
-                LeftColumn.Width = new GridLength(1, GridUnitType.Star);
-                RightColumn.Width = new GridLength(1, GridUnitType.Star);
-                TopRow.Height = new GridLength(1, GridUnitType.Star);
-                BottomRow.Height = new GridLength(0);
-                Grid.SetRow(TranslationPanel, 0);
-                Grid.SetColumn(TranslationPanel, 1);
-            }
-        }
+        private void JumpToLatestButton_Click(object sender, RoutedEventArgs e) =>
+            _autoScroll.JumpToLatest();
 
         private void TextBlock_MouseLeftButtonDown(object sender, MouseButtonEventArgs e) =>
             CaptionPage.CopyTextBlock(sender);

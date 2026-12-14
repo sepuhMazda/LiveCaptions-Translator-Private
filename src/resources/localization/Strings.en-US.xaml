@@ -101,4 +101,11 @@
     <sys:String x:Key="Loc.Pin.RemoveBtn">Remove PIN</sys:String>
     <sys:String x:Key="Loc.Pin.Invalid">PIN must be 4 digits or did not match.</sys:String>
 
+    <sys:String x:Key="Loc.Error.Title">LiveCaptions Translator — Error</sys:String>
+    <sys:String x:Key="Loc.Error.AlreadyRunning">LiveCaptions Translator is already running.&#10;&#10;If the window is not visible or was started as Administrator, open Task Manager (Ctrl+Shift+Esc), end both "LiveCaptionsTranslator" and "LiveCaptions", then launch the app again.</sys:String>
+    <sys:String x:Key="Loc.Error.LiveCaptionsAccessDenied">Cannot close or control an existing Windows LiveCaptions process (Access Denied).&#10;&#10;Please open Task Manager (Ctrl+Shift+Esc), end "LiveCaptions" (and any old "LiveCaptionsTranslator"), then try again. If LiveCaptions was launched as Administrator, run both with matching privileges.</sys:String>
+    <sys:String x:Key="Loc.Error.LiveCaptionsNotFound">Windows LiveCaptions could not be started.&#10;&#10;This app requires Windows 11 (22H2 or newer) with the built-in Live Captions feature available.</sys:String>
+    <sys:String x:Key="Loc.Error.LiveCaptionsTimeout">Windows LiveCaptions did not respond in time. Please try restarting the app or opening Windows Live Captions (Win + Ctrl + L) once to finish initial setup.</sys:String>
+    <sys:String x:Key="Loc.Error.LogHint">Error details saved to:</sys:String>
+
 </ResourceDictionary>

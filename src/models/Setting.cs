@@ -389,11 +389,24 @@ namespace LiveCaptionsTranslator.models
             {
                 return Load(jsonPath);
             }
-            catch (JsonException)
+            catch (JsonException ex)
             {
-                string backupPath = jsonPath + ".bak";
-                File.Move(jsonPath, backupPath);
-                return Load(jsonPath);
+                AppError.Log("Setting.Load", ex);
+                try
+                {
+                    string backupPath = jsonPath + ".bak";
+                    File.Move(jsonPath, backupPath, overwrite: true);
+                }
+                catch (Exception moveEx)
+                {
+                    AppError.Log("Setting.BackupCorrupt", moveEx);
+                }
+                return new Setting();
+            }
+            catch (Exception ex)
+            {
+                AppError.Log("Setting.Load", ex);
+                return new Setting();
             }
         }
 
@@ -454,7 +467,14 @@ namespace LiveCaptionsTranslator.models
 
         public void Save()
         {
-            Save(FILENAME);
+            try
+            {
+                Save(FILENAME);
+            }
+            catch (Exception ex)
+            {
+                AppError.NotifyOperator("Setting.Save", ex);
+            }
         }
 
         public void Save(string jsonPath)

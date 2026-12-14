@@ -101,4 +101,11 @@
     <sys:String x:Key="Loc.Pin.RemoveBtn">Hapus PIN</sys:String>
     <sys:String x:Key="Loc.Pin.Invalid">PIN harus 4 digit atau tidak cocok.</sys:String>
 
+    <sys:String x:Key="Loc.Error.Title">LiveCaptions Translator — Kesalahan</sys:String>
+    <sys:String x:Key="Loc.Error.AlreadyRunning">LiveCaptions Translator sudah berjalan.&#10;&#10;Jika jendela tidak terlihat atau sebelumnya dijalankan sebagai Administrator, buka Task Manager (Ctrl+Shift+Esc), akhiri proses "LiveCaptionsTranslator" dan "LiveCaptions", lalu buka kembali aplikasi ini.</sys:String>
+    <sys:String x:Key="Loc.Error.LiveCaptionsAccessDenied">Tidak dapat menutup atau mengontrol proses Windows LiveCaptions yang sedang berjalan (Akses Ditolak).&#10;&#10;Buka Task Manager (Ctrl+Shift+Esc), akhiri proses "LiveCaptions" (dan proses "LiveCaptionsTranslator" lama jika ada), lalu coba lagi. Pastikan hak akses (normal/Admin) sama.</sys:String>
+    <sys:String x:Key="Loc.Error.LiveCaptionsNotFound">Windows LiveCaptions tidak dapat dijalankan.&#10;&#10;Aplikasi ini membutuhkan Windows 11 (22H2 atau lebih baru) dengan fitur bawaan Live Captions aktif.</sys:String>
+    <sys:String x:Key="Loc.Error.LiveCaptionsTimeout">Windows LiveCaptions tidak merespons tepat waktu. Silakan mulai ulang aplikasi atau tekan Win + Ctrl + L sekali untuk menyelesaikan penyiapan awal Live Captions.</sys:String>
+    <sys:String x:Key="Loc.Error.LogHint">Detail error disimpan di:</sys:String>
+
 </ResourceDictionary>

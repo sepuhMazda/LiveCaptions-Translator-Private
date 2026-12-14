@@ -7,10 +7,12 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
     Title="InfoPage"
+    Foreground="{DynamicResource TextFillColorPrimaryBrush}"
     JournalEntry.KeepAlive="False"
     mc:Ignorable="d">
-    <Grid Margin="10">
-        <StackPanel>
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <Grid Margin="10">
+            <StackPanel>
             <TextBlock
                 Text="{DynamicResource Loc.Info.Intro}"
                 TextAlignment="Left"
@@ -45,5 +47,6 @@
                 </Hyperlink>
             </TextBlock>
         </StackPanel>
-    </Grid>
+        </Grid>
+    </ScrollViewer>
 </Page>

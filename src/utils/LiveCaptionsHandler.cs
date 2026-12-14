@@ -1,4 +1,7 @@
-﻿using System.Diagnostics;
+using System.ComponentModel;
+using System.Diagnostics;
+using System.IO;
+using System.Runtime.InteropServices;
 using System.Windows.Automation;
 
 using LiveCaptionsTranslator.apis;
@@ -13,62 +16,123 @@ namespace LiveCaptionsTranslator.utils
 
         public static AutomationElement LaunchLiveCaptions()
         {
-            // Init
+            captionsTextBlock = null;
             KillAllProcessesByPName(PROCESS_NAME);
-            var process = Process.Start(PROCESS_NAME);
 
-            // Search for window
-            AutomationElement? window = null;
-            for (int attemptCount = 0;
-                 window == null || window.Current.ClassName.CompareTo("LiveCaptionsDesktopWindow") != 0;
-                 attemptCount++)
+            Process? process;
+            try
             {
-                window = FindWindowByPId(process.Id);
-                if (attemptCount > 10000)
-                    throw new Exception("Failed to launch LiveCaptions!");
+                process = Process.Start(PROCESS_NAME);
+            }
+            catch (Exception ex) when (ex is Win32Exception or FileNotFoundException)
+            {
+                throw new FileNotFoundException(
+                    AppError.Localize("Loc.Error.LiveCaptionsNotFound",
+                        "Windows LiveCaptions could not be started. Windows 11 (22H2+) Live Captions is required."),
+                    ex);
             }
 
-            return window;
+            if (process == null)
+            {
+                throw new InvalidOperationException(
+                    AppError.Localize("Loc.Error.LiveCaptionsNotFound",
+                        "Windows LiveCaptions could not be started."));
+            }
+
+            AutomationElement? window = null;
+            for (int attemptCount = 0; attemptCount < 200; attemptCount++)
+            {
+                if (process.HasExited)
+                    break;
+
+                try
+                {
+                    window = FindWindowByPId(process.Id);
+                    if (window != null && window.Current.ClassName == "LiveCaptionsDesktopWindow")
+                        return window;
+                }
+                catch (ElementNotAvailableException)
+                {
+                    window = null;
+                }
+
+                Thread.Sleep(50);
+            }
+
+            throw new TimeoutException(
+                AppError.Localize("Loc.Error.LiveCaptionsTimeout",
+                    "Windows LiveCaptions did not respond in time."));
         }
 
-        public static void KillLiveCaptions(AutomationElement window)
+        public static void KillLiveCaptions(AutomationElement? window)
         {
-            // Search for process
-            nint hWnd = new nint((long)window.Current.NativeWindowHandle);
-            WindowsAPI.GetWindowThreadProcessId(hWnd, out int processId);
-            var process = Process.GetProcessById(processId);
+            if (window == null)
+                return;
 
-            // Kill process
-            process.Kill();
-            process.WaitForExit();
+            try
+            {
+                nint hWnd = new nint((long)window.Current.NativeWindowHandle);
+                WindowsAPI.GetWindowThreadProcessId(hWnd, out int processId);
+                if (processId <= 0)
+                    return;
+
+                using var process = Process.GetProcessById(processId);
+                process.Kill();
+                process.WaitForExit(3000);
+            }
+            catch (Exception ex) when (ex is ElementNotAvailableException or ArgumentException or InvalidOperationException or Win32Exception)
+            {
+                AppError.Log("KillLiveCaptions", ex);
+            }
         }
 
-        public static void HideLiveCaptions(AutomationElement window)
+        public static void HideLiveCaptions(AutomationElement? window)
         {
-            nint hWnd = new nint((long)window.Current.NativeWindowHandle);
-            int exStyle = WindowsAPI.GetWindowLong(hWnd, WindowsAPI.GWL_EXSTYLE);
+            if (window == null)
+                return;
 
-            WindowsAPI.ShowWindow(hWnd, WindowsAPI.SW_MINIMIZE);
-            WindowsAPI.SetWindowLong(hWnd, WindowsAPI.GWL_EXSTYLE, exStyle | WindowsAPI.WS_EX_TOOLWINDOW);
+            try
+            {
+                nint hWnd = new nint((long)window.Current.NativeWindowHandle);
+                int exStyle = WindowsAPI.GetWindowLong(hWnd, WindowsAPI.GWL_EXSTYLE);
+
+                WindowsAPI.ShowWindow(hWnd, WindowsAPI.SW_MINIMIZE);
+                WindowsAPI.SetWindowLong(hWnd, WindowsAPI.GWL_EXSTYLE, exStyle | WindowsAPI.WS_EX_TOOLWINDOW);
+            }
+            catch (Exception ex) when (ex is ElementNotAvailableException or COMException or InvalidOperationException)
+            {
+            }
         }
 
-        public static void RestoreLiveCaptions(AutomationElement window)
+        public static void RestoreLiveCaptions(AutomationElement? window)
         {
-            nint hWnd = new nint((long)window.Current.NativeWindowHandle);
-            int exStyle = WindowsAPI.GetWindowLong(hWnd, WindowsAPI.GWL_EXSTYLE);
+            if (window == null)
+                return;
 
-            WindowsAPI.SetWindowLong(hWnd, WindowsAPI.GWL_EXSTYLE, exStyle & ~WindowsAPI.WS_EX_TOOLWINDOW);
-            WindowsAPI.ShowWindow(hWnd, WindowsAPI.SW_RESTORE);
-            WindowsAPI.SetForegroundWindow(hWnd);
+            try
+            {
+                nint hWnd = new nint((long)window.Current.NativeWindowHandle);
+                int exStyle = WindowsAPI.GetWindowLong(hWnd, WindowsAPI.GWL_EXSTYLE);
+
+                WindowsAPI.SetWindowLong(hWnd, WindowsAPI.GWL_EXSTYLE, exStyle & ~WindowsAPI.WS_EX_TOOLWINDOW);
+                WindowsAPI.ShowWindow(hWnd, WindowsAPI.SW_RESTORE);
+                WindowsAPI.SetForegroundWindow(hWnd);
+            }
+            catch (Exception ex) when (ex is ElementNotAvailableException or COMException or InvalidOperationException)
+            {
+            }
         }
 
-        public static void FixLiveCaptions(AutomationElement window)
+        public static void FixLiveCaptions(AutomationElement? window)
         {
+            if (window == null)
+                return;
+
             nint hWnd = new nint((long)window.Current.NativeWindowHandle);
 
             RECT rect;
             if (!WindowsAPI.GetWindowRect(hWnd, out rect))
-                throw new Exception("Unable to get the window rectangle of LiveCaptions!");
+                throw new InvalidOperationException("Unable to read the Windows LiveCaptions window position.");
             int width = rect.Right - rect.Left;
             int height = rect.Bottom - rect.Top;
             int x = rect.Left;
@@ -78,7 +142,7 @@ namespace LiveCaptionsTranslator.utils
             if (x < 0 || y < 0 || width < 100 || height < 100)
                 isSuccess = WindowsAPI.MoveWindow(hWnd, 800, 600, 600, 200, true);
             if (!isSuccess)
-                throw new Exception("Failed to fix LiveCaptions!");
+                throw new InvalidOperationException("Unable to reposition the Windows LiveCaptions window.");
         }
 
         public static string GetCaptions(AutomationElement window)
@@ -160,12 +224,27 @@ namespace LiveCaptionsTranslator.utils
         private static void KillAllProcessesByPName(string processName)
         {
             var processes = Process.GetProcessesByName(processName);
-            if (processes.Length == 0)
-                return;
             foreach (Process process in processes)
             {
-                process.Kill();
-                process.WaitForExit();
+                using (process)
+                {
+                    try
+                    {
+                        process.Kill();
+                        process.WaitForExit(3000);
+                    }
+                    catch (InvalidOperationException)
+                    {
+                        // Process already exited.
+                    }
+                    catch (Win32Exception ex) when (ex.NativeErrorCode == 5)
+                    {
+                        throw new UnauthorizedAccessException(
+                            AppError.Localize("Loc.Error.LiveCaptionsAccessDenied",
+                                "Cannot close existing Windows LiveCaptions (Access Denied). Please end LiveCaptions in Task Manager and try again."),
+                            ex);
+                    }
+                }
             }
         }
     }

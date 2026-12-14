@@ -1,6 +1,8 @@
 using System.Diagnostics;
 using System.Reflection;
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
 using Wpf.Ui.Appearance;
 using Wpf.Ui.Controls;
 
@@ -21,12 +23,13 @@ namespace LiveCaptionsTranslator
 
         public MainWindow()
         {
-            InitializeComponent();
             ApplicationThemeManager.ApplySystemTheme();
+            InitializeComponent();
 
             Loaded += (s, e) =>
             {
                 SystemThemeWatcher.Watch(this, WindowBackdropType.Mica, true);
+                DisableNavigationScrollViewer();
                 RootNavigation.Navigate(typeof(CaptionPage));
                 IsAutoHeight = true;
                 CheckForFirstUse();
@@ -54,6 +57,26 @@ namespace LiveCaptionsTranslator
             ShowLogCard(Translator.Setting.MainWindow.CaptionLogEnabled);
         }
 
+        private void DisableNavigationScrollViewer()
+        {
+            // NavigationView wraps pages in a DynamicScrollViewer (Height=Infinity), breaking inner ScrollViewers.
+            var stack = new Stack<DependencyObject>();
+            stack.Push(RootNavigation);
+            while (stack.Count > 0)
+            {
+                var cur = stack.Pop();
+                if (cur is DynamicScrollViewer dsv &&
+                    VisualTreeHelper.GetParent(dsv) is FrameworkElement parent &&
+                    parent.Name == "PART_NavigationViewContentPresenter")
+                {
+                    dsv.VerticalScrollBarVisibility = ScrollBarVisibility.Disabled;
+                    return;
+                }
+                for (int i = 0; i < VisualTreeHelper.GetChildrenCount(cur); i++)
+                    stack.Push(VisualTreeHelper.GetChild(cur, i));
+            }
+        }
+
         private void TopmostButton_Click(object sender, RoutedEventArgs e)
         {
             ToggleTopmost(!this.Topmost);
@@ -69,24 +92,32 @@ namespace LiveCaptionsTranslator
 
         public void SetPresentationWindowOpen(bool open)
         {
-            if (open)
+            try
             {
-                if (PresentationWindow == null || !PresentationWindow.IsLoaded)
+                if (open)
                 {
-                    PresentationWindow = new PresentationWindow();
-                    PresentationWindow.Closed += (_, _) =>
+                    if (PresentationWindow == null || !PresentationWindow.IsLoaded)
                     {
-                        PresentationWindow = null;
-                        UpdateTvButtonVisual();
-                        PresentationStateChanged?.Invoke();
-                    };
-                    PresentationWindow.Show();
+                        PresentationWindow = new PresentationWindow();
+                        PresentationWindow.Closed += (_, _) =>
+                        {
+                            PresentationWindow = null;
+                            UpdateTvButtonVisual();
+                            PresentationStateChanged?.Invoke();
+                        };
+                        PresentationWindow.Show();
+                    }
+                }
+                else if (PresentationWindow != null)
+                {
+                    PresentationWindow.Close();
+                    PresentationWindow = null;
                 }
             }
-            else if (PresentationWindow != null)
+            catch (Exception ex)
             {
-                PresentationWindow.Close();
                 PresentationWindow = null;
+                AppError.NotifyOperator("PresentationWindow", ex, showSnackbar: true);
             }
 
             UpdateTvButtonVisual();
@@ -106,59 +137,72 @@ namespace LiveCaptionsTranslator
         {
             var symbolIcon = OverlayModeButton?.Icon as SymbolIcon;
 
-            if (open)
+            try
             {
-                if (OverlayWindow != null)
-                    return;
-
-                if (symbolIcon != null)
+                if (open)
                 {
-                    symbolIcon.Symbol = SymbolRegular.ClosedCaption24;
-                    symbolIcon.Filled = true;
+                    if (OverlayWindow != null)
+                        return;
+
+                    if (symbolIcon != null)
+                    {
+                        symbolIcon.Symbol = SymbolRegular.ClosedCaption24;
+                        symbolIcon.Filled = true;
+                    }
+
+                    OverlayWindow = new OverlayWindow();
+                    OverlayWindow.SizeChanged +=
+                        (s, e) => WindowHandler.SaveState(OverlayWindow, Translator.Setting);
+                    OverlayWindow.LocationChanged +=
+                        (s, e) => WindowHandler.SaveState(OverlayWindow, Translator.Setting);
+
+                    double screenWidth = SystemParameters.PrimaryScreenWidth;
+                    double screenHeight = SystemParameters.PrimaryScreenHeight;
+
+                    var windowState = WindowHandler.LoadState(OverlayWindow, Translator.Setting);
+                    if (windowState.Left <= 0 || windowState.Left >= screenWidth ||
+                        windowState.Top <= 0 || windowState.Top >= screenHeight)
+                    {
+                        WindowHandler.RestoreState(OverlayWindow, new Rect(
+                            (screenWidth - 650) / 2, screenHeight * 5 / 6 - 135, 650, 135));
+                    }
+                    else
+                        WindowHandler.RestoreState(OverlayWindow, windowState);
+
+                    OverlayWindow.Show();
                 }
-
-                OverlayWindow = new OverlayWindow();
-                OverlayWindow.SizeChanged +=
-                    (s, e) => WindowHandler.SaveState(OverlayWindow, Translator.Setting);
-                OverlayWindow.LocationChanged +=
-                    (s, e) => WindowHandler.SaveState(OverlayWindow, Translator.Setting);
-
-                double screenWidth = SystemParameters.PrimaryScreenWidth;
-                double screenHeight = SystemParameters.PrimaryScreenHeight;
-
-                var windowState = WindowHandler.LoadState(OverlayWindow, Translator.Setting);
-                if (windowState.Left <= 0 || windowState.Left >= screenWidth ||
-                    windowState.Top <= 0 || windowState.Top >= screenHeight)
+                else if (OverlayWindow != null)
                 {
-                    WindowHandler.RestoreState(OverlayWindow, new Rect(
-                        (screenWidth - 650) / 2, screenHeight * 5 / 6 - 135, 650, 135));
-                }
-                else
-                    WindowHandler.RestoreState(OverlayWindow, windowState);
+                    if (symbolIcon != null)
+                    {
+                        symbolIcon.Symbol = SymbolRegular.ClosedCaptionOff24;
+                        symbolIcon.Filled = false;
+                    }
 
-                OverlayWindow.Show();
+                    switch (OverlayWindow.OnlyMode)
+                    {
+                        case CaptionVisible.TranslationOnly:
+                            OverlayWindow.OnlyMode = CaptionVisible.SubtitleOnly;
+                            OverlayWindow.OnlyMode = CaptionVisible.Both;
+                            break;
+                        case CaptionVisible.SubtitleOnly:
+                            OverlayWindow.OnlyMode = CaptionVisible.Both;
+                            break;
+                    }
+
+                    OverlayWindow.Close();
+                    OverlayWindow = null;
+                }
             }
-            else if (OverlayWindow != null)
+            catch (Exception ex)
             {
+                OverlayWindow = null;
                 if (symbolIcon != null)
                 {
                     symbolIcon.Symbol = SymbolRegular.ClosedCaptionOff24;
                     symbolIcon.Filled = false;
                 }
-
-                switch (OverlayWindow.OnlyMode)
-                {
-                    case CaptionVisible.TranslationOnly:
-                        OverlayWindow.OnlyMode = CaptionVisible.SubtitleOnly;
-                        OverlayWindow.OnlyMode = CaptionVisible.Both;
-                        break;
-                    case CaptionVisible.SubtitleOnly:
-                        OverlayWindow.OnlyMode = CaptionVisible.Both;
-                        break;
-                }
-
-                OverlayWindow.Close();
-                OverlayWindow = null;
+                AppError.NotifyOperator("OverlayWindow", ex, showSnackbar: true);
             }
         }
 

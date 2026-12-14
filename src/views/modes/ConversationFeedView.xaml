@@ -12,7 +12,6 @@
         <ScrollViewer
             x:Name="FeedScrollViewer"
             Padding="4,0,8,0"
-            ScrollChanged="FeedScrollViewer_ScrollChanged"
             VerticalScrollBarVisibility="Auto">
             <ItemsControl
                 x:Name="FeedItemsControl"

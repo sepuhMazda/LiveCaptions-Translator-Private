@@ -17,6 +17,10 @@ namespace LiveCaptionsTranslator
     {
         private readonly DispatcherTimer hideControlsTimer;
         private MonitorInfoModel? activeMonitor;
+        private bool _isFitting;
+        private bool _fitPending;
+        private double _baseActiveFontSize = 64;
+        private double _lastFittedHeight = -1;
 
         public ObservableCollection<ConversationEntry> VisibleEntries { get; } = new();
 
@@ -56,6 +60,7 @@ namespace LiveCaptionsTranslator
 
             SystemEvents.DisplaySettingsChanged += SystemEvents_DisplaySettingsChanged;
             ResetAutoHideTimer();
+            FitToViewport();
         }
 
         private void OnClosed(object? sender, EventArgs e)
@@ -113,6 +118,8 @@ namespace LiveCaptionsTranslator
             int start = Math.Max(0, feed.Count - maxItems);
             for (int i = start; i < feed.Count; i++)
                 VisibleEntries.Add(feed[i]);
+
+            FitToViewport();
         }
 
         public void ApplyTvSettings()
@@ -139,11 +146,73 @@ namespace LiveCaptionsTranslator
                 ? Math.Clamp(activeMonitor.HeightDip / 1080.0, 1.0, 1.6)
                 : 1.0;
 
-            double activeSize = Math.Round(baseSize * scale);
+            _baseActiveFontSize = Math.Round(baseSize * scale);
+            Resources["TvSourceVisibility"] = tv.ShowSourceText ? Visibility.Visible : Visibility.Collapsed;
+            ApplyFontResources(_baseActiveFontSize);
+
+            // Re-sync so history items that fit at a smaller font size are restored cleanly.
+            if (IsLoaded)
+                SyncVisibleEntries();
+        }
+
+        private void ApplyFontResources(double activeSize)
+        {
             Resources["TvActiveFontSize"] = activeSize;
             Resources["TvHistoryFontSize"] = Math.Max(20.0, Math.Round(activeSize * 0.78));
             Resources["TvSourceFontSize"] = Math.Max(16.0, Math.Round(activeSize * 0.58));
-            Resources["TvSourceVisibility"] = tv.ShowSourceText ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        private void TvLayout_SizeChanged(object sender, SizeChangedEventArgs e)
+        {
+            if (_isFitting || _fitPending)
+                return;
+            if (ReferenceEquals(sender, TvScrollViewer) || Math.Abs(TvFeedItems.ActualHeight - _lastFittedHeight) > 1)
+            {
+                _fitPending = true;
+                Dispatcher.InvokeAsync(FitToViewport, DispatcherPriority.Loaded);
+            }
+        }
+
+        private void FitToViewport()
+        {
+            _fitPending = false;
+            if (_isFitting || VisibleEntries.Count == 0 || !IsLoaded)
+                return;
+
+            double viewportH = TvScrollViewer.ViewportHeight;
+            double viewportW = TvScrollViewer.ViewportWidth;
+            if (viewportH <= 0 || viewportW <= 0)
+                return;
+
+            _isFitting = true;
+            try
+            {
+                ApplyFontResources(_baseActiveFontSize);
+                TvFeedItems.UpdateLayout();
+
+                // Drop oldest history items first so the active translation is never pushed off-screen.
+                while (VisibleEntries.Count > 1 && TvFeedItems.ActualHeight > viewportH)
+                {
+                    VisibleEntries.RemoveAt(0);
+                    TvFeedItems.UpdateLayout();
+                }
+
+                // If the single active item alone still exceeds screen height, scale down just enough to fit.
+                double activeSize = _baseActiveFontSize;
+                for (int step = 0; step < 10 && TvFeedItems.ActualHeight > viewportH && activeSize > 22; step++)
+                {
+                    activeSize = Math.Max(22, Math.Round(activeSize * 0.86));
+                    ApplyFontResources(activeSize);
+                    TvFeedItems.UpdateLayout();
+                }
+
+                TvScrollViewer.ScrollToEnd();
+                _lastFittedHeight = TvFeedItems.ActualHeight;
+            }
+            finally
+            {
+                _isFitting = false;
+            }
         }
 
         private static SolidColorBrush CreateFrozenBrush(string hex)

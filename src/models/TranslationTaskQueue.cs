@@ -6,6 +6,7 @@ namespace LiveCaptionsTranslator.models
     public class TranslationTaskQueue
     {
         private readonly object _lock = new object();
+        private readonly SemaphoreSlim _completionLock = new(1, 1);
         private readonly List<TranslationTask> tasks;
 
         private (string translatedText, bool isChoke) output;
@@ -45,19 +46,27 @@ namespace LiveCaptionsTranslator.models
             output = translationTask.Task.Result;
             var translatedText = output.Item1;
 
-            // Log and update stay-active session feed after translation.
-            bool isOverwrite = await Translator.IsOverwrite(translationTask.OriginalText);
-            bool isFinal = !string.IsNullOrEmpty(translationTask.OriginalText) &&
-                           Array.IndexOf(TextUtil.PUNC_EOS, translationTask.OriginalText[^1]) != -1;
-            Translator.Caption?.UpsertSessionEntry(
-                translationTask.OriginalText, translatedText, isOverwrite, isFinal);
-            if (Translator.Caption != null)
-                Translator.Caption.CurrentStatus =
-                    Translator.LogOnlyFlag ? TranslatorStatus.Paused : TranslatorStatus.Listening;
+            await _completionLock.WaitAsync();
+            try
+            {
+                // Serialize IsOverwrite + Upsert + SQLite log so rapid completions don't duplicate active rows.
+                bool isOverwrite = await Translator.IsOverwrite(translationTask.OriginalText);
+                bool isFinal = !string.IsNullOrEmpty(translationTask.OriginalText) &&
+                               Array.IndexOf(TextUtil.PUNC_EOS, translationTask.OriginalText[^1]) != -1;
+                Translator.Caption?.UpsertSessionEntry(
+                    translationTask.OriginalText, translatedText, isOverwrite, isFinal);
+                if (Translator.Caption != null)
+                    Translator.Caption.CurrentStatus =
+                        Translator.LogOnlyFlag ? TranslatorStatus.Paused : TranslatorStatus.Listening;
 
-            if (!isOverwrite)
-                await Translator.AddContexts();
-            await Translator.Log(translationTask.OriginalText, translatedText, isOverwrite);
+                if (!isOverwrite)
+                    await Translator.AddContexts();
+                await Translator.Log(translationTask.OriginalText, translatedText, isOverwrite);
+            }
+            finally
+            {
+                _completionLock.Release();
+            }
         }
     }
 

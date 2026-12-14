@@ -7,26 +7,19 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
     Title="HistoryPage"
-    HorizontalAlignment="Left"
-    VerticalAlignment="Top"
+    Foreground="{DynamicResource TextFillColorPrimaryBrush}"
     JournalEntry.KeepAlive="False"
     mc:Ignorable="d">
-    <Grid Margin="15" VerticalAlignment="Top">
+    <Grid Margin="15">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <Grid Grid.Row="0">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition />
-            </Grid.ColumnDefinitions>
-
+        <WrapPanel Grid.Row="0" Orientation="Horizontal">
             <StackPanel
-                MaxHeight="34.94"
-                Margin="0,0,3,0"
-                HorizontalAlignment="Left"
+                Height="34"
+                Margin="0,0,8,4"
                 Orientation="Horizontal">
                 <ui:Button
                     x:Name="PageDown"
@@ -68,7 +61,7 @@
 
                 <ui:AutoSuggestBox
                     x:Name="HistorySearchBox"
-                    MinWidth="200"
+                    MinWidth="140"
                     MaxWidth="200"
                     Margin="5,0,0,0"
                     PlaceholderText="{DynamicResource Loc.History.Search}"
@@ -78,10 +71,8 @@
             </StackPanel>
 
             <StackPanel
-                Grid.Column="1"
-                MaxHeight="34.94"
-                Margin="3,0,3,0"
-                HorizontalAlignment="Right"
+                Height="34"
+                Margin="0,0,0,4"
                 Orientation="Horizontal">
                 <ui:Button
                     x:Name="Export"
@@ -115,12 +106,12 @@
                     MouseOverBackground="#07000000"
                     ToolTip="{DynamicResource Loc.History.Refresh}" />
             </StackPanel>
-        </Grid>
+        </WrapPanel>
 
         <DataGrid
             x:Name="HistoryDataGrid"
             Grid.Row="1"
-            Margin="0,5,20,0"
+            Margin="0,8,0,0"
             VerticalAlignment="Stretch"
             AutoGenerateColumns="False"
             BorderThickness="0,0,0,0"

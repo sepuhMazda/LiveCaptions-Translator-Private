@@ -101,4 +101,11 @@
     <sys:String x:Key="Loc.Pin.RemoveBtn">移除 PIN</sys:String>
     <sys:String x:Key="Loc.Pin.Invalid">PIN 必须为 4 位数字或不匹配。</sys:String>
 
+    <sys:String x:Key="Loc.Error.Title">LiveCaptions Translator — 错误</sys:String>
+    <sys:String x:Key="Loc.Error.AlreadyRunning">LiveCaptions Translator 已在运行。&#10;&#10;如果看不到窗口或之前以管理员身份启动，请打开任务管理器 (Ctrl+Shift+Esc)，结束 "LiveCaptionsTranslator" 和 "LiveCaptions" 进程后重新打开。</sys:String>
+    <sys:String x:Key="Loc.Error.LiveCaptionsAccessDenied">无法关闭或控制正在运行的 Windows 实时字幕进程（拒绝访问）。&#10;&#10;请打开任务管理器 (Ctrl+Shift+Esc)，结束 "LiveCaptions"（以及旧的 "LiveCaptionsTranslator"）进程后重试，或使用相同权限运行。</sys:String>
+    <sys:String x:Key="Loc.Error.LiveCaptionsNotFound">无法启动 Windows 实时字幕 (LiveCaptions)。&#10;&#10;此应用需要 Windows 11（22H2 或更高版本）且系统内置的实时字幕功能可用。</sys:String>
+    <sys:String x:Key="Loc.Error.LiveCaptionsTimeout">Windows 实时字幕响应超时。请重试启动应用，或先按 Win + Ctrl + L 完成一次实时字幕初始设置。</sys:String>
+    <sys:String x:Key="Loc.Error.LogHint">错误详情已保存至：</sys:String>
+
 </ResourceDictionary>

@@ -1,8 +1,10 @@
+using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Threading;
 using Wpf.Ui.Controls;
 
 using LiveCaptionsTranslator.models;
@@ -238,6 +240,79 @@ namespace LiveCaptionsTranslator
                 mw.AutoHeightAdjust(
                     minHeight: (int)mw.MinHeight,
                     maxHeight: (int)mw.MinHeight);
+        }
+    }
+
+    internal sealed class FeedAutoScroll
+    {
+        private readonly ScrollViewer _scrollViewer;
+        private readonly UIElement _jumpButton;
+        private bool _autoScroll = true;
+
+        public FeedAutoScroll(ScrollViewer scrollViewer, UIElement jumpButton)
+        {
+            _scrollViewer = scrollViewer;
+            _jumpButton = jumpButton;
+            _scrollViewer.ScrollChanged += OnScrollChanged;
+        }
+
+        public void Attach()
+        {
+            if (Translator.Caption == null)
+                return;
+            Translator.Caption.SessionFeed.CollectionChanged += OnFeedChanged;
+            Translator.Caption.PropertyChanged += OnCaptionPropertyChanged;
+            if (_autoScroll)
+                ScrollToLatestAsync();
+        }
+
+        public void Detach()
+        {
+            if (Translator.Caption == null)
+                return;
+            Translator.Caption.SessionFeed.CollectionChanged -= OnFeedChanged;
+            Translator.Caption.PropertyChanged -= OnCaptionPropertyChanged;
+        }
+
+        public void JumpToLatest()
+        {
+            _autoScroll = true;
+            _jumpButton.Visibility = Visibility.Collapsed;
+            _scrollViewer.ScrollToEnd();
+        }
+
+        private void OnFeedChanged(object? sender, NotifyCollectionChangedEventArgs e)
+        {
+            if (_autoScroll)
+                ScrollToLatestAsync();
+        }
+
+        private void OnCaptionPropertyChanged(object? sender, PropertyChangedEventArgs e)
+        {
+            if (_autoScroll && e.PropertyName == nameof(Caption.LatestSessionTranslation))
+                ScrollToLatestAsync();
+        }
+
+        private void ScrollToLatestAsync()
+        {
+            _scrollViewer.Dispatcher.InvokeAsync(() =>
+            {
+                if (_autoScroll)
+                    _scrollViewer.ScrollToEnd();
+            }, DispatcherPriority.Background);
+        }
+
+        private void OnScrollChanged(object sender, ScrollChangedEventArgs e)
+        {
+            if (e.ExtentHeightChange == 0)
+            {
+                _autoScroll = _scrollViewer.VerticalOffset >= _scrollViewer.ScrollableHeight - 24;
+                _jumpButton.Visibility = _autoScroll ? Visibility.Collapsed : Visibility.Visible;
+            }
+            else if (_autoScroll)
+            {
+                _scrollViewer.ScrollToEnd();
+            }
         }
     }
 }
