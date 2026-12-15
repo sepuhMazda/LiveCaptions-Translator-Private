@@ -27,7 +27,10 @@ namespace LiveCaptionsTranslator
 
             Loaded += (sender, args) =>
             {
-                ThemeManager.AttachWindow(this, Translator.Setting?.AppTheme ?? AppThemeMode.System);
+                ThemeManager.AttachWindow(
+                    this,
+                    Translator.Setting?.AppTheme ?? AppThemeMode.System,
+                    Translator.Setting?.UseSystemAccent ?? true);
                 Initialize();
                 SelectButton(PromptButton);
             };

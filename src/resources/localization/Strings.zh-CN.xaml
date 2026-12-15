@@ -43,6 +43,7 @@
     <sys:String x:Key="Loc.Setting.ThemeSystem">跟随系统（自动）</sys:String>
     <sys:String x:Key="Loc.Setting.ThemeLight">浅色模式</sys:String>
     <sys:String x:Key="Loc.Setting.ThemeDark">深色模式</sys:String>
+    <sys:String x:Key="Loc.Setting.UseSystemAccent">跟随 Windows 强调色</sys:String>
     <sys:String x:Key="Loc.Setting.ViewMode">对话视图模式</sys:String>
     <sys:String x:Key="Loc.Setting.PowerUserMode">高级用户模式</sys:String>
     <sys:String x:Key="Loc.Setting.PowerUserDesc">显示 API、提示词、请求间隔、LiveCaptions 及日志数据库路径等高级设置。</sys:String>
@@ -84,6 +85,7 @@
     <sys:String x:Key="Loc.Info.Repository">项目仓库：</sys:String>
     <sys:String x:Key="Loc.Info.Wiki">使用文档：</sys:String>
     <sys:String x:Key="Loc.Info.Maintainer">维护者：</sys:String>
+    <sys:String x:Key="Loc.Info.OriginalProject">基于原项目：</sys:String>
     <sys:String x:Key="Loc.Info.Version">版本：</sys:String>
 
     <sys:String x:Key="Loc.Common.Clear">清空</sys:String>

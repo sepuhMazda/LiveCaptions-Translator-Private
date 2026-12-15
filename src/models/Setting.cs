@@ -31,6 +31,7 @@ namespace LiveCaptionsTranslator.models
         private string? ignoredUpdateVersion;
         private string uiLanguage = "en-US";
         private AppThemeMode appTheme = AppThemeMode.System;
+        private bool useSystemAccent = true;
         private bool isPowerUserMode = false;
         private ConversationViewMode viewMode = ConversationViewMode.Feed;
         private string databaseDirectory = "";
@@ -136,7 +137,18 @@ namespace LiveCaptionsTranslator.models
             {
                 appTheme = value;
                 if (Translator.Setting != null)
-                    ThemeManager.ApplyTheme(appTheme);
+                    ThemeManager.ApplyTheme(appTheme, useSystemAccent);
+                OnPropertyChanged();
+            }
+        }
+        public bool UseSystemAccent
+        {
+            get => useSystemAccent;
+            set
+            {
+                useSystemAccent = value;
+                if (Translator.Setting != null)
+                    ThemeManager.ApplyTheme(appTheme, useSystemAccent);
                 OnPropertyChanged();
             }
         }

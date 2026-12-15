@@ -85,15 +85,16 @@ namespace LiveCaptionsTranslator
 
             var status = Translator.Caption.CurrentStatus;
             StatusText.SetResourceReference(TextBlock.TextProperty, $"Loc.Status.{status}");
-            StatusDot.Fill = status switch
+            string statusBrushKey = status switch
             {
-                TranslatorStatus.Listening => new SolidColorBrush(System.Windows.Media.Color.FromRgb(0x22, 0xC5, 0x5E)),
-                TranslatorStatus.Translating => new SolidColorBrush(System.Windows.Media.Color.FromRgb(0x38, 0xBD, 0xF8)),
-                TranslatorStatus.Standby => new SolidColorBrush(System.Windows.Media.Color.FromRgb(0x94, 0xA3, 0xB8)),
-                TranslatorStatus.Paused => new SolidColorBrush(System.Windows.Media.Color.FromRgb(0xF5, 0x9E, 0x0B)),
-                TranslatorStatus.Reconnecting => new SolidColorBrush(System.Windows.Media.Color.FromRgb(0xEF, 0x44, 0x44)),
-                _ => Brushes.Gray
+                TranslatorStatus.Listening => "App.StatusListening",
+                TranslatorStatus.Translating => "App.StatusTranslating",
+                TranslatorStatus.Standby => "App.StatusStandby",
+                TranslatorStatus.Paused => "App.StatusPaused",
+                TranslatorStatus.Reconnecting => "App.StatusError",
+                _ => "App.StatusStandby"
             };
+            StatusDot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, statusBrushKey);
 
             if (PauseToggleButton.Icon is SymbolIcon pauseIcon)
             {

@@ -43,6 +43,7 @@
     <sys:String x:Key="Loc.Setting.ThemeSystem">Ikuti Sistem (Otomatis)</sys:String>
     <sys:String x:Key="Loc.Setting.ThemeLight">Mode Terang</sys:String>
     <sys:String x:Key="Loc.Setting.ThemeDark">Mode Gelap</sys:String>
+    <sys:String x:Key="Loc.Setting.UseSystemAccent">Ikuti Warna Aksen Windows</sys:String>
     <sys:String x:Key="Loc.Setting.ViewMode">Mode Percakapan</sys:String>
     <sys:String x:Key="Loc.Setting.PowerUserMode">Mode Power User</sys:String>
     <sys:String x:Key="Loc.Setting.PowerUserDesc">Tampilkan pengaturan lanjutan API, prompt, interval, LiveCaptions, dan lokasi database.</sys:String>
@@ -84,6 +85,7 @@
     <sys:String x:Key="Loc.Info.Repository">Repositori:</sys:String>
     <sys:String x:Key="Loc.Info.Wiki">Wiki:</sys:String>
     <sys:String x:Key="Loc.Info.Maintainer">Pengelola:</sys:String>
+    <sys:String x:Key="Loc.Info.OriginalProject">Berbasis proyek asli:</sys:String>
     <sys:String x:Key="Loc.Info.Version">Versi:</sys:String>
 
     <sys:String x:Key="Loc.Common.Clear">Bersihkan</sys:String>

@@ -118,26 +118,11 @@
             EnableRowVirtualization="True"
             GridLinesVisibility="Horizontal"
             IsReadOnly="True"
+            VerticalGridLinesBrush="Transparent"
+            HorizontalGridLinesBrush="{DynamicResource App.DividerBrush}"
+            BorderBrush="{DynamicResource App.DividerBrush}"
             VirtualizingPanel.IsVirtualizing="True"
             VirtualizingPanel.VirtualizationMode="Recycling">
-            <DataGrid.VerticalGridLinesBrush>
-                <LinearGradientBrush MappingMode="Absolute" EndPoint="0,3">
-                    <GradientStop Offset="0.33" Color="#18FFFFFF" />
-                    <GradientStop Offset="1" Color="Transparent" />
-                </LinearGradientBrush>
-            </DataGrid.VerticalGridLinesBrush>
-            <DataGrid.HorizontalGridLinesBrush>
-                <LinearGradientBrush MappingMode="Absolute" EndPoint="0,3">
-                    <GradientStop Offset="0.33" Color="#18FFFFFF" />
-                    <GradientStop Offset="1" Color="#33000000" />
-                </LinearGradientBrush>
-            </DataGrid.HorizontalGridLinesBrush>
-            <DataGrid.BorderBrush>
-                <LinearGradientBrush MappingMode="Absolute" EndPoint="0,3">
-                    <GradientStop Offset="0.33" Color="#18FFFFFF" />
-                    <GradientStop Offset="1" Color="Transparent" />
-                </LinearGradientBrush>
-            </DataGrid.BorderBrush>
             <DataGrid.Columns>
                 <DataGridTemplateColumn Width="0.4*" Header="{DynamicResource Loc.History.ColTime}">
                     <DataGridTemplateColumn.CellTemplate>

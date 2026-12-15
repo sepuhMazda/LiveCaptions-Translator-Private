@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
 	<PropertyGroup>
 		<OutputType>WinExe</OutputType>
@@ -15,8 +15,8 @@
 
 		<Title>LiveCaptions Translator</Title>
 		<Description>A real-time speech translation tool based on Windows LiveCaptions.</Description>
-		<Copyright>Copyright (c) 2024 SakiRinn and other contributors</Copyright>
-		<Authors>SakiRinn</Authors>
+		<Copyright>Copyright (c) 2024 SakiRinn and other contributors; Modifications Copyright (c) 2026 sepuhMazda</Copyright>
+		<Authors>sepuhMazda (based on LiveCaptions-Translator by SakiRinn)</Authors>
 		<ApplicationIcon>src\LiveCaptions-Translator.ico</ApplicationIcon>
 		<GenerateAssemblyInfo>false</GenerateAssemblyInfo>
 		<Platforms>AnyCPU;ARM64</Platforms>

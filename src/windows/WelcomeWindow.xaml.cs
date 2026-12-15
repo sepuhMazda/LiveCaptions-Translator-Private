@@ -16,7 +16,10 @@ namespace LiveCaptionsTranslator
 
             Loaded += (s, e) =>
             {
-                ThemeManager.AttachWindow(this, Translator.Setting?.AppTheme ?? AppThemeMode.System);
+                ThemeManager.AttachWindow(
+                    this,
+                    Translator.Setting?.AppTheme ?? AppThemeMode.System,
+                    Translator.Setting?.UseSystemAccent ?? true);
             };
         }
 

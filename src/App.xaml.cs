@@ -38,7 +38,9 @@ namespace LiveCaptionsTranslator
             _ownsInstance = true;
 
             LocalizationManager.ApplyLanguage(Translator.Setting?.UILanguage);
-            ThemeManager.ApplyTheme(Translator.Setting?.AppTheme ?? Utils.AppThemeMode.System);
+            ThemeManager.ApplyTheme(
+                Translator.Setting?.AppTheme ?? Utils.AppThemeMode.System,
+                Translator.Setting?.UseSystemAccent ?? true);
             Translator.Setting?.Save();
 
             try

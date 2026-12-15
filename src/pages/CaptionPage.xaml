@@ -32,7 +32,7 @@
                     Width="8"
                     Height="8"
                     Margin="0,0,6,0"
-                    Fill="#22C55E" />
+                    Fill="{DynamicResource App.StatusListening}" />
                 <TextBlock
                     x:Name="StatusText"
                     VerticalAlignment="Center"
@@ -44,7 +44,9 @@
                     x:Name="AlertBadge"
                     Margin="10,0,0,0"
                     Padding="6,2"
-                    Background="#28EF4444"
+                    Background="{DynamicResource App.AlertBg}"
+                    BorderBrush="{DynamicResource App.AlertBorder}"
+                    BorderThickness="1"
                     CornerRadius="4"
                     ToolTip="{Binding OperatorAlertMessage}"
                     Visibility="Collapsed">
@@ -52,13 +54,13 @@
                         <ui:SymbolIcon
                             Margin="0,0,4,0"
                             FontSize="12"
-                            Foreground="{DynamicResource SystemFillColorCriticalBrush}"
+                            Foreground="{DynamicResource App.StatusError}"
                             Symbol="Warning16" />
                         <TextBlock
                             MaxWidth="180"
                             VerticalAlignment="Center"
                             FontSize="11"
-                            Foreground="{DynamicResource SystemFillColorCriticalBrush}"
+                            Foreground="{DynamicResource App.StatusError}"
                             Text="{Binding OperatorAlertMessage}"
                             TextTrimming="CharacterEllipsis" />
                     </StackPanel>

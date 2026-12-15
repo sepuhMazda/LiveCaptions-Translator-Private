@@ -26,15 +26,15 @@
                             CornerRadius="8">
                             <Border.Style>
                                 <Style TargetType="Border">
-                                    <Setter Property="Background" Value="#0C888888" />
-                                    <Setter Property="BorderBrush" Value="#26888888" />
+                                    <Setter Property="Background" Value="{DynamicResource App.CardBg}" />
+                                    <Setter Property="BorderBrush" Value="{DynamicResource App.CardBorder}" />
                                     <Setter Property="BorderThickness" Value="1" />
-                                    <Setter Property="Opacity" Value="0.82" />
+                                    <Setter Property="Opacity" Value="0.88" />
                                     <Style.Triggers>
                                         <DataTrigger Binding="{Binding IsActive}" Value="True">
-                                            <Setter Property="Background" Value="#1638BDF8" />
-                                            <Setter Property="BorderBrush" Value="#38BDF8" />
-                                            <Setter Property="BorderThickness" Value="3,1,1,1" />
+                                            <Setter Property="Background" Value="{DynamicResource App.ActiveCardBg}" />
+                                            <Setter Property="BorderBrush" Value="{DynamicResource App.ActiveCardBorder}" />
+                                            <Setter Property="BorderThickness" Value="1.5" />
                                             <Setter Property="Opacity" Value="1.0" />
                                         </DataTrigger>
                                     </Style.Triggers>

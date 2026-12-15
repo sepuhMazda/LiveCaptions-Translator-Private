@@ -20,30 +20,42 @@
             <Separator Margin="0,5,0,5" />
             <TextBlock Margin="0,0,0,3">
                 <Run FontWeight="SemiBold" Text="{DynamicResource Loc.Info.Repository}" />
-                <Hyperlink NavigateUri="https://github.com/SakiRinn/LiveCaptions-Translator" RequestNavigate="Hyperlink_RequestNavigate">
-                    <Run Text="https://github.com/SakiRinn/LiveCaptions-Translator" />
-                </Hyperlink>
-            </TextBlock>
-            <TextBlock Margin="0,0,0,3">
-                <Run FontWeight="SemiBold" Text="{DynamicResource Loc.Info.Wiki}" />
-                <Hyperlink NavigateUri="https://github.com/SakiRinn/LiveCaptions-Translator/wiki" RequestNavigate="Hyperlink_RequestNavigate">
-                    <Run x:Name="Wiki" Text="https://github.com/SakiRinn/LiveCaptions-Translator/wiki" />
+                <Hyperlink NavigateUri="https://github.com/sepuhMazda/LiveCaptions-Translator-Private" RequestNavigate="Hyperlink_RequestNavigate">
+                    <Run Text="https://github.com/sepuhMazda/LiveCaptions-Translator-Private" />
                 </Hyperlink>
             </TextBlock>
             <TextBlock Margin="0,0,0,3">
                 <Run FontWeight="SemiBold" Text="{DynamicResource Loc.Info.Maintainer}" />
+                <Hyperlink NavigateUri="https://github.com/sepuhMazda" RequestNavigate="Hyperlink_RequestNavigate">
+                    <Run Text="@sepuhMazda" />
+                </Hyperlink>
+            </TextBlock>
+            <TextBlock Margin="0,0,0,3">
+                <Run FontWeight="SemiBold" Text="{DynamicResource Loc.Info.Version}" />
+                <Hyperlink NavigateUri="https://github.com/sepuhMazda/LiveCaptions-Translator-Private/releases" RequestNavigate="Hyperlink_RequestNavigate">
+                    <Run x:Name="Version" Text="0.5.1 Beta" />
+                </Hyperlink>
+            </TextBlock>
+            <Separator Margin="0,6,0,6" />
+            <TextBlock Margin="0,0,0,3" TextWrapping="Wrap">
+                <Run FontWeight="SemiBold" Text="{DynamicResource Loc.Info.OriginalProject}" />
+                <Hyperlink NavigateUri="https://github.com/SakiRinn/LiveCaptions-Translator" RequestNavigate="Hyperlink_RequestNavigate">
+                    <Run Text="SakiRinn/LiveCaptions-Translator" />
+                </Hyperlink>
+                <Run Text=" (" />
                 <Hyperlink NavigateUri="https://github.com/SakiRinn" RequestNavigate="Hyperlink_RequestNavigate">
                     <Run Text="@SakiRinn" />
                 </Hyperlink>
-                <Run Text="(Author) and" />
+                <Run Text=", " />
                 <Hyperlink NavigateUri="https://github.com/A-nony-mous" RequestNavigate="Hyperlink_RequestNavigate">
                     <Run Text="@A-nony-mous" />
                 </Hyperlink>
+                <Run Text=", Apache-2.0)" />
             </TextBlock>
             <TextBlock>
-                <Run FontWeight="SemiBold" Text="{DynamicResource Loc.Info.Version}" />
-                <Hyperlink NavigateUri="https://github.com/SakiRinn/LiveCaptions-Translator/releases" RequestNavigate="Hyperlink_RequestNavigate">
-                    <Run x:Name="Version" Text="1.1.1.1" />
+                <Run FontWeight="SemiBold" Text="{DynamicResource Loc.Info.Wiki}" />
+                <Hyperlink NavigateUri="https://github.com/SakiRinn/LiveCaptions-Translator/wiki" RequestNavigate="Hyperlink_RequestNavigate">
+                    <Run x:Name="Wiki" Text="https://github.com/SakiRinn/LiveCaptions-Translator/wiki" />
                 </Hyperlink>
             </TextBlock>
         </StackPanel>

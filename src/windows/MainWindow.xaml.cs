@@ -25,7 +25,10 @@ namespace LiveCaptionsTranslator
 
             Loaded += (s, e) =>
             {
-                ThemeManager.AttachWindow(this, Translator.Setting?.AppTheme ?? AppThemeMode.System);
+                ThemeManager.AttachWindow(
+                    this,
+                    Translator.Setting?.AppTheme ?? AppThemeMode.System,
+                    Translator.Setting?.UseSystemAccent ?? true);
                 UpdateThemeToggleIcon();
                 ApplicationThemeManager.Changed += OnApplicationThemeChanged;
                 DisableNavigationScrollViewer();
@@ -147,7 +150,7 @@ namespace LiveCaptionsTranslator
 
             TvModeButton.SetResourceReference(ToolTipProperty, isLive ? "Loc.Tv.LiveBadge" : "Loc.Tv.Launch");
             if (isLive)
-                TvModeButton.Foreground = new SolidColorBrush(System.Windows.Media.Color.FromRgb(0x22, 0xC5, 0x5E));
+                TvModeButton.SetResourceReference(ForegroundProperty, "App.StatusListening");
             else
                 TvModeButton.ClearValue(ForegroundProperty);
         }

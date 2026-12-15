@@ -61,7 +61,7 @@
                     <Border
                         Margin="0,10,0,0"
                         Padding="0,8,0,0"
-                        BorderBrush="#18888888"
+                        BorderBrush="{DynamicResource App.DividerBrush}"
                         BorderThickness="0,1,0,0">
                         <StackPanel>
                             <TextBlock
@@ -103,7 +103,7 @@
                     <Border
                         Margin="0,10,0,0"
                         Padding="0,8,0,0"
-                        BorderBrush="#18888888"
+                        BorderBrush="{DynamicResource App.DividerBrush}"
                         BorderThickness="0,1,0,0">
                         <Grid>
                             <Grid.ColumnDefinitions>
@@ -125,6 +125,29 @@
                                 <ComboBoxItem Content="{DynamicResource Loc.Setting.ThemeLight}" Tag="1" />
                                 <ComboBoxItem Content="{DynamicResource Loc.Setting.ThemeDark}" Tag="2" />
                             </ComboBox>
+                        </Grid>
+                    </Border>
+
+                    <Border
+                        Margin="0,10,0,0"
+                        Padding="0,8,0,0"
+                        BorderBrush="{DynamicResource App.DividerBrush}"
+                        BorderThickness="0,1,0,0">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock
+                                Grid.Column="0"
+                                Margin="0,0,10,0"
+                                VerticalAlignment="Center"
+                                Text="{DynamicResource Loc.Setting.UseSystemAccent}"
+                                TextWrapping="Wrap" />
+                            <ui:ToggleSwitch
+                                Grid.Column="1"
+                                VerticalAlignment="Center"
+                                IsChecked="{Binding UseSystemAccent, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                         </Grid>
                     </Border>
                 </StackPanel>
@@ -216,7 +239,7 @@
                     <Border
                         Margin="0,10,0,0"
                         Padding="0,8,0,0"
-                        BorderBrush="#18888888"
+                        BorderBrush="{DynamicResource App.DividerBrush}"
                         BorderThickness="0,1,0,0">
                         <Grid>
                             <Grid.ColumnDefinitions>
@@ -322,7 +345,7 @@
                         <Border
                             Margin="0,10,0,0"
                             Padding="0,8,0,0"
-                            BorderBrush="#18888888"
+                            BorderBrush="{DynamicResource App.DividerBrush}"
                             BorderThickness="0,1,0,0">
                             <StackPanel>
                                 <Grid Margin="0,0,0,4">
@@ -469,7 +492,7 @@
 
                         <Border
                             Padding="0,8"
-                            BorderBrush="#18888888"
+                            BorderBrush="{DynamicResource App.DividerBrush}"
                             BorderThickness="0,1,0,0">
                             <Grid>
                                 <Grid.ColumnDefinitions>
@@ -499,7 +522,7 @@
 
                         <Border
                             Padding="0,8,0,0"
-                            BorderBrush="#18888888"
+                            BorderBrush="{DynamicResource App.DividerBrush}"
                             BorderThickness="0,1,0,0">
                             <Grid>
                                 <Grid.ColumnDefinitions>

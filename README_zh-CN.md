@@ -2,21 +2,27 @@
 
 <img src="src/LiveCaptions-Translator.ico" width="128" height="128" alt="LiveCaptions Translator图标"/>
 
-# LiveCaptions Translator
-
-<a href="https://trendshift.io/repositories/14278" target="_blank"><img src="https://trendshift.io/api/badge/repositories/14278" alt="SakiRinn%2FLiveCaptions-Translator | Trendshift" style="width: 250px; height: 55px;" width="250" height="55"/></a>
+# LiveCaptions Translator `v0.5.1 Beta`
 
 ### *基于Windows实时字幕的实时音频/语音翻译工具*
 
-[![Master Build](https://github.com/SakiRinn/LiveCaptions-Translator/actions/workflows/dotnet-build.yml/badge.svg?branch=master)](https://github.com/SakiRinn/LiveCaptions-Translator/actions/workflows/dotnet-build.yml)
-[![GitHub Release](https://img.shields.io/github/v/release/SakiRinn/LiveCaptions-Translator?label=Latest&color=yellow)](https://github.com/SakiRinn/LiveCaptions-Translator/releases/latest)
-[![Windows 11](https://img.shields.io/badge/platform-Windows11-blue?logo=windows11&style=&color=1E9BFA)](https://www.microsoft.com/en-us/software-download/windows11)
-[![GitHub License](https://img.shields.io/github/license/SakiRinn/LiveCaptions-Translator)](https://github.com/SakiRinn/LiveCaptions-Translator/blob/master/LICENSE)
-[![GitHub Stars](https://img.shields.io/github/stars/SakiRinn/LiveCaptions-Translator)](https://github.com/SakiRinn/LiveCaptions-Translator/stargazers)
+[![Version](https://img.shields.io/badge/version-0.5.1%20Beta-0F766E)](https://github.com/sepuhMazda/LiveCaptions-Translator-Private/releases)
+[![Windows 11](https://img.shields.io/badge/platform-Windows11-blue?logo=windows11&color=1E9BFA)](https://www.microsoft.com/en-us/software-download/windows11)
+[![License](https://img.shields.io/badge/license-Apache--2.0-green)](LICENSE)
 
 [English](README.md) | **中文**
 
 </div>
+
+> **定制增强版 (`v0.5.1 Beta`)** — 由 [@sepuhMazda](https://github.com/sepuhMazda) 维护与扩展，基于开源原项目 [SakiRinn/LiveCaptions-Translator](https://github.com/SakiRinn/LiveCaptions-Translator)（Apache-2.0）。
+>
+> **本版本新增核心特性：**
+> - **静音保持与多视图模式**：静音时译文不消失，支持对话流、分屏与精简模式并可自由缩放窗口。
+> - **大屏电视演示模式 (75"+)**：支持多显示器 4K DPI 自适应与高对比度纯净观众视图（`32pt`–`140pt`）。
+> - **双角色设置与 PIN 锁**：简洁操作员模式 + 可选 4 位 PIN 锁定的高级用户模式。
+> - **应用内切换 Windows LiveCaptions 源语音语言**：无需离开应用即可直接切换已安装的语音包。
+> - **浅色 / 深色模式与动态强调色**：支持一键切换，并可自由选择跟随 Windows 强调色或 Studio Teal 主题色。
+> - **四国界面语言与印尼语 (`id-ID`) 翻译支持**：支持 `en-US`、`id-ID`、`zh-CN`、`zh-TW`，可切换 SQLite 日志目录并导出 `CSV`/`TXT`/`SRT`。
 
 ## 概述
 
@@ -26,7 +32,7 @@
 
 Windows内置的实时字幕简单易用，资源占用少，且识别准确率极高。如果为其赋能LLM强大的翻译能力，你将获得...可能是目前最好的实时翻译器！
 
-**🚀 快速开始:** 从[发布页面](https://github.com/SakiRinn/LiveCaptions-Translator/releases)下载并一键启动！
+**🚀 快速开始:** 从[发布页面](https://github.com/sepuhMazda/LiveCaptions-Translator-Private/releases)下载或从源码构建（`dotnet publish -c Release -r win-x64`）。
 
 <div align="center">
   <img src="images/preview.png" alt="LiveCaptions Translator预览" width="90%" />
@@ -187,27 +193,8 @@ Windows内置的实时字幕简单易用，资源占用少，且识别准确率�
 
 配置完成后，关闭Windows实时字幕然后开始使用LiveCaptions Translator吧！🎉
 
-## 项目统计
+## 致谢与许可证
 
-### 活动
-
-<div align="center">
-  <img src="https://img.shields.io/github/issues/SakiRinn/LiveCaptions-Translator?style=for-the-badge&label=Issues&color=yellow" alt="GitHub Issues">
-  <img src="https://img.shields.io/github/issues-pr/SakiRinn/LiveCaptions-Translator?style=for-the-badge&label=Pull%20Requests&color=blue" alt="GitHub Pull Requests">
-  <img src="https://img.shields.io/github/discussions/SakiRinn/LiveCaptions-Translator?style=for-the-badge&label=Discussions&color=orange" alt="GitHub Discussions">
-  <img src="https://img.shields.io/github/last-commit/SakiRinn/LiveCaptions-Translator?style=for-the-badge&label=Last%20Commit&color=purple" alt="GitHub Last Commit">
-</div>
-
-### 贡献者
-
-<div align="center">
-  <img src="https://img.shields.io/github/contributors/SakiRinn/LiveCaptions-Translator?style=for-the-badge&label=Contributors&color=success" alt="GitHub Contributors">
-  <br>
-  <a href="https://github.com/SakiRinn/LiveCaptions-Translator/graphs/contributors">
-    <img src="https://contrib.rocks/image?repo=SakiRinn/LiveCaptions-Translator" />
-  </a>
-</div>
-
-### Star历史
-
-[![Stargazers over time](https://starchart.cc/SakiRinn/LiveCaptions-Translator.svg?variant=adaptive)](https://starchart.cc/SakiRinn/LiveCaptions-Translator)
+- **定制增强版 (`v0.5.1 Beta`)**：由 **[@sepuhMazda](https://github.com/sepuhMazda)** 维护与二次开发（[LiveCaptions-Translator-Private](https://github.com/sepuhMazda/LiveCaptions-Translator-Private)）。
+- **原始上游项目**：基于 **[@SakiRinn](https://github.com/SakiRinn)**、**[@A-nony-mous](https://github.com/A-nony-mous)** 及开源社区贡献者开发的 **[SakiRinn/LiveCaptions-Translator](https://github.com/SakiRinn/LiveCaptions-Translator)**。
+- **开源协议**：遵循 [Apache License 2.0](LICENSE)，完整保留原项目版权声明。

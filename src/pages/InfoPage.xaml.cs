@@ -13,8 +13,11 @@ namespace LiveCaptionsTranslator
         public InfoPage()
         {
             InitializeComponent();
-            var version = Assembly.GetExecutingAssembly().GetName().Version?.ToString();
-            Version.Text = version;
+            var assembly = Assembly.GetExecutingAssembly();
+            var infoVersion = assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
+            Version.Text = string.IsNullOrWhiteSpace(infoVersion)
+                ? assembly.GetName().Version?.ToString() ?? "0.5.1 Beta"
+                : infoVersion;
 
             Loaded += (s, e) =>
             {

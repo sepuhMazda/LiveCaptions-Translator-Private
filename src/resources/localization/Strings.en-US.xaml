@@ -43,6 +43,7 @@
     <sys:String x:Key="Loc.Setting.ThemeSystem">System (Auto)</sys:String>
     <sys:String x:Key="Loc.Setting.ThemeLight">Light Mode</sys:String>
     <sys:String x:Key="Loc.Setting.ThemeDark">Dark Mode</sys:String>
+    <sys:String x:Key="Loc.Setting.UseSystemAccent">Follow Windows Accent Color</sys:String>
     <sys:String x:Key="Loc.Setting.ViewMode">Conversation Mode</sys:String>
     <sys:String x:Key="Loc.Setting.PowerUserMode">Power User Mode</sys:String>
     <sys:String x:Key="Loc.Setting.PowerUserDesc">Show advanced API, prompt, interval, LiveCaptions, and database path controls.</sys:String>
@@ -84,6 +85,7 @@
     <sys:String x:Key="Loc.Info.Repository">Repository:</sys:String>
     <sys:String x:Key="Loc.Info.Wiki">Wiki:</sys:String>
     <sys:String x:Key="Loc.Info.Maintainer">Maintainer:</sys:String>
+    <sys:String x:Key="Loc.Info.OriginalProject">Based on:</sys:String>
     <sys:String x:Key="Loc.Info.Version">Version:</sys:String>
 
     <sys:String x:Key="Loc.Common.Clear">Clear</sys:String>
