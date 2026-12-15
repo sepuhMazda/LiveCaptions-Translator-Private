@@ -20,6 +20,7 @@
     <sys:String x:Key="Loc.Status.Standby">Siaga</sys:String>
     <sys:String x:Key="Loc.Status.Paused">Dijeda</sys:String>
     <sys:String x:Key="Loc.Status.Reconnecting">Menghubungkan Ulang</sys:String>
+    <sys:String x:Key="Loc.Status.Speaking">Berbicara</sys:String>
 
     <sys:String x:Key="Loc.Mode.Feed">Percakapan</sys:String>
     <sys:String x:Key="Loc.Mode.Split">Belah Layar</sys:String>

@@ -54,6 +54,86 @@ namespace LiveCaptionsTranslator.apis
         };
         private static int openai_fallback_index = 0;
 
+        private sealed record TranslateOverride(string TargetLanguage, string? SourceLanguage, string? DialogueContext);
+        private static readonly AsyncLocal<TranslateOverride?> _requestOverride = new();
+
+        public static async Task<string> TranslateWithTargetAsync(
+            string text,
+            string targetLanguage,
+            string? sourceLanguage = null,
+            string? dialogueContext = null,
+            CancellationToken token = default)
+        {
+            var previous = _requestOverride.Value;
+            _requestOverride.Value = new TranslateOverride(targetLanguage, sourceLanguage, dialogueContext);
+            try
+            {
+                return await TranslateFunction(text, token);
+            }
+            finally
+            {
+                _requestOverride.Value = previous;
+            }
+        }
+
+        internal static string ResolveTargetLanguage(Dictionary<string, string>? supportedMap = null)
+        {
+            string raw = !string.IsNullOrWhiteSpace(_requestOverride.Value?.TargetLanguage)
+                ? _requestOverride.Value.TargetLanguage
+                : Translator.Setting?.TargetLanguage ?? string.Empty;
+
+            if (supportedMap != null && supportedMap.TryGetValue(raw, out var mapped))
+                return mapped;
+            return raw;
+        }
+
+        internal static string ResolveSourceLanguage(string fallback, Dictionary<string, string>? supportedMap = null)
+        {
+            string? raw = _requestOverride.Value?.SourceLanguage;
+            if (string.IsNullOrWhiteSpace(raw))
+                return fallback;
+
+            if (supportedMap != null && supportedMap.TryGetValue(raw, out var mapped))
+                return mapped;
+            return raw;
+        }
+
+        internal static bool ShouldUseLegacyContexts() =>
+            Translator.Setting != null &&
+            Translator.Setting.ContextAware &&
+            string.IsNullOrWhiteSpace(_requestOverride.Value?.DialogueContext);
+
+        internal static string BuildSystemPrompt(string resolvedTargetLanguage)
+        {
+            var ov = _requestOverride.Value;
+            if (ov != null && (!string.IsNullOrWhiteSpace(ov.DialogueContext) || !string.IsNullOrWhiteSpace(ov.SourceLanguage)))
+            {
+                string? template = Translator.Setting?.TwoWay?.BidirectionalPrompt;
+                if (string.IsNullOrWhiteSpace(template))
+                    template = TwoWaySetting.DefaultBidirectionalPrompt;
+
+                string src = string.IsNullOrWhiteSpace(ov.SourceLanguage) ? "the speaker's language" : ov.SourceLanguage;
+                string ctx = string.IsNullOrWhiteSpace(ov.DialogueContext) ? "(none)" : ov.DialogueContext;
+                try
+                {
+                    return string.Format(template, resolvedTargetLanguage, src, ctx);
+                }
+                catch (FormatException)
+                {
+                    return template;
+                }
+            }
+
+            try
+            {
+                return string.Format(Prompt, resolvedTargetLanguage);
+            }
+            catch (FormatException)
+            {
+                return Prompt;
+            }
+        }
+
         // Per-request HttpRequestMessage avoids racing on shared HttpClient.DefaultRequestHeaders.
         private static async Task<HttpResponseMessage> PostAsync(
             string url, HttpContent content, CancellationToken token, string? authHeader = null)
@@ -67,16 +147,15 @@ namespace LiveCaptionsTranslator.apis
         public static async Task<string> OpenAI(string text, CancellationToken token = default)
         {
             var config = Translator.Setting["OpenAI"] as OpenAIConfig;
-            string language = OpenAIConfig.SupportedLanguages.TryGetValue(
-                Translator.Setting.TargetLanguage, out var langValue) ? langValue : Translator.Setting.TargetLanguage;
+            string language = ResolveTargetLanguage(OpenAIConfig.SupportedLanguages);
 
             var messages = new List<BaseLLMConfig.Message>
             {
-                new BaseLLMConfig.Message { role = "system", content = string.Format(Prompt, language) },
+                new BaseLLMConfig.Message { role = "system", content = BuildSystemPrompt(language) },
                 new BaseLLMConfig.Message { role = "user", content = $"🔤 {text} 🔤" }
             };
 
-            if (Translator.Setting.ContextAware)
+            if (ShouldUseLegacyContexts())
             {
                 foreach (var entry in Translator.Caption.AwareContexts)
                 {
@@ -146,17 +225,16 @@ namespace LiveCaptionsTranslator.apis
         public static async Task<string> Ollama(string text, CancellationToken token = default)
         {
             var config = Translator.Setting["Ollama"] as OllamaConfig;
-            string language = OllamaConfig.SupportedLanguages.TryGetValue(
-                Translator.Setting.TargetLanguage, out var langValue) ? langValue : Translator.Setting.TargetLanguage;
+            string language = ResolveTargetLanguage(OllamaConfig.SupportedLanguages);
             string apiUrl = TextUtil.NormalizeUrl(config.ApiUrl + "/api/chat");
 
             var messages = new List<BaseLLMConfig.Message>
             {
-                new BaseLLMConfig.Message { role = "system", content = string.Format(Prompt, language) },
+                new BaseLLMConfig.Message { role = "system", content = BuildSystemPrompt(language) },
                 new BaseLLMConfig.Message { role = "user", content = $"🔤 {text} 🔤" }
             };
 
-            if (Translator.Setting.ContextAware)
+            if (ShouldUseLegacyContexts())
             {
                 foreach (var entry in Translator.Caption.AwareContexts)
                 {
@@ -208,15 +286,14 @@ namespace LiveCaptionsTranslator.apis
         public static async Task<string> LMStudio(string text, CancellationToken token = default)
         {
             var config = Translator.Setting["LMStudio"] as LMStudioConfig;
-            string language = LMStudioConfig.SupportedLanguages.TryGetValue(
-                Translator.Setting.TargetLanguage, out var langValue) ? langValue : Translator.Setting.TargetLanguage;
+            string language = ResolveTargetLanguage(LMStudioConfig.SupportedLanguages);
             string apiUrl = TextUtil.NormalizeUrl(config.ApiUrl) + "/chat";
 
-            string systemPrompt = string.Format(Prompt, language);
+            string systemPrompt = BuildSystemPrompt(language);
 
             // Build input with optional context
             string input = $"🔤 {text} 🔤";
-            if (Translator.Setting.ContextAware)
+            if (ShouldUseLegacyContexts())
             {
                 var contextLines = new List<string>();
                 foreach (var entry in Translator.Caption.AwareContexts)
@@ -293,17 +370,16 @@ namespace LiveCaptionsTranslator.apis
         public static async Task<string> OpenRouter(string text, CancellationToken token = default)
         {
             var config = Translator.Setting["OpenRouter"] as OpenRouterConfig;
-            string language = OpenRouterConfig.SupportedLanguages.TryGetValue(
-                Translator.Setting.TargetLanguage, out var langValue) ? langValue : Translator.Setting.TargetLanguage;
+            string language = ResolveTargetLanguage(OpenRouterConfig.SupportedLanguages);
             string apiUrl = "https://openrouter.ai/api/v1/chat/completions";
 
             var messages = new List<BaseLLMConfig.Message>
             {
-                new BaseLLMConfig.Message { role = "system", content = string.Format(Prompt, language) },
+                new BaseLLMConfig.Message { role = "system", content = BuildSystemPrompt(language) },
                 new BaseLLMConfig.Message { role = "user", content = $"🔤 {text} 🔤" }
             };
 
-            if (Translator.Setting.ContextAware)
+            if (ShouldUseLegacyContexts())
             {
                 foreach (var entry in Translator.Caption.AwareContexts)
                 {
@@ -357,12 +433,13 @@ namespace LiveCaptionsTranslator.apis
 
         public static async Task<string> Google(string text, CancellationToken token = default)
         {
-            var language = Translator.Setting?.TargetLanguage;
+            string language = ResolveTargetLanguage();
+            string sourceLanguage = ResolveSourceLanguage("auto");
 
             string encodedText = Uri.EscapeDataString(text);
             var url = $"https://clients5.google.com/translate_a/t?" +
-                      $"client=dict-chrome-ex&sl=auto&" +
-                      $"tl={language}&" +
+                      $"client=dict-chrome-ex&sl={Uri.EscapeDataString(sourceLanguage)}&" +
+                      $"tl={Uri.EscapeDataString(language)}&" +
                       $"q={encodedText}";
 
             HttpResponseMessage response;
@@ -385,11 +462,18 @@ namespace LiveCaptionsTranslator.apis
             if (response.IsSuccessStatusCode)
             {
                 string responseString = await response.Content.ReadAsStringAsync();
-
-                var responseObj = JsonSerializer.Deserialize<List<List<string>>>(responseString);
-
-                string translatedText = responseObj[0][0];
-                return translatedText;
+                using var doc = JsonDocument.Parse(responseString);
+                var root = doc.RootElement;
+                if (root.ValueKind == JsonValueKind.Array && root.GetArrayLength() > 0)
+                {
+                    var first = root[0];
+                    if (first.ValueKind == JsonValueKind.String)
+                        return first.GetString() ?? string.Empty;
+                    if (first.ValueKind == JsonValueKind.Array && first.GetArrayLength() > 0 &&
+                        first[0].ValueKind == JsonValueKind.String)
+                        return first[0].GetString() ?? string.Empty;
+                }
+                return "[ERROR] Translation Failed: Unexpected Google response format";
             }
             else
                 return $"[ERROR] Translation Failed: HTTP Error - {response.StatusCode}";
@@ -398,7 +482,7 @@ namespace LiveCaptionsTranslator.apis
         public static async Task<string> Google2(string text, CancellationToken token = default)
         {
             string apiKey = "AIzaSyA6EEtrDCfBkHV8uU2lgGY-N383ZgAOo7Y";
-            var language = Translator.Setting?.TargetLanguage;
+            string language = ResolveTargetLanguage();
             string strategy = "2";
 
             string encodedText = Uri.EscapeDataString(text);
@@ -450,8 +534,7 @@ namespace LiveCaptionsTranslator.apis
         public static async Task<string> DeepL(string text, CancellationToken token = default)
         {
             var config = Translator.Setting["DeepL"] as DeepLConfig;
-            string language = DeepLConfig.SupportedLanguages.TryGetValue(
-                Translator.Setting.TargetLanguage, out var langValue) ? langValue : Translator.Setting.TargetLanguage;
+            string language = ResolveTargetLanguage(DeepLConfig.SupportedLanguages);
             string apiUrl = TextUtil.NormalizeUrl(config.ApiUrl);
 
             var requestData = new
@@ -500,8 +583,8 @@ namespace LiveCaptionsTranslator.apis
         public static async Task<string> Youdao(string text, CancellationToken token = default)
         {
             var config = Translator.Setting["Youdao"] as YoudaoConfig;
-            string language = YoudaoConfig.SupportedLanguages.TryGetValue(
-                Translator.Setting.TargetLanguage, out var langValue) ? langValue : Translator.Setting.TargetLanguage;
+            string language = ResolveTargetLanguage(YoudaoConfig.SupportedLanguages);
+            string sourceLanguage = ResolveSourceLanguage("auto", YoudaoConfig.SupportedLanguages);
 
             string salt = DateTime.Now.Millisecond.ToString();
             string sign = BitConverter.ToString(
@@ -511,7 +594,7 @@ namespace LiveCaptionsTranslator.apis
             var parameters = new Dictionary<string, string>
             {
                 ["q"] = text,
-                ["from"] = "auto",
+                ["from"] = sourceLanguage,
                 ["to"] = language,
                 ["appKey"] = config.AppKey,
                 ["salt"] = salt,
@@ -556,9 +639,8 @@ namespace LiveCaptionsTranslator.apis
         public static async Task<string> MTranServer(string text, CancellationToken token = default)
         {
             var config = Translator.Setting["MTranServer"] as MTranServerConfig;
-            string targetLanguage = MTranServerConfig.SupportedLanguages.TryGetValue(
-                Translator.Setting.TargetLanguage, out var langValue) ? langValue : Translator.Setting.TargetLanguage;
-            string sourceLanguage = config.SourceLanguage;
+            string targetLanguage = ResolveTargetLanguage(MTranServerConfig.SupportedLanguages);
+            string sourceLanguage = ResolveSourceLanguage(config.SourceLanguage, MTranServerConfig.SupportedLanguages);
             string apiUrl = TextUtil.NormalizeUrl(config.ApiUrl);
 
             var requestData = new
@@ -601,8 +683,8 @@ namespace LiveCaptionsTranslator.apis
         public static async Task<string> Baidu(string text, CancellationToken token = default)
         {
             var config = Translator.Setting["Baidu"] as BaiduConfig;
-            string language = BaiduConfig.SupportedLanguages.TryGetValue(
-                Translator.Setting.TargetLanguage, out var langValue) ? langValue : Translator.Setting.TargetLanguage;
+            string language = ResolveTargetLanguage(BaiduConfig.SupportedLanguages);
+            string sourceLanguage = ResolveSourceLanguage("auto", BaiduConfig.SupportedLanguages);
 
             string salt = DateTime.Now.Millisecond.ToString();
             string sign = BitConverter.ToString(
@@ -612,7 +694,7 @@ namespace LiveCaptionsTranslator.apis
             var parameters = new Dictionary<string, string>
             {
                 ["q"] = text,
-                ["from"] = "auto",
+                ["from"] = sourceLanguage,
                 ["to"] = language,
                 ["appid"] = config.AppId,
                 ["salt"] = salt,
@@ -657,15 +739,15 @@ namespace LiveCaptionsTranslator.apis
         public static async Task<string> LibreTranslate(string text, CancellationToken token = default)
         {
             var config = Translator.Setting["LibreTranslate"] as LibreTranslateConfig;
-            string targetLanguage = LibreTranslateConfig.SupportedLanguages.TryGetValue(
-                Translator.Setting.TargetLanguage, out var langValue) ? langValue : Translator.Setting.TargetLanguage;
+            string targetLanguage = ResolveTargetLanguage(LibreTranslateConfig.SupportedLanguages);
+            string sourceLanguage = ResolveSourceLanguage("auto", LibreTranslateConfig.SupportedLanguages);
             string apiUrl = TextUtil.NormalizeUrl(config.ApiUrl);
 
             var requestData = new
             {
                 q = text,
                 target = targetLanguage,
-                source = "auto",
+                source = sourceLanguage,
                 format = "text",
                 api_key = config?.ApiKey
             };

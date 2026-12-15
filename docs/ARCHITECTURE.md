@@ -155,3 +155,20 @@ Karena TV 75"+ (3840×2160) biasanya memakai skala DPI Windows 150%–300% sedan
   2. Power User memilih engine (mis. `OpenAI` / `Ollama`), mengisi API Key & Prompt, serta mengatur `DatabaseDirectory` ke folder khusus.
   3. Power User mematikan kembali `IsPowerUserMode = false`.
   4. Seluruh konfigurasi engine dan path database **tetap aktif dan tersimpan**, namun panel teknis tersembunyi sehingga operator harian hanya melihat pengaturan bahasa, mode percakapan, dan layar TV.
+
+---
+
+## 6. Arsitektur Dual-Engine Input & Penerjemahan 2-Arah (`M6–M9`, `v0.9.0`)
+
+Untuk mempertahankan zero-disruption pada mode 1-arah (`v0.5.1`) sekaligus mendukung percakapan 2 pembicara (`Bahasa A ⇄ Bahasa B`):
+
+1. **Dual-Engine Input**:
+   - **Mode 1-Arah (Default)**: Tetap memakai `Windows LiveCaptions.exe` via UI Automation (`Translator.SyncLoop`). Tidak ada objek audio WASAPI yang dibuat saat Mode 2-Arah tidak aktif.
+   - **Mode 2-Arah (`TwoWay.Enabled == true`)**: Memakai pipa audio `WASAPI` (`NAudio.Wasapi`, satu-satunya tambahan NuGet resmi) untuk **1 Mic (Tatap Muka Auto-Detect)** maupun **System Loopback + Mic (Rapat Online)** → `VadUtteranceSegmenter` (16kHz mono WAV + *pre-roll* + deteksi jeda) → Engine STT/Audio-LLM.
+2. **Engine 2-Arah (Zero Hardcoded Config, Konfigurasi Khusus Power User)**:
+   - **Local Whisper (Gratis / On-Demand)**: Mengunduh `whisper-server.exe` + model GGML ke folder terkonfigurasi (`%LocalAppData%\LiveCaptionsTranslator\whisper\` secara default) hanya bila Power User/admin menekan tombol Unduh, dijalankan lokal pada `127.0.0.1` agar model tetap *warm* di RAM.
+   - **BYOK Cloud (Gemini Multimodal Audio & OpenAI-Compatible STT)**: Seluruh URL endpoint, API Key, nama model (bebas diedit + *fetch models*), dan prompt disimpan di `setting.json` (`TwoWaySetting`).
+3. **Target Bahasa Dinamis & Konteks Dialog**:
+   - `TranslateAPI.TranslateWithTargetAsync(...)` memakai `AsyncLocal` override per-request sehingga semua 11 provider eksisting aman menerima target bahasa dinamis (`LanguageA` atau `LanguageB`), bahasa sumber eksplisit, dan ringkasan konteks dialog 2-arah tanpa memutasi `Setting.TargetLanguage`.
+4. **Migrasi SQLite Aman**:
+   - `SQLiteHistoryLogger` memeriksa kolom via `PRAGMA table_info(TranslationHistory)` dan menambahkan `SourceLanguage` serta `SpeakerSide` secara otomatis pada database lama tanpa menghapus riwayat.

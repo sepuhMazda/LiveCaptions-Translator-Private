@@ -17,6 +17,10 @@
 | **M3** | Dedicated TV Presentation Mode (75"+) | `VERIFIED_DONE` | M2 = `VERIFIED_DONE` |
 | **M4** | Dual-Persona Settings & Manajemen Log/Ekspor | `VERIFIED_DONE` | M3 = `VERIFIED_DONE` |
 | **M5** | PIN Lock Power User *(Quick Profiles Dihapus)* | `VERIFIED_DONE` | M4 = `VERIFIED_DONE` + Instruksi Fase 2 |
+| **M6** | Fondasi 2-Arah, Zero-Hardcode Config & Migrasi Data (`v0.6.0`) | `VERIFIED_DONE` | Persetujuan Plan `v0.9.0` (*Proceed*) |
+| **M7** | Pipa Audio WASAPI & Segmenter VAD (`v0.7.0`) | `VERIFIED_DONE` | M6 = `VERIFIED_DONE` |
+| **M8** | Engine Auto-Switch Bahasa, Local Whisper On-Demand & BYOK (`v0.8.0`) | `NEXT_UP` | M7 = `VERIFIED_DONE` |
+| **M9** | UI Multi-Layout 2-Arah (Main + TV 75"+), Isolasi Power User & Rilis `0.9.0` | `PENDING` | M8 = `VERIFIED_DONE` |
 
 ---
 
@@ -59,6 +63,26 @@
 - [x] Implementasikan hashing SHA-256 4-digit PIN Power User di `src/models/Setting.cs`
 - [x] Tambahkan PIN Lock dialog di `SettingPage.xaml` (+ `.cs`) + lokalisasi 4 bahasa
 - [x] **Verifikasi Gate M5 (`docs/VERIFICATION_GATES.md` G5.1 – G5.3)** lulus 100%
+
+### Milestone 6 (M6, `v0.6.0`) — Status: `VERIFIED_DONE`
+- [x] Tambahkan enum 2-arah di `src/utils/StyleEnums.cs`
+- [x] Buat `src/models/TwoWaySetting.cs` (zero hardcoded config) + integrasi `Setting.cs` & `TvWindowState` (`WindowState.cs`)
+- [x] Perluas `ConversationEntry.cs` & `Caption.cs` (metadata pembicara/bahasa + `GetBidirectionalContextSummary`)
+- [x] Tambah dukungan target bahasa dinamis & konteks dialog di `src/apis/TranslateAPI.cs`
+- [x] Implementasikan migrasi aman SQLite (`SourceLanguage`, `SpeakerSide`) di `HistoryLogger.cs` & `TranslationHistoryEntry.cs`
+- [x] **Verifikasi Gate M6 (`docs/VERIFICATION_GATES.md` G6.1 – G6.4)** lulus 100%
+
+### Milestone 7 (M7, `v0.7.0`) — Status: `VERIFIED_DONE`
+- [x] Tambah NuGet `NAudio.Wasapi` + buat `AudioDeviceManager`, `VadUtteranceSegmenter`, `TwoWayAudioPipeline`
+- [x] **Verifikasi Gate M7 (`docs/VERIFICATION_GATES.md` G7.1 – G7.3)** lulus 100%
+
+### Milestone 8 (M8, `v0.8.0`) — Status: `NEXT_UP`
+- [ ] Buat `LanguagePairRouter`, `LocalWhisperManager` (on-demand), `TwoWayCloudClient` (Gemini + OpenAI-Compat) & integrasi `Translator.cs`
+- [ ] **Verifikasi Gate M8 (`docs/VERIFICATION_GATES.md` G8.1 – G8.3)** lulus 100%
+
+### Milestone 9 (M9, `v0.9.0`) — Status: `PENDING`
+- [ ] UI Multi-Layout Dropdown (`MainWindow` + `PresentationWindow` 75"+), Isolasi Ketat Simple vs Power User di `SettingPage`, Lokalisasi 4 bahasa, Ekspor 2-arah & rilis `0.9.0`
+- [ ] **Verifikasi Gate M9 (`docs/VERIFICATION_GATES.md` G9.1 – G9.4)** lulus 100%
 
 ---
 
@@ -132,3 +156,18 @@
   - Versi aplikasi diperbarui ke **`0.5.1 Beta`** (`AssemblyVersion`/`AssemblyFileVersion` `0.5.1.0`, `AssemblyInformationalVersion` `0.5.1 Beta`) di [AssemblyInfo.cs](file:///d:/realtime%20translator/Properties/AssemblyInfo.cs), [AssemblyInfo.tt](file:///d:/realtime%20translator/Properties/AssemblyInfo.tt), dan [InfoPage.xaml.cs](file:///d:/realtime%20translator/src/pages/InfoPage.xaml.cs).
   - Kredit & link repositori diperbarui secara etis sesuai Apache-2.0 (`@sepuhMazda` sebagai pengelola edisi modifikasi + atribusi penuh proyek asli `SakiRinn/LiveCaptions-Translator` oleh `@SakiRinn` & `@A-nony-mous`) di [InfoPage.xaml](file:///d:/realtime%20translator/src/pages/InfoPage.xaml), [WelcomeWindow.xaml](file:///d:/realtime%20translator/src/windows/WelcomeWindow.xaml), [LiveCaptionsTranslator.csproj](file:///d:/realtime%20translator/LiveCaptionsTranslator.csproj), [LICENSE](file:///d:/realtime%20translator/LICENSE), [README.md](file:///d:/realtime%20translator/README.md), [README_zh-CN.md](file:///d:/realtime%20translator/README_zh-CN.md), dan `.github/ISSUE_TEMPLATE/`.
   - [UpdateUtil.cs](file:///d:/realtime%20translator/src/utils/UpdateUtil.cs): Diarahkan ke `sepuhMazda/LiveCaptions-Translator-Private` dan menangani HTTP `404`/`403` secara senyap agar tidak memunculkan pop-up update milik SakiRinn maupun snackbar error saat startup.
+
+- **2026-12-15 (Tahap 0 Kontrak `v0.9.0` & Milestone 6 Selesai — `VERIFIED_DONE`)**:
+  - Kontrak proyek diperbarui di [AGENTS.md](file:///d:/realtime%20translator/AGENTS.md) (Pilar ke-6 Dual-Speaker, amandemen NuGet khusus `NAudio.Wasapi`, dan Invariant #9 *Zero Hardcoded Configuration & Isolasi Ketat Power User*), [ARCHITECTURE.md](file:///d:/realtime%20translator/docs/ARCHITECTURE.md), [ROADMAP.md](file:///d:/realtime%20translator/docs/ROADMAP.md), dan [VERIFICATION_GATES.md](file:///d:/realtime%20translator/docs/VERIFICATION_GATES.md).
+  - Fondasi 2-Arah: Menambahkan enum 2-arah di [StyleEnums.cs](file:///d:/realtime%20translator/src/utils/StyleEnums.cs), membuat [TwoWaySetting.cs](file:///d:/realtime%20translator/src/models/TwoWaySetting.cs) (seluruh URL, model, prompt, VAD, konteks, pasangan bahasa, dan folder Whisper tersimpan di `setting.json`), serta integrasi *backward-compatible* di [Setting.cs](file:///d:/realtime%20translator/src/models/Setting.cs) & [WindowState.cs](file:///d:/realtime%20translator/src/models/WindowState.cs).
+  - Model & Migrasi Data: Menambahkan `SpeakerSide`, `SourceLanguage`, `TargetLanguage`, dan `DirectionBadge` di [ConversationEntry.cs](file:///d:/realtime%20translator/src/models/ConversationEntry.cs), ring buffer dialog thread-safe (`GetBidirectionalContextSummary` & `GetRecentSourcePrompt`) di [Caption.cs](file:///d:/realtime%20translator/src/models/Caption.cs), serta migrasi SQLite non-destruktif (`SourceLanguage`, `SpeakerSide`) di [HistoryLogger.cs](file:///d:/realtime%20translator/src/utils/HistoryLogger.cs) & [TranslationHistoryEntry.cs](file:///d:/realtime%20translator/src/models/TranslationHistoryEntry.cs).
+  - Routing Dinamis: Menambahkan `TranslateAPI.TranslateWithTargetAsync(...)` berbasis `AsyncLocal` di [TranslateAPI.cs](file:///d:/realtime%20translator/src/apis/TranslateAPI.cs) untuk seluruh 11 provider + perbaikan parser JSON Google untuk `sl` eksplisit dan pencegahan double-context injection (`ShouldUseLegacyContexts`).
+  - Verifikasi Gate M6 (G6.1–G6.4): `dotnet format --verify-no-changes` lulus, `dotnet build -c Release` `0 Error`, single-file publish `win-x64` (`9,053,497` bytes) lulus, dan seluruh uji `VerifyM6` (kompatibilitas `setting.json` lama, roundtrip custom config, migrasi DB lama, serta uji live konkuren `zh-CN → id-ID` & `id-ID → zh-CN`) lulus 100%.
+  - **Langkah Berikutnya**: **Milestone 7 (M7 — Pipa Audio WASAPI & Segmenter VAD)** kini berstatus `NEXT_UP`.
+
+- **2026-12-15 (Milestone 7 Selesai & Terverifikasi — `VERIFIED_DONE`)**:
+  - NuGet minimal: Menambahkan satu-satunya paket baru sesuai amandemen (`NAudio.Wasapi` `2.2.1`) di [LiveCaptionsTranslator.csproj](file:///d:/realtime%20translator/LiveCaptionsTranslator.csproj).
+  - Pipa Audio & VAD: Membuat [AudioDeviceManager.cs](file:///d:/realtime%20translator/src/audio/AudioDeviceManager.cs) (enumerasi Mic/Playback + fallback aman), [VadUtteranceSegmenter.cs](file:///d:/realtime%20translator/src/audio/VadUtteranceSegmenter.cs) (resampling 16kHz mono PCM/WAV kanonik, pre-roll ring buffer, filter noise singkat, hysteresis, jeda hening, dan batas durasi maks — 100% dibaca dari `TwoWaySetting`), serta [TwoWayAudioPipeline.cs](file:///d:/realtime%20translator/src/audio/TwoWayAudioPipeline.cs) (`SingleMicAutoDetect` & `OnlineLoopbackAndMic` dengan bounded channel & throttle level meter).
+  - Integrasi Lifecycle: Menghubungkan `SyncTwoWayPipeline()` / `ShutdownTwoWayPipeline()` di [Translator.cs](file:///d:/realtime%20translator/src/Translator.cs) & [App.xaml.cs](file:///d:/realtime%20translator/src/App.xaml.cs), menambah `AudioInputLevel` di [Caption.cs](file:///d:/realtime%20translator/src/models/Caption.cs), serta menambah status `Loc.Status.Speaking` sinkron di 4 kamus bahasa & [CaptionPage.xaml.cs](file:///d:/realtime%20translator/src/pages/CaptionPage.xaml.cs).
+  - Verifikasi Gate M7 (G7.1–G7.3): `dotnet format --verify-no-changes` lulus, `dotnet build -c Release` `0 Error`, single-file publish `win-x64` (`9,447,941` bytes — tetap ramping), dan seluruh 15+ asersi `VerifyM7` lulus 100%.
+  - **Langkah Berikutnya**: **Milestone 8 (M8 — Engine Auto-Switch Bahasa, Local Whisper On-Demand & BYOK Cloud)** kini berstatus `NEXT_UP`.

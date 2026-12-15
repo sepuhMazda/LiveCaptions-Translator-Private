@@ -104,3 +104,42 @@ Jalankan perintah berikut secara berurutan di PowerShell dari root repositori (`
 - [x] ~~**G5.2 — Preset Profil Cepat (*Quick Profiles*)**~~: *(Dihapus pada `2026-12-14` atas permintaan pengguna)*.
 - [x] **G5.3 — Proteksi PIN 4 Digit Power User**:
   - PIN non-4-digit ditolak (`ArgumentException`), PIN disimpan dalam bentuk hash SHA-256 (tanpa plaintext di `setting.json`), verifikasi benar/salah akurat, dan opsi hapus PIN bekerja bersih.
+
+---
+
+## Gate Verifikasi M6 (`v0.6.0`) — Fondasi 2-Arah, Zero-Hardcode Config & Migrasi Data
+
+- [x] **G6.1 — Gate Umum Lulus**: Format CI (`--verify-no-changes`), Build Release (`0 Error`), Single-File Publish `win-x64` (`9,053,497` bytes) sukses, dan `ponytail-review` bersih (termasuk perbaikan `ShouldUseLegacyContexts()` agar tidak double-inject konteks 1-arah).
+- [x] **G6.2 — Zero Hardcoded Config & Backward Compatibility `setting.json`**:
+  - Muat `setting.json` versi `0.5.1` (tanpa properti `TwoWay`) maupun field null/invalid → sukses tanpa error dan seluruh field `TwoWaySetting` terisi/ter-clamp aman dengan `Enabled = false`.
+  - Seluruh parameter (bahasa, endpoint, model, URL unduh, prompt, VAD, konteks, layout) terserialisasi penuh ke/dari `setting.json`.
+- [x] **G6.3 — Migrasi Aman SQLite**:
+  - Membuka `translation_history.db` skema lama (5 kolom) otomatis menambahkan `SourceLanguage` dan `SpeakerSide` tanpa kehilangan data lama, dan menulis/membaca entri baru berjalan normal.
+- [x] **G6.4 — Target Bahasa Dinamis & Konteks Dialog 2-Arah**:
+  - `TranslateAPI.TranslateWithTargetAsync` menerjemahkan `zh-CN → id-ID` dan `id-ID → zh-CN` secara konkuren (uji live Google lulus) tanpa mengubah `Setting.TargetLanguage`.
+  - `Caption.GetBidirectionalContextSummary` & `GetRecentSourcePrompt` merangkum giliran `SpeakerA`/`SpeakerB` secara kronologis dan bebas error/warning.
+
+---
+
+## Gate Verifikasi M7 (`v0.7.0`) — Pipa Audio WASAPI & VAD
+
+- [x] **G7.1 — Gate Umum Lulus**: Format CI (`--verify-no-changes`), Build Release (`0 Error`), Single-File Publish `win-x64` (`9,447,941` bytes — tetap ramping), dan `ponytail-review` bersih (termasuk perbaikan local snapshot `pipeline` di `Translator.SyncLoop` & kunci `Loc.Status.Speaking` di 4 kamus).
+- [x] **G7.2 — Uji Segmenter VAD & WAV 16kHz**: Konversi 48kHz stereo float → WAV 16kHz mono kanonik, pre-roll terjaga (`4788/4800` sampel), noise 200ms (<350ms) terfilter, potongan jeda `SilencePauseMs` & batas maks `MaxUtteranceSeconds` (`3.00s`) akurat, `FlushPending` & enumerasi device COM lulus tanpa kebocoran handle.
+- [x] **G7.3 — Zero Overhead Saat 1-Arah**: Saat `TwoWay.Enabled == false`, `Translator.TwoWayPipeline` tetap `null` (0 capture WASAPI aktif) dan mode LiveCaptions berjalan tanpa regresi.
+
+---
+
+## Gate Verifikasi M8 (`v0.8.0`) — Engine Pengenal Bahasa Otomatis, Local Whisper & BYOK Cloud
+
+- [ ] **G8.1 — Gate Umum Lulus**: Format CI, Build Release, Single-File Publish `win-x64`, dan `ponytail-review` bersih.
+- [ ] **G8.2 — Uji Deteksi Bahasa & Konteks 2-Arah**: Skenario `zh-CN` (*"你好，你叫什么名字？"*) diikuti `id-ID` (*"Namaku Hanif"*) terdeteksi tepat ke pasangan bahasa aktif dan diterjemahkan berkonteks.
+- [ ] **G8.3 — On-Demand Local Whisper & Isolasi Error**: Unduh/hapus Local Whisper bekerja dari URL terkonfigurasi, proses `whisper-server` tertutup bersih saat keluar, dan error tidak bocor ke `SessionFeed`/TV.
+
+---
+
+## Gate Verifikasi M9 (`v0.9.0`) — UI Multi-Layout 2-Arah, Isolasi Power User & Rilis `0.9.0`
+
+- [ ] **G9.1 — Gate Umum Lulus**: Format CI, Build Release, Single-File Publish `win-x64` & `win-arm64` sukses (`0 Error`), dan `ponytail-review` bersih.
+- [ ] **G9.2 — Zero-Disruption UI `v0.5.1` & Dropdown Semua Layout**: Startup default tetap 1-Arah; dropdown `MainWindow` (`ChatBubbles` / `FeedWithBadges` / `DualColumn` / `Compact`) dan `TV 75"+` (`UnifiedTwoColor` / `SplitBilingual5050`) berpindah mulus tanpa menghapus `SessionFeed`.
+- [ ] **G9.3 — Audit Isolasi Ketat Simple vs Power User**: Di Simple Mode tidak ada satu pun field API Key, URL, Model ID, tombol Unduh/Hapus Whisper, maupun VAD slider.
+- [ ] **G9.4 — Lokalisasi 4 Bahasa (`diff=0`), Ekspor 2-Arah & Versi `0.9.0`**: Seluruh key di 4 kamus sinkron, ekspor `CSV`/`TXT`/`SRT` menyertakan label pembicara/bahasa, versi aplikasi `0.9.0`.

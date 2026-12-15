@@ -1,4 +1,4 @@
-﻿using CsvHelper.Configuration.Attributes;
+using CsvHelper.Configuration.Attributes;
 
 namespace LiveCaptionsTranslator.models
 {
@@ -11,5 +11,7 @@ namespace LiveCaptionsTranslator.models
         public required string TranslatedText { get; set; }
         public required string TargetLanguage { get; set; }
         public required string ApiUsed { get; set; }
+        public string SourceLanguage { get; set; } = string.Empty;
+        public string SpeakerSide { get; set; } = string.Empty;
     }
 }

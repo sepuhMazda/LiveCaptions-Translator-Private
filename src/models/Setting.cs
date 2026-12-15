@@ -40,6 +40,7 @@ namespace LiveCaptionsTranslator.models
         private MainWindowState mainWindowState;
         private OverlayWindowState overlayWindowState;
         private TvWindowState tvWindowState;
+        private TwoWaySetting twoWaySetting;
         private Dictionary<string, string> windowBounds;
 
         private Dictionary<string, List<TranslateAPIConfig>> configs;
@@ -244,6 +245,15 @@ namespace LiveCaptionsTranslator.models
                 OnPropertyChanged();
             }
         }
+        public TwoWaySetting TwoWay
+        {
+            get => twoWaySetting;
+            set
+            {
+                twoWaySetting = value;
+                OnPropertyChanged();
+            }
+        }
         public Dictionary<string, string> WindowBounds
         {
             get => windowBounds;
@@ -294,6 +304,7 @@ namespace LiveCaptionsTranslator.models
             mainWindowState = new MainWindowState();
             overlayWindowState = new OverlayWindowState();
             tvWindowState = new TvWindowState();
+            twoWaySetting = new TwoWaySetting();
 
             double screenWidth = SystemParameters.PrimaryScreenWidth;
             double screenHeight = SystemParameters.PrimaryScreenHeight;
@@ -395,6 +406,10 @@ namespace LiveCaptionsTranslator.models
             setting.mainWindowState ??= new MainWindowState();
             setting.overlayWindowState ??= new OverlayWindowState();
             setting.tvWindowState ??= new TvWindowState();
+            if (!Enum.IsDefined(typeof(TvTwoWayLayoutMode), setting.tvWindowState.TwoWayLayout))
+                setting.tvWindowState.TwoWayLayout = TvTwoWayLayoutMode.UnifiedTwoColor;
+            setting.twoWaySetting ??= new TwoWaySetting();
+            setting.twoWaySetting.NormalizeDefaults();
             setting.windowBounds ??= new Dictionary<string, string>();
             setting.configs ??= new Dictionary<string, List<TranslateAPIConfig>>();
             setting.configIndices ??= new Dictionary<string, int>();

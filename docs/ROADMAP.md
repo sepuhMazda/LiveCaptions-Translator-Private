@@ -144,3 +144,56 @@ Menata ulang pengaturan menjadi ramah pengguna awam (**Simple Mode — Tinggal P
 
 1. ~~**Preset Profil Cepat (*Quick Profiles*)**~~: *(Dihapus pada `2026-12-14` atas permintaan pengguna agar UI Setting tetap sederhana dan bebas duplikasi)*.
 2. **Proteksi PIN Opsional Power User**: Kunci PIN 4 digit opsional sebelum mengaktifkan `IsPowerUserMode` pada perangkat di area publik.
+
+---
+
+## Milestone 6 (M6, `v0.6.0`) — Fondasi Terjemahan 2-Arah, Konfigurasi Zero-Hardcode & Migrasi Data
+
+### Tujuan
+Menyiapkan seluruh fondasi model, konfigurasi 2-arah yang sepenuhnya berada di `setting.json` (*zero hardcoded configuration*), metadata pembicara di `ConversationEntry`/`Caption`, migrasi aman SQLite, serta dukungan target bahasa dinamis + konteks dialog 2-arah di `TranslateAPI` — tanpa menggeser UI/UX `v0.5.1`.
+
+### Daftar File yang Dibuat / Diubah
+1. **`src/utils/StyleEnums.cs`** *(Ubah)*: Tambah `AudioInputTopology`, `TwoWayEngineProvider`, `TwoWayLayoutMode`, `TvTwoWayLayoutMode`, `SpeakerSide`, serta `TranslatorStatus.Speaking`.
+2. **`src/models/TwoWaySetting.cs`** *(Baru)*, **`src/models/WindowState.cs`** & **`src/models/Setting.cs`** *(Ubah)*:
+   - Buat `TwoWaySetting : INotifyPropertyChanged` menyimpan seluruh konfigurasi 2-arah secara penuh di `setting.json` (bahasa A/B, topologi audio, ID device Mic/Loopback, provider, layout, parameter VAD, URL/model/directory Local Whisper, URL/Key/Model/Prompt Gemini & OpenAI-Compatible STT, serta jumlah giliran konteks).
+   - Tambah `TvTwoWayLayoutMode TwoWayLayout` pada `TvWindowState`.
+   - Inisialisasi fallback aman `setting.twoWay ??= new TwoWaySetting()` di `Setting.Load()`.
+3. **`src/models/ConversationEntry.cs`** & **`src/models/Caption.cs`** *(Ubah)*:
+   - Tambah `SpeakerSide`, `SourceLanguage`, `TargetLanguage`, dan `DirectionBadge` pada `ConversationEntry`.
+   - Perluas `UpsertSessionEntry(...)` dengan parameter opsional *backward-compatible* serta tambah `GetBidirectionalContextSummary(int turns)`.
+4. **`src/apis/TranslateAPI.cs`** *(Ubah)*:
+   - Tambah `TranslateWithTargetAsync(text, targetLanguage, sourceLanguage, dialogueContext, token)` berbasis `AsyncLocal` per-request untuk seluruh 11 provider tanpa memutasi `Setting.TargetLanguage`.
+5. **`src/models/TranslationHistoryEntry.cs`** & **`src/utils/HistoryLogger.cs`** *(Ubah)*:
+   - Migrasi SQLite non-destruktif (`SourceLanguage`, `SpeakerSide`) dan dukungan baca/tulis kolom baru secara *backward-compatible*.
+
+---
+
+## Milestone 7 (M7, `v0.7.0`) — Pipa Audio WASAPI & Segmenter Giliran Bicara (VAD)
+
+### Tujuan
+Menambahkan tangkap audio `NAudio.Wasapi` (1 Mic Tatap Muka & System Loopback + Mic Rapat Online) dengan resampling 16kHz mono PCM/WAV, *pre-roll buffer*, filter noise singkat, dan deteksi jeda selesai kalimat yang mematuhi *Stay-Active*.
+
+### Daftar File yang Dibuat / Diubah
+1. **`LiveCaptionsTranslator.csproj`**: Tambah paket `NAudio.Wasapi` (satu-satunya tambahan NuGet).
+2. **`src/audio/AudioDeviceManager.cs`**, **`src/audio/VadUtteranceSegmenter.cs`**, **`src/audio/TwoWayAudioPipeline.cs`** *(Baru)*.
+3. **`src/Translator.cs`** *(Ubah)*: Integrasi lifecycle pindah 1-Arah ↔ 2-Arah tanpa menghapus `SessionFeed` dan 0 overhead audio saat 2-Arah mati.
+
+---
+
+## Milestone 8 (M8, `v0.8.0`) — Engine Pengenal Bahasa Otomatis, On-Demand Local Whisper & BYOK Cloud
+
+### Tujuan
+Menjalankan deteksi bahasa terkunci pasangan (`LanguageA ⇄ LanguageB`) dan terjemahan kontekstual lewat jalur **Local Whisper (opsional unduh on-demand)** maupun **BYOK Cloud (Gemini Multimodal Audio + OpenAI-Compatible STT)** dengan semua URL/model/prompt dibaca dari `setting.json`.
+
+### Daftar File yang Dibuat / Diubah
+1. **`src/apis/LanguagePairRouter.cs`** *(Baru)*: Routing bahasa berbasis kanal (`Loopback`/`Mic`) atau skrip + skor bahasa + konteks dialog.
+2. **`src/apis/LocalWhisperManager.cs`** *(Baru)*: Unduh/hapus on-demand `whisper-server` + model GGML dari URL terkonfigurasi ke direktori terkonfigurasi, lifecycle proses `127.0.0.1` bersih.
+3. **`src/apis/TwoWayCloudClient.cs`** *(Baru)*: Klien **Gemini Multimodal Audio** (+ *fetch models*) & **OpenAI-Compatible STT** (`/v1/audio/transcriptions`), seluruh URL/model/prompt dibaca dari `TwoWaySetting`.
+4. **`src/Translator.cs`** *(Ubah)*: Sambungkan output `TwoWayAudioPipeline` ke engine aktif, `Caption.UpsertSessionEntry`, dan `SQLiteHistoryLogger` dengan isolasi error ke `OperatorAlertMessage`.
+
+---
+
+## Milestone 9 (M9, `v0.9.0`) — UI Multi-Layout 2-Arah (MainWindow + TV 75"+), Isolasi Power User & Rilis `0.9.0`
+
+### Tujuan
+Menghadirkan dropdown semua layout 2-arah (`ChatBubbles`, `FeedWithBadges`, `DualColumn`, `Compact`) di `MainWindow` dan (`UnifiedTwoColor`, `SplitBilingual5050`) di `PresentationWindow` tanpa menggeser UI `v0.5.1`, isolasi ketat konfigurasi teknis di `PowerUserSection`, lokalisasi 4 bahasa, ekspor berlabel pembicara, dan rilis **`0.9.0`**.

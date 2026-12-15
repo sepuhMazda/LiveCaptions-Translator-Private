@@ -46,7 +46,8 @@ namespace LiveCaptionsTranslator.Utils
         Translating = 1,
         Standby = 2,
         Paused = 3,
-        Reconnecting = 4
+        Reconnecting = 4,
+        Speaking = 5
     }
 
     public enum TvTheme
@@ -61,6 +62,40 @@ namespace LiveCaptionsTranslator.Utils
         System = 0,
         Light = 1,
         Dark = 2
+    }
+
+    public enum AudioInputTopology
+    {
+        SingleMicAutoDetect = 0,
+        OnlineLoopbackAndMic = 1
+    }
+
+    public enum TwoWayEngineProvider
+    {
+        LocalWhisper = 0,
+        GeminiAudio = 1,
+        OpenAiCompatibleStt = 2
+    }
+
+    public enum TwoWayLayoutMode
+    {
+        ChatBubbles = 0,
+        FeedWithBadges = 1,
+        DualColumn = 2,
+        Compact = 3
+    }
+
+    public enum TvTwoWayLayoutMode
+    {
+        UnifiedTwoColor = 0,
+        SplitBilingual5050 = 1
+    }
+
+    public enum SpeakerSide
+    {
+        None = 0,
+        SpeakerA = 1,
+        SpeakerB = 2
     }
 
     public static class StyleConsts

@@ -32,16 +32,48 @@ namespace LiveCaptionsTranslator.utils
 
         private static void InitializeDatabase()
         {
-            using var command = new SqliteCommand(@"
+            var conn = GetConnection();
+            using (var command = new SqliteCommand(@"
                 CREATE TABLE IF NOT EXISTS TranslationHistory (
                     Id INTEGER PRIMARY KEY AUTOINCREMENT,
                     Timestamp TEXT,
                     SourceText TEXT,
                     TranslatedText TEXT,
                     TargetLanguage TEXT,
-                    ApiUsed TEXT
-                );", GetConnection());
-            command.ExecuteNonQuery();
+                    ApiUsed TEXT,
+                    SourceLanguage TEXT DEFAULT '',
+                    SpeakerSide TEXT DEFAULT ''
+                );", conn))
+            {
+                command.ExecuteNonQuery();
+            }
+
+            EnsureColumnExists(conn, "SourceLanguage", "TEXT DEFAULT ''");
+            EnsureColumnExists(conn, "SpeakerSide", "TEXT DEFAULT ''");
+        }
+
+        private static void EnsureColumnExists(SqliteConnection conn, string columnName, string columnDef)
+        {
+            bool exists = false;
+            using (var pragma = new SqliteCommand("PRAGMA table_info(TranslationHistory);", conn))
+            using (var reader = pragma.ExecuteReader())
+            {
+                while (reader.Read())
+                {
+                    if (string.Equals(reader.GetString(1), columnName, StringComparison.OrdinalIgnoreCase))
+                    {
+                        exists = true;
+                        break;
+                    }
+                }
+            }
+
+            if (!exists)
+            {
+                using var alter = new SqliteCommand(
+                    $"ALTER TABLE TranslationHistory ADD COLUMN {columnName} {columnDef};", conn);
+                alter.ExecuteNonQuery();
+            }
         }
 
         private static SqliteConnection GetConnection()
@@ -121,12 +153,17 @@ namespace LiveCaptionsTranslator.utils
             return Task.CompletedTask;
         }
 
+        public static Task LogTranslation(string sourceText, string translatedText,
+            string targetLanguage, string apiUsed, CancellationToken token = default) =>
+            LogTranslation(sourceText, translatedText, targetLanguage, apiUsed, string.Empty, string.Empty, token);
+
         public static async Task LogTranslation(string sourceText, string translatedText,
-            string targetLanguage, string apiUsed, CancellationToken token = default)
+            string targetLanguage, string apiUsed, string sourceLanguage, string speakerSide,
+            CancellationToken token = default)
         {
             string insertQuery = @"
-                INSERT INTO TranslationHistory (Timestamp, SourceText, TranslatedText, TargetLanguage, ApiUsed)
-                VALUES (@Timestamp, @SourceText, @TranslatedText, @TargetLanguage, @ApiUsed)";
+                INSERT INTO TranslationHistory (Timestamp, SourceText, TranslatedText, TargetLanguage, ApiUsed, SourceLanguage, SpeakerSide)
+                VALUES (@Timestamp, @SourceText, @TranslatedText, @TargetLanguage, @ApiUsed, @SourceLanguage, @SpeakerSide)";
 
             using (var command = new SqliteCommand(insertQuery, GetConnection()))
             {
@@ -135,6 +172,8 @@ namespace LiveCaptionsTranslator.utils
                 command.Parameters.AddWithValue("@TranslatedText", translatedText);
                 command.Parameters.AddWithValue("@TargetLanguage", targetLanguage);
                 command.Parameters.AddWithValue("@ApiUsed", apiUsed);
+                command.Parameters.AddWithValue("@SourceLanguage", sourceLanguage ?? string.Empty);
+                command.Parameters.AddWithValue("@SpeakerSide", speakerSide ?? string.Empty);
                 await command.ExecuteNonQueryAsync(token);
             }
         }
@@ -159,7 +198,9 @@ namespace LiveCaptionsTranslator.utils
             int offset = Math.Max(0, (page - 1) * maxRow);
 
             using (var command = new SqliteCommand(@"
-                SELECT Timestamp, SourceText, TranslatedText, TargetLanguage, ApiUsed
+                SELECT Timestamp, SourceText, TranslatedText, TargetLanguage, ApiUsed,
+                       COALESCE(SourceLanguage, '') AS SourceLanguage,
+                       COALESCE(SpeakerSide, '') AS SpeakerSide
                 FROM TranslationHistory
                 WHERE SourceText LIKE @search OR TranslatedText LIKE @search
                 ORDER BY Timestamp DESC
@@ -193,7 +234,9 @@ namespace LiveCaptionsTranslator.utils
                             SourceText = reader.GetString(reader.GetOrdinal("SourceText")),
                             TranslatedText = reader.GetString(reader.GetOrdinal("TranslatedText")),
                             TargetLanguage = reader.GetString(reader.GetOrdinal("TargetLanguage")),
-                            ApiUsed = reader.GetString(reader.GetOrdinal("ApiUsed"))
+                            ApiUsed = reader.GetString(reader.GetOrdinal("ApiUsed")),
+                            SourceLanguage = reader.GetString(reader.GetOrdinal("SourceLanguage")),
+                            SpeakerSide = reader.GetString(reader.GetOrdinal("SpeakerSide"))
                         });
                     }
                 }
@@ -231,7 +274,9 @@ namespace LiveCaptionsTranslator.utils
         public static async Task<TranslationHistoryEntry?> LoadLastTranslation(CancellationToken token = default)
         {
             string selectQuery = @"
-                SELECT Timestamp, SourceText, TranslatedText, TargetLanguage, ApiUsed
+                SELECT Timestamp, SourceText, TranslatedText, TargetLanguage, ApiUsed,
+                       COALESCE(SourceLanguage, '') AS SourceLanguage,
+                       COALESCE(SpeakerSide, '') AS SpeakerSide
                 FROM TranslationHistory
                 ORDER BY Id DESC
                 LIMIT 1";
@@ -250,7 +295,9 @@ namespace LiveCaptionsTranslator.utils
                         SourceText = reader.GetString(reader.GetOrdinal("SourceText")),
                         TranslatedText = reader.GetString(reader.GetOrdinal("TranslatedText")),
                         TargetLanguage = reader.GetString(reader.GetOrdinal("TargetLanguage")),
-                        ApiUsed = reader.GetString(reader.GetOrdinal("ApiUsed"))
+                        ApiUsed = reader.GetString(reader.GetOrdinal("ApiUsed")),
+                        SourceLanguage = reader.GetString(reader.GetOrdinal("SourceLanguage")),
+                        SpeakerSide = reader.GetString(reader.GetOrdinal("SpeakerSide"))
                     };
                 }
                 return null;
@@ -328,7 +375,9 @@ namespace LiveCaptionsTranslator.utils
             var rows = new List<(TranslationHistoryEntry, long)>();
             string orderDir = ascending ? "ASC" : "DESC";
             string selectQuery = $@"
-                SELECT Timestamp, SourceText, TranslatedText, TargetLanguage, ApiUsed
+                SELECT Timestamp, SourceText, TranslatedText, TargetLanguage, ApiUsed,
+                       COALESCE(SourceLanguage, '') AS SourceLanguage,
+                       COALESCE(SpeakerSide, '') AS SpeakerSide
                 FROM TranslationHistory
                 ORDER BY Id {orderDir}";
 
@@ -346,7 +395,9 @@ namespace LiveCaptionsTranslator.utils
                     SourceText = reader.GetString(reader.GetOrdinal("SourceText")),
                     TranslatedText = reader.GetString(reader.GetOrdinal("TranslatedText")),
                     TargetLanguage = reader.GetString(reader.GetOrdinal("TargetLanguage")),
-                    ApiUsed = reader.GetString(reader.GetOrdinal("ApiUsed"))
+                    ApiUsed = reader.GetString(reader.GetOrdinal("ApiUsed")),
+                    SourceLanguage = reader.GetString(reader.GetOrdinal("SourceLanguage")),
+                    SpeakerSide = reader.GetString(reader.GetOrdinal("SpeakerSide"))
                 };
                 rows.Add((entry, unixSeconds));
             }

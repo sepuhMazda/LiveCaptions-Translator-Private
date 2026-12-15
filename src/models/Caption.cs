@@ -25,12 +25,16 @@ namespace LiveCaptionsTranslator.models
         private TranslatorStatus currentStatus = TranslatorStatus.Listening;
         private string operatorAlertMessage = string.Empty;
         private string latestSessionTranslation = string.Empty;
+        private double audioInputLevel = 0.0;
 
         public string OriginalCaption { get; set; } = string.Empty;
         public string TranslatedCaption { get; set; } = string.Empty;
 
         public Queue<TranslationHistoryEntry> Contexts { get; } = new(MAX_CONTEXTS);
         public ObservableCollection<ConversationEntry> SessionFeed { get; } = new();
+
+        private readonly object _dialogueLock = new();
+        private readonly List<(SpeakerSide Side, string SourceLang, string TargetLang, string SourceText, string TranslatedText)> _recentDialogue = new();
 
         public IEnumerable<TranslationHistoryEntry> AwareContexts => GetPreviousContexts(Translator.Setting.NumContexts);
         public string AwareContextsCaption => GetPreviousText(Translator.Setting.NumContexts, TextType.Caption);
@@ -121,8 +125,29 @@ namespace LiveCaptionsTranslator.models
                 OnPropertyChanged();
             }
         }
+        public double AudioInputLevel
+        {
+            get => audioInputLevel;
+            set
+            {
+                double clamped = Math.Clamp(value, 0.0, 1.0);
+                if (Math.Abs(audioInputLevel - clamped) < 0.01 && clamped > 0.0)
+                    return;
+                if (audioInputLevel == clamped)
+                    return;
+                audioInputLevel = clamped;
+                OnPropertyChanged();
+            }
+        }
 
-        public void UpsertSessionEntry(string sourceText, string translatedText, bool isOverwrite, bool isFinal)
+        public void UpsertSessionEntry(
+            string sourceText,
+            string translatedText,
+            bool isOverwrite,
+            bool isFinal,
+            SpeakerSide speakerSide = SpeakerSide.None,
+            string sourceLanguage = "",
+            string targetLanguage = "")
         {
             if (string.IsNullOrWhiteSpace(translatedText))
                 return;
@@ -140,6 +165,19 @@ namespace LiveCaptionsTranslator.models
             OperatorAlertMessage = string.Empty;
             LatestSessionTranslation = cleanTranslation;
 
+            lock (_dialogueLock)
+            {
+                var turn = (speakerSide, sourceLanguage ?? string.Empty, targetLanguage ?? string.Empty, sourceText, cleanTranslation);
+                if (isOverwrite && _recentDialogue.Count > 0)
+                    _recentDialogue[^1] = turn;
+                else
+                {
+                    _recentDialogue.Add(turn);
+                    if (_recentDialogue.Count > MAX_CONTEXTS * 2)
+                        _recentDialogue.RemoveAt(0);
+                }
+            }
+
             RunOnUI(() =>
             {
                 if (SessionFeed.Count > 0 && isOverwrite)
@@ -149,6 +187,9 @@ namespace LiveCaptionsTranslator.models
                     current.TranslatedText = cleanTranslation;
                     current.IsInterim = !isFinal;
                     current.IsActive = true;
+                    current.SpeakerSide = speakerSide;
+                    current.SourceLanguage = sourceLanguage ?? string.Empty;
+                    current.TargetLanguage = targetLanguage ?? string.Empty;
                     return;
                 }
 
@@ -163,12 +204,66 @@ namespace LiveCaptionsTranslator.models
                     SourceText = sourceText,
                     TranslatedText = cleanTranslation,
                     IsActive = true,
-                    IsInterim = !isFinal
+                    IsInterim = !isFinal,
+                    SpeakerSide = speakerSide,
+                    SourceLanguage = sourceLanguage ?? string.Empty,
+                    TargetLanguage = targetLanguage ?? string.Empty
                 });
 
                 while (SessionFeed.Count > MAX_SESSION_FEED)
                     SessionFeed.RemoveAt(0);
             });
+        }
+
+        public string GetBidirectionalContextSummary(int turns)
+        {
+            if (turns <= 0)
+                return string.Empty;
+
+            List<(SpeakerSide Side, string SourceLang, string TargetLang, string SourceText, string TranslatedText)> snapshot;
+            lock (_dialogueLock)
+            {
+                if (_recentDialogue.Count == 0)
+                    return string.Empty;
+                int skip = Math.Max(0, _recentDialogue.Count - turns);
+                snapshot = _recentDialogue.Skip(skip).ToList();
+            }
+
+            var sb = new StringBuilder();
+            foreach (var item in snapshot)
+            {
+                string label = item.Side switch
+                {
+                    SpeakerSide.SpeakerA => "Speaker A",
+                    SpeakerSide.SpeakerB => "Speaker B",
+                    _ => "Speaker"
+                };
+                string langInfo = !string.IsNullOrWhiteSpace(item.SourceLang) && !string.IsNullOrWhiteSpace(item.TargetLang)
+                    ? $" ({item.SourceLang} -> {item.TargetLang})"
+                    : string.Empty;
+                sb.AppendLine($"- {label}{langInfo}: \"{item.SourceText}\" => \"{item.TranslatedText}\"");
+            }
+            return sb.ToString().TrimEnd();
+        }
+
+        public string GetRecentSourcePrompt(int turns, int maxChars = 220)
+        {
+            if (turns <= 0 || maxChars <= 0)
+                return string.Empty;
+
+            string combined;
+            lock (_dialogueLock)
+            {
+                if (_recentDialogue.Count == 0)
+                    return string.Empty;
+                int skip = Math.Max(0, _recentDialogue.Count - turns);
+                combined = string.Join(" ", _recentDialogue.Skip(skip).Select(x => x.SourceText));
+            }
+
+            combined = combined.Trim();
+            if (combined.Length > maxChars)
+                combined = combined.Substring(combined.Length - maxChars);
+            return combined;
         }
 
         public void ClearSessionFeed()
@@ -177,6 +272,9 @@ namespace LiveCaptionsTranslator.models
             LatestSessionTranslation = string.Empty;
             DisplayOriginalCaption = string.Empty;
             DisplayTranslatedCaption = string.Empty;
+
+            lock (_dialogueLock)
+                _recentDialogue.Clear();
 
             RunOnUI(() => SessionFeed.Clear());
         }

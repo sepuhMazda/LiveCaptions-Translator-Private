@@ -20,6 +20,7 @@
     <sys:String x:Key="Loc.Status.Standby">Standby</sys:String>
     <sys:String x:Key="Loc.Status.Paused">Paused</sys:String>
     <sys:String x:Key="Loc.Status.Reconnecting">Reconnecting</sys:String>
+    <sys:String x:Key="Loc.Status.Speaking">Speaking</sys:String>
 
     <sys:String x:Key="Loc.Mode.Feed">Feed</sys:String>
     <sys:String x:Key="Loc.Mode.Split">Split</sys:String>

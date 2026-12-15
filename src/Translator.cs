@@ -5,6 +5,7 @@ using System.Text;
 using System.Windows.Automation;
 
 using LiveCaptionsTranslator.apis;
+using LiveCaptionsTranslator.audio;
 using LiveCaptionsTranslator.models;
 using LiveCaptionsTranslator.utils;
 using LiveCaptionsTranslator.Utils;
@@ -19,6 +20,8 @@ namespace LiveCaptionsTranslator
 
         private static readonly Queue<string> pendingTextQueue = new();
         private static readonly TranslationTaskQueue translationTaskQueue = new();
+        private static readonly object twoWayPipelineLock = new();
+        private static TwoWayAudioPipeline? twoWayPipeline = null;
 
         public static AutomationElement? Window
         {
@@ -27,6 +30,8 @@ namespace LiveCaptionsTranslator
         }
         public static Caption? Caption => caption;
         public static Setting? Setting => setting;
+        public static TwoWayAudioPipeline? TwoWayPipeline => twoWayPipeline;
+        public static bool IsTwoWayActive => setting?.TwoWay?.Enabled == true;
 
         public static bool LogOnlyFlag { get; set; } = false;
         public static bool FirstUseFlag { get; set; } = false;
@@ -58,6 +63,80 @@ namespace LiveCaptionsTranslator
             InitializeLiveCaptions();
         }
 
+        public static void SyncTwoWayPipeline()
+        {
+            lock (twoWayPipelineLock)
+            {
+                var twoWay = setting?.TwoWay;
+                if (twoWay == null || !twoWay.Enabled)
+                {
+                    StopTwoWayPipelineCore();
+                    return;
+                }
+
+                try
+                {
+                    twoWayPipeline ??= CreateTwoWayPipeline();
+                    twoWayPipeline.Start(twoWay);
+                    if (Caption != null)
+                    {
+                        Caption.OperatorAlertMessage = string.Empty;
+                        Caption.CurrentStatus = LogOnlyFlag ? TranslatorStatus.Paused : TranslatorStatus.Listening;
+                    }
+                }
+                catch (Exception ex)
+                {
+                    StopTwoWayPipelineCore();
+                    AppError.NotifyOperator("TwoWayAudio", ex);
+                }
+            }
+        }
+
+        public static void ShutdownTwoWayPipeline()
+        {
+            lock (twoWayPipelineLock)
+            {
+                StopTwoWayPipelineCore();
+            }
+        }
+
+        private static TwoWayAudioPipeline CreateTwoWayPipeline()
+        {
+            var pipeline = new TwoWayAudioPipeline();
+            pipeline.SpeakingStateChanged += speaking =>
+            {
+                if (Caption == null || LogOnlyFlag || !IsTwoWayActive)
+                    return;
+
+                if (speaking)
+                    Caption.CurrentStatus = TranslatorStatus.Speaking;
+                else if (Caption.CurrentStatus == TranslatorStatus.Speaking)
+                    Caption.CurrentStatus = TranslatorStatus.Listening;
+            };
+            pipeline.AudioLevelChanged += level =>
+            {
+                if (Caption != null)
+                    Caption.AudioInputLevel = level;
+            };
+            pipeline.PipelineError += alert =>
+            {
+                if (Caption != null)
+                    Caption.OperatorAlertMessage = alert;
+            };
+            return pipeline;
+        }
+
+        private static void StopTwoWayPipelineCore()
+        {
+            if (twoWayPipeline != null)
+            {
+                twoWayPipeline.Dispose();
+                twoWayPipeline = null;
+            }
+            if (Caption != null)
+                Caption.AudioInputLevel = 0.0;
+        }
+
         public static void SyncLoop()
         {
             int idleCount = 0;
@@ -67,6 +146,21 @@ namespace LiveCaptionsTranslator
             {
                 try
                 {
+                    if (IsTwoWayActive)
+                    {
+                        var pipeline = twoWayPipeline;
+                        if (!LogOnlyFlag && Caption != null && pipeline != null &&
+                            pipeline.IsRunning && !pipeline.IsSpeaking &&
+                            Caption.CurrentStatus == TranslatorStatus.Listening)
+                        {
+                            double idleMs = (DateTime.UtcNow - pipeline.LastActivityUtc).TotalMilliseconds;
+                            if (idleMs >= Setting.MaxIdleInterval * 25)
+                                Caption.CurrentStatus = TranslatorStatus.Standby;
+                        }
+                        Thread.Sleep(200);
+                        continue;
+                    }
+
                     var currentWindow = Window;
                     if (currentWindow == null)
                     {
@@ -201,6 +295,12 @@ namespace LiveCaptionsTranslator
             {
                 try
                 {
+                    if (IsTwoWayActive)
+                    {
+                        Thread.Sleep(200);
+                        continue;
+                    }
+
                     // Check LiveCaptions.exe still alive
                     if (Window == null)
                     {

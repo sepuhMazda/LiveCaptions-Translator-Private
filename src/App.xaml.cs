@@ -57,6 +57,7 @@ namespace LiveCaptionsTranslator
             Task.Run(() => Translator.SyncLoop());
             Task.Run(() => Translator.TranslateLoop());
             Task.Run(() => Translator.DisplayLoop());
+            Translator.SyncTwoWayPipeline();
 
             new MainWindow().Show();
         }
@@ -119,6 +120,8 @@ namespace LiveCaptionsTranslator
         {
             if (!_ownsInstance)
                 return;
+
+            Translator.ShutdownTwoWayPipeline();
 
             if (Translator.Window != null)
             {

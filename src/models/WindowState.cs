@@ -154,6 +154,7 @@ namespace LiveCaptionsTranslator.models
         private string historyTextColor = "#7C8798";
         private string sourceTextColor = "#38BDF8";
         private int maxHistoryItems = 4;
+        private TvTwoWayLayoutMode twoWayLayout = TvTwoWayLayoutMode.UnifiedTwoColor;
 
         public string TargetMonitorDevice
         {
@@ -233,6 +234,15 @@ namespace LiveCaptionsTranslator.models
             set
             {
                 maxHistoryItems = value;
+                OnPropertyChanged();
+            }
+        }
+        public TvTwoWayLayoutMode TwoWayLayout
+        {
+            get => twoWayLayout;
+            set
+            {
+                twoWayLayout = value;
                 OnPropertyChanged();
             }
         }

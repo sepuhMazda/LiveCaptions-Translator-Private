@@ -20,6 +20,7 @@
     <sys:String x:Key="Loc.Status.Standby">待機保持</sys:String>
     <sys:String x:Key="Loc.Status.Paused">已暫停</sys:String>
     <sys:String x:Key="Loc.Status.Reconnecting">正在重連</sys:String>
+    <sys:String x:Key="Loc.Status.Speaking">正在說話</sys:String>
 
     <sys:String x:Key="Loc.Mode.Feed">對話流</sys:String>
     <sys:String x:Key="Loc.Mode.Split">分割檢視</sys:String>

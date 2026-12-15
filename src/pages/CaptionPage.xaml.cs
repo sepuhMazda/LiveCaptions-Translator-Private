@@ -88,6 +88,7 @@ namespace LiveCaptionsTranslator
             string statusBrushKey = status switch
             {
                 TranslatorStatus.Listening => "App.StatusListening",
+                TranslatorStatus.Speaking => "App.StatusListening",
                 TranslatorStatus.Translating => "App.StatusTranslating",
                 TranslatorStatus.Standby => "App.StatusStandby",
                 TranslatorStatus.Paused => "App.StatusPaused",

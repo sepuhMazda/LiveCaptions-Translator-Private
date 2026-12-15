@@ -1,0 +1,447 @@
+using System.Buffers.Binary;
+using LiveCaptionsTranslator.models;
+using LiveCaptionsTranslator.Utils;
+using NAudio.Wave;
+
+namespace LiveCaptionsTranslator.audio
+{
+    public readonly record struct VadConfig(
+        double Sensitivity,
+        int SilencePauseMs,
+        int MinUtteranceMs,
+        int MaxUtteranceSeconds,
+        int PreRollMs)
+    {
+        public static VadConfig FromSetting(TwoWaySetting setting) => new(
+            setting.VadSensitivity,
+            setting.SilencePauseMs,
+            setting.MinUtteranceMs,
+            setting.MaxUtteranceSeconds,
+            setting.PreRollMs);
+    }
+
+    public sealed record UtteranceChunk(
+        byte[] WavBytes,
+        SpeakerSide ChannelHint,
+        TimeSpan Duration,
+        DateTime TimestampUtc);
+
+    public sealed class VadUtteranceSegmenter
+    {
+        public const int TargetSampleRate = 16000;
+        private const int FrameMs = 20;
+        private const int FrameSamples = TargetSampleRate * FrameMs / 1000; // 320 samples
+        private const int KeepTrailingSilenceMs = 160;
+
+        private readonly SpeakerSide _channelHint;
+        private readonly Func<VadConfig> _configProvider;
+        private readonly Action<UtteranceChunk> _onUtterance;
+        private readonly Action<bool>? _onSpeakingChanged;
+        private readonly Action<double>? _onLevelChanged;
+
+        private readonly object _sync = new();
+        private readonly List<short> _framePending = new(FrameSamples * 2);
+        private readonly List<short> _utteranceSamples = new(TargetSampleRate * 4);
+        private short[] _preRollBuffer = Array.Empty<short>();
+        private int _preRollWritePos;
+        private int _preRollCount;
+
+        private bool _inSpeech;
+        private int _speechMs;
+        private int _trailingSilenceMs;
+        private double _resamplePhase;
+        private float _lastSample;
+        private bool _hasLastSample;
+
+        public bool IsSpeaking
+        {
+            get
+            {
+                lock (_sync)
+                    return _inSpeech;
+            }
+        }
+
+        public VadUtteranceSegmenter(
+            SpeakerSide channelHint,
+            Func<VadConfig> configProvider,
+            Action<UtteranceChunk> onUtterance,
+            Action<bool>? onSpeakingChanged = null,
+            Action<double>? onLevelChanged = null)
+        {
+            _channelHint = channelHint;
+            _configProvider = configProvider ?? throw new ArgumentNullException(nameof(configProvider));
+            _onUtterance = onUtterance ?? throw new ArgumentNullException(nameof(onUtterance));
+            _onSpeakingChanged = onSpeakingChanged;
+            _onLevelChanged = onLevelChanged;
+        }
+
+        public void ProcessRawBuffer(byte[] buffer, int bytesRecorded, WaveFormat format)
+        {
+            if (bytesRecorded <= 0 || format.Channels <= 0 || format.SampleRate <= 0)
+                return;
+
+            float[] mono = DecodeToMonoFloat(buffer, bytesRecorded, format);
+            if (mono.Length == 0)
+                return;
+
+            short[] pcm16k;
+            lock (_sync)
+                pcm16k = ResampleTo16kPcm(mono, format.SampleRate);
+
+            if (pcm16k.Length > 0)
+                ProcessPcm16k(pcm16k);
+        }
+
+        public void ProcessPcm16k(ReadOnlySpan<short> samples)
+        {
+            if (samples.IsEmpty)
+                return;
+
+            List<UtteranceChunk>? emitted = null;
+            bool? speakingEvent = null;
+            double? levelEvent = null;
+
+            lock (_sync)
+            {
+                var cfg = _configProvider();
+                EnsurePreRollCapacity(cfg.PreRollMs);
+
+                for (int i = 0; i < samples.Length; i++)
+                    _framePending.Add(samples[i]);
+
+                int offset = 0;
+                while (_framePending.Count - offset >= FrameSamples)
+                {
+                    var (chunk, speakChanged, level) = ProcessSingleFrame(offset, cfg);
+                    levelEvent = level;
+                    if (speakChanged.HasValue)
+                        speakingEvent = speakChanged.Value;
+                    if (chunk != null)
+                    {
+                        emitted ??= new List<UtteranceChunk>(1);
+                        emitted.Add(chunk);
+                    }
+                    offset += FrameSamples;
+                }
+
+                if (offset > 0)
+                    _framePending.RemoveRange(0, offset);
+            }
+
+            if (levelEvent.HasValue)
+                _onLevelChanged?.Invoke(levelEvent.Value);
+            if (speakingEvent.HasValue)
+                _onSpeakingChanged?.Invoke(speakingEvent.Value);
+            if (emitted != null)
+            {
+                foreach (var chunk in emitted)
+                    _onUtterance(chunk);
+            }
+        }
+
+        public void FlushPending()
+        {
+            UtteranceChunk? emitted = null;
+            bool stoppedSpeaking = false;
+
+            lock (_sync)
+            {
+                var cfg = _configProvider();
+                if (_inSpeech)
+                {
+                    if (_speechMs >= cfg.MinUtteranceMs && _utteranceSamples.Count > 0)
+                        emitted = BuildUtteranceChunk(_utteranceSamples, _channelHint);
+                    ResetUtteranceState();
+                    stoppedSpeaking = true;
+                }
+            }
+
+            if (stoppedSpeaking)
+                _onSpeakingChanged?.Invoke(false);
+            if (emitted != null)
+                _onUtterance(emitted);
+        }
+
+        public void Reset()
+        {
+            bool wasSpeaking;
+            lock (_sync)
+            {
+                wasSpeaking = _inSpeech;
+                ResetUtteranceState();
+                _framePending.Clear();
+                _preRollWritePos = 0;
+                _preRollCount = 0;
+                _resamplePhase = 0;
+                _hasLastSample = false;
+            }
+
+            if (wasSpeaking)
+                _onSpeakingChanged?.Invoke(false);
+        }
+
+        private (UtteranceChunk? Chunk, bool? SpeakingChanged, double Level) ProcessSingleFrame(int offset, VadConfig cfg)
+        {
+            double sumSq = 0;
+            for (int i = 0; i < FrameSamples; i++)
+            {
+                double normalized = _framePending[offset + i] / 32768.0;
+                sumSq += normalized * normalized;
+            }
+            double rms = Math.Sqrt(sumSq / FrameSamples);
+            double uiLevel = Math.Clamp(rms / Math.Max(cfg.Sensitivity * 4.0, 0.05), 0.0, 1.0);
+
+            bool? speakChanged = null;
+            UtteranceChunk? chunk = null;
+
+            double startThreshold = Math.Clamp(cfg.Sensitivity, 0.001, 0.5);
+            // Slight hysteresis avoids splitting words on brief low-energy consonants.
+            double continueThreshold = startThreshold * 0.75;
+
+            if (!_inSpeech)
+            {
+                if (rms >= startThreshold)
+                {
+                    _inSpeech = true;
+                    _speechMs = FrameMs;
+                    _trailingSilenceMs = 0;
+                    _utteranceSamples.Clear();
+                    AppendPreRollToUtterance();
+                    AppendFrameToUtterance(offset);
+                    speakChanged = true;
+                }
+                else
+                {
+                    WriteFrameToPreRoll(offset);
+                }
+
+                return (null, speakChanged, uiLevel);
+            }
+
+            AppendFrameToUtterance(offset);
+            if (rms >= continueThreshold)
+            {
+                _speechMs += FrameMs;
+                _trailingSilenceMs = 0;
+            }
+            else
+            {
+                _trailingSilenceMs += FrameMs;
+            }
+
+            int maxSamples = Math.Clamp(cfg.MaxUtteranceSeconds, 3, 60) * TargetSampleRate;
+            if (_trailingSilenceMs >= Math.Clamp(cfg.SilencePauseMs, 200, 3000))
+            {
+                if (_speechMs >= Math.Clamp(cfg.MinUtteranceMs, 100, 2000))
+                {
+                    int trimMs = Math.Max(0, _trailingSilenceMs - KeepTrailingSilenceMs);
+                    int trimSamples = Math.Min(trimMs * TargetSampleRate / 1000, Math.Max(0, _utteranceSamples.Count - FrameSamples));
+                    int count = _utteranceSamples.Count - trimSamples;
+                    chunk = BuildUtteranceChunk(_utteranceSamples, _channelHint, count);
+                }
+
+                ResetUtteranceState();
+                speakChanged = false;
+            }
+            else if (_utteranceSamples.Count >= maxSamples)
+            {
+                if (_speechMs >= Math.Clamp(cfg.MinUtteranceMs, 100, 2000))
+                    chunk = BuildUtteranceChunk(_utteranceSamples, _channelHint);
+
+                _utteranceSamples.Clear();
+                _speechMs = 0;
+                _trailingSilenceMs = 0;
+            }
+
+            return (chunk, speakChanged, uiLevel);
+        }
+
+        private void EnsurePreRollCapacity(int preRollMs)
+        {
+            int targetSamples = Math.Clamp(preRollMs, 0, 1000) * TargetSampleRate / 1000;
+            if (_preRollBuffer.Length == targetSamples)
+                return;
+
+            _preRollBuffer = targetSamples > 0 ? new short[targetSamples] : Array.Empty<short>();
+            _preRollWritePos = 0;
+            _preRollCount = 0;
+        }
+
+        private void WriteFrameToPreRoll(int offset)
+        {
+            int cap = _preRollBuffer.Length;
+            if (cap == 0)
+                return;
+
+            for (int i = 0; i < FrameSamples; i++)
+            {
+                _preRollBuffer[_preRollWritePos] = _framePending[offset + i];
+                _preRollWritePos = (_preRollWritePos + 1) % cap;
+                if (_preRollCount < cap)
+                    _preRollCount++;
+            }
+        }
+
+        private void AppendPreRollToUtterance()
+        {
+            int cap = _preRollBuffer.Length;
+            if (cap == 0 || _preRollCount == 0)
+                return;
+
+            int readStart = (_preRollWritePos - _preRollCount + cap) % cap;
+            for (int i = 0; i < _preRollCount; i++)
+                _utteranceSamples.Add(_preRollBuffer[(readStart + i) % cap]);
+
+            _preRollWritePos = 0;
+            _preRollCount = 0;
+        }
+
+        private void AppendFrameToUtterance(int offset)
+        {
+            for (int i = 0; i < FrameSamples; i++)
+                _utteranceSamples.Add(_framePending[offset + i]);
+        }
+
+        private void ResetUtteranceState()
+        {
+            _inSpeech = false;
+            _speechMs = 0;
+            _trailingSilenceMs = 0;
+            _utteranceSamples.Clear();
+        }
+
+        private static float[] DecodeToMonoFloat(byte[] buffer, int bytesRecorded, WaveFormat format)
+        {
+            int channels = format.Channels;
+            int bytesPerSample = format.BitsPerSample / 8;
+            int frameBytes = channels * bytesPerSample;
+            if (frameBytes <= 0)
+                return Array.Empty<float>();
+
+            int frameCount = bytesRecorded / frameBytes;
+            if (frameCount <= 0)
+                return Array.Empty<float>();
+
+            bool isFloat = format.Encoding == WaveFormatEncoding.IeeeFloat ||
+                           (format is WaveFormatExtensible ext && ext.SubFormat == AudioSubtypes.IeeeFloat);
+
+            var mono = new float[frameCount];
+            for (int f = 0; f < frameCount; f++)
+            {
+                double acc = 0;
+                int baseIdx = f * frameBytes;
+                for (int c = 0; c < channels; c++)
+                {
+                    int sampleIdx = baseIdx + c * bytesPerSample;
+                    if (isFloat && bytesPerSample == 4)
+                    {
+                        acc += BitConverter.ToSingle(buffer, sampleIdx);
+                    }
+                    else if (bytesPerSample == 2)
+                    {
+                        acc += BinaryPrimitives.ReadInt16LittleEndian(buffer.AsSpan(sampleIdx, 2)) / 32768.0;
+                    }
+                    else if (bytesPerSample == 3)
+                    {
+                        int s24 = buffer[sampleIdx] | (buffer[sampleIdx + 1] << 8) | ((sbyte)buffer[sampleIdx + 2] << 16);
+                        acc += s24 / 8388608.0;
+                    }
+                    else if (bytesPerSample == 4)
+                    {
+                        acc += BinaryPrimitives.ReadInt32LittleEndian(buffer.AsSpan(sampleIdx, 4)) / 2147483648.0;
+                    }
+                }
+                mono[f] = (float)(acc / channels);
+            }
+
+            return mono;
+        }
+
+        private short[] ResampleTo16kPcm(float[] mono, int inputRate)
+        {
+            if (inputRate == TargetSampleRate)
+            {
+                var direct = new short[mono.Length];
+                for (int i = 0; i < mono.Length; i++)
+                    direct[i] = FloatToPcm16(mono[i]);
+                _lastSample = mono[^1];
+                _hasLastSample = true;
+                return direct;
+            }
+
+            double step = (double)inputRate / TargetSampleRate;
+            int estimated = (int)Math.Ceiling(mono.Length / step) + 2;
+            var output = new List<short>(estimated);
+
+            double pos = _resamplePhase;
+            while (pos < mono.Length)
+            {
+                int idx = (int)Math.Floor(pos);
+                double frac = pos - idx;
+                float s0 = idx < 0
+                    ? (_hasLastSample ? _lastSample : mono[0])
+                    : mono[idx];
+                float s1 = idx + 1 < mono.Length ? mono[idx + 1] : mono[^1];
+                float interpolated = (float)(s0 + (s1 - s0) * frac);
+                output.Add(FloatToPcm16(interpolated));
+                pos += step;
+            }
+
+            _resamplePhase = pos - mono.Length;
+            _lastSample = mono[^1];
+            _hasLastSample = true;
+            return output.ToArray();
+        }
+
+        private static short FloatToPcm16(float sample)
+        {
+            if (!float.IsFinite(sample))
+                return 0;
+            float clamped = Math.Clamp(sample, -1.0f, 1.0f);
+            return (short)Math.Round(clamped * short.MaxValue);
+        }
+
+        private static UtteranceChunk BuildUtteranceChunk(List<short> samples, SpeakerSide hint, int? countOverride = null)
+        {
+            int count = countOverride.HasValue
+                ? Math.Clamp(countOverride.Value, 0, samples.Count)
+                : samples.Count;
+            byte[] wav = EncodeWav16kMono(samples, count);
+            TimeSpan duration = TimeSpan.FromSeconds((double)count / TargetSampleRate);
+            return new UtteranceChunk(wav, hint, duration, DateTime.UtcNow);
+        }
+
+        public static byte[] EncodeWav16kMono(IReadOnlyList<short> samples, int count)
+        {
+            int dataBytes = count * 2;
+            var wav = new byte[44 + dataBytes];
+            var span = wav.AsSpan();
+
+            // Canonical 44-byte RIFF/WAVE header (PCM 16kHz 16-bit mono).
+            wav[0] = (byte)'R'; wav[1] = (byte)'I'; wav[2] = (byte)'F'; wav[3] = (byte)'F';
+            BinaryPrimitives.WriteInt32LittleEndian(span.Slice(4, 4), 36 + dataBytes);
+            wav[8] = (byte)'W'; wav[9] = (byte)'A'; wav[10] = (byte)'V'; wav[11] = (byte)'E';
+            wav[12] = (byte)'f'; wav[13] = (byte)'m'; wav[14] = (byte)'t'; wav[15] = (byte)' ';
+            BinaryPrimitives.WriteInt32LittleEndian(span.Slice(16, 4), 16);
+            BinaryPrimitives.WriteInt16LittleEndian(span.Slice(20, 2), 1); // PCM
+            BinaryPrimitives.WriteInt16LittleEndian(span.Slice(22, 2), 1); // Mono
+            BinaryPrimitives.WriteInt32LittleEndian(span.Slice(24, 4), TargetSampleRate);
+            BinaryPrimitives.WriteInt32LittleEndian(span.Slice(28, 4), TargetSampleRate * 2);
+            BinaryPrimitives.WriteInt16LittleEndian(span.Slice(32, 2), 2);
+            BinaryPrimitives.WriteInt16LittleEndian(span.Slice(34, 2), 16);
+            wav[36] = (byte)'d'; wav[37] = (byte)'a'; wav[38] = (byte)'t'; wav[39] = (byte)'a';
+            BinaryPrimitives.WriteInt32LittleEndian(span.Slice(40, 4), dataBytes);
+
+            for (int i = 0; i < count; i++)
+                BinaryPrimitives.WriteInt16LittleEndian(span.Slice(44 + i * 2, 2), samples[i]);
+
+            return wav;
+        }
+
+        private static class AudioSubtypes
+        {
+            public static readonly Guid IeeeFloat = new("00000003-0000-0010-8000-00aa00389b71");
+        }
+    }
+}
