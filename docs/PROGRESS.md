@@ -16,7 +16,7 @@
 | **M2** | Engine "Stay-Active" & Multi-Mode UI Ala Microsoft Translator | `VERIFIED_DONE` | M1 = `VERIFIED_DONE` |
 | **M3** | Dedicated TV Presentation Mode (75"+) | `VERIFIED_DONE` | M2 = `VERIFIED_DONE` |
 | **M4** | Dual-Persona Settings & Manajemen Log/Ekspor | `VERIFIED_DONE` | M3 = `VERIFIED_DONE` |
-| **M5** | Preset Profil Cepat & PIN Lock *(Backlog Fase 2)* | `VERIFIED_DONE` | M4 = `VERIFIED_DONE` + Instruksi Fase 2 |
+| **M5** | PIN Lock Power User *(Quick Profiles Dihapus)* | `VERIFIED_DONE` | M4 = `VERIFIED_DONE` + Instruksi Fase 2 |
 
 ---
 
@@ -55,9 +55,9 @@
 - [x] **Verifikasi Gate M4 (`docs/VERIFICATION_GATES.md` G4.1 – G4.5)** lulus 100%
 
 ### Milestone 5 (M5) — Status: `VERIFIED_DONE`
-- [x] Buat `src/models/QuickProfile.cs` dengan 3 preset bawaan (`Seminar / TV 75+`, `Meeting Harian`, `Nonton / Overlay`) & dukungan profil kustom
-- [x] Implementasikan `ApplyQuickProfile`, `SaveCurrentAsProfile`, & hashing SHA-256 4-digit PIN Power User di `src/models/Setting.cs`
-- [x] Tambahkan kontrol `ApplyQuickProfileWindows` di `MainWindow.xaml.cs` dan UI Quick Profiles + PIN Lock dialog di `SettingPage.xaml` (+ `.cs`) + lokalisasi 4 bahasa
+- [x] ~~Buat `src/models/QuickProfile.cs` dengan 3 preset bawaan~~ *(Dihapus pada `2026-12-14` atas permintaan pengguna karena membingungkan dan dirasa tidak diperlukan)*
+- [x] Implementasikan hashing SHA-256 4-digit PIN Power User di `src/models/Setting.cs`
+- [x] Tambahkan PIN Lock dialog di `SettingPage.xaml` (+ `.cs`) + lokalisasi 4 bahasa
 - [x] **Verifikasi Gate M5 (`docs/VERIFICATION_GATES.md` G5.1 – G5.3)** lulus 100%
 
 ---
@@ -104,3 +104,21 @@
   - PIN Lock Power User: [Setting.cs](file:///d:/realtime%20translator/src/models/Setting.cs) memvalidasi PIN 4 digit, menyimpannya dalam bentuk hash SHA-256 (tanpa plaintext di `setting.json`), serta memverifikasi PIN lewat dialog di [SettingPage.xaml.cs](file:///d:/realtime%20translator/src/pages/SettingPage.xaml.cs) sebelum membuka Power User Mode.
   - Verifikasi & Publish: 87 key di 4 kamus bahasa sinkron (`diff=0`), 9 skenario uji `VerifyM5` lulus, `dotnet format --verify-no-changes` lulus, dan single-file publish `win-x64` (`9.00 MB`) + `win-arm64` (`8.79 MB`) lulus dengan 0 Error.
   - **Status Akhir**: Seluruh roadmap **M1–M5** tuntas dan terverifikasi 100%.
+
+- **2026-12-14 (Penyederhanaan UI/UX & Penghapusan Quick Profiles)**:
+  - `CaptionPage` & `MainWindow`: Menghapus tombol redundant `TvLaunchButton` di toolbar [CaptionPage.xaml](file:///d:/realtime%20translator/src/pages/CaptionPage.xaml) (peluncuran TV dipusatkan di `TvModeButton` TitleBar [MainWindow.xaml.cs](file:///d:/realtime%20translator/src/windows/MainWindow.xaml.cs) dengan indikator tooltip `LIVE ON TV` & ikon hijau saat aktif), serta mengganti 3 tombol mode (`Feed`/`Split`/`Compact`) menjadi `ui:DropDownButton` (`ViewModeButton`) + `ContextMenu`.
+  - `SettingPage` Redesign: Merombak [SettingPage.xaml](file:///d:/realtime%20translator/src/pages/SettingPage.xaml) (+ `.cs`) menjadi kartu terpadu 2-kolom yang ringkas (*Umum* 1 kartu tanpa `Conversation Mode`; *Layar TV 75"+* 1 kartu terpadu tanpa tombol `TV Mode`; *Power User* 3 kartu terkelompok tanpa `System Prompt` duplikat).
+  - Penghapusan Quick Profiles: Menghapus `src/models/QuickProfile.cs`, properti/method profil di [Setting.cs](file:///d:/realtime%20translator/src/models/Setting.cs), `ApplyQuickProfileWindows()` di `MainWindow.xaml.cs`, serta 3 key `Loc.Profile.*` dari 4 kamus bahasa (90 key identik di seluruh 4 kamus).
+  - Verifikasi & Publish: `dotnet format --verify-no-changes` lulus dan single-file publish `win-x64` (`9,012,537` bytes) selesai dengan `0 Error`.
+
+- **2026-12-14 (Pengalih Bahasa Sumber Windows LiveCaptions di Halaman Settings)**:
+  - [LiveCaptionsHandler.cs](file:///d:/realtime%20translator/src/utils/LiveCaptionsHandler.cs): Menambahkan `GetInstalledCaptionLanguages()` (scan registry paket suara `MicrosoftWindows.Speech.<tag>.*`), `GetCurrentCaptionLanguage()`, `SetCaptionLanguage()` (validasi tag BCP-47 + tulis `HKCU\Software\Microsoft\LiveCaptions\UI\CaptionLanguage`), `TryDismissContinuePrompt()` untuk auto-klik `ContinueButton` saat restart, serta memperbaiki `LaunchLiveCaptions()` agar mencari jendela `LiveCaptionsDesktopWindow` tanpa terhenti dini saat broker/stub PID awal langsung exit.
+  - [Translator.cs](file:///d:/realtime%20translator/src/Translator.cs): Menambahkan `SwitchCaptionLanguage()`, memanggil `TryDismissContinuePrompt()` sebelum menyembunyikan LiveCaptions, dan mengamankan `SyncLoop` dengan `Interlocked.CompareExchange` saat restart paralel.
+  - [SettingPage.xaml](file:///d:/realtime%20translator/src/pages/SettingPage.xaml) (+ `.cs`) & 4 kamus bahasa: Menambahkan baris *Bahasa Sumber (Windows LiveCaptions)* (dropdown + tombol Refresh + tombol Tambah yang membuka pengaturan LiveCaptions) di kartu *General* (Simple Mode); seluruh 4 kamus sinkron (`94` key, `diff=0`).
+  - Verifikasi: `dotnet format --verify-no-changes` lulus, single-file publish `win-x64` (`9,024,825` bytes) `0 Error`, dan uji live end-to-end `SwitchCaptionLanguage` (`en-US` → `zh-CN` dalam `459ms`, kembali ke `en-US` dalam `442ms`) terverifikasi langsung pada `ReadyToCaptionTextBlock` Windows LiveCaptions.
+
+- **2026-12-14 (Mode Terang & Mode Gelap / App Theme Switcher)**:
+  - [StyleEnums.cs](file:///d:/realtime%20translator/src/utils/StyleEnums.cs) & [ThemeManager.cs](file:///d:/realtime%20translator/src/utils/ThemeManager.cs): Menambahkan enum `AppThemeMode` (`System`, `Light`, `Dark`) serta `ThemeManager` terpusat untuk `ApplicationThemeManager.Apply` & `SystemThemeWatcher` (menggantikan seluruh panggilan `ApplySystemTheme()` yang sebelumnya menimpa tema saat berpindah halaman).
+  - [Setting.cs](file:///d:/realtime%20translator/src/models/Setting.cs) & [App.xaml.cs](file:///d:/realtime%20translator/src/App.xaml.cs): Menambahkan properti `AppTheme` yang *backward-compatible* (default `System`) dan otomatis tersimpan ke `setting.json`.
+  - [MainWindow.xaml](file:///d:/realtime%20translator/src/windows/MainWindow.xaml) (+ `.cs`) & [SettingPage.xaml](file:///d:/realtime%20translator/src/pages/SettingPage.xaml) (+ `.cs`): Menambahkan tombol cepat ikon Matahari/Bulan di TitleBar untuk toggle langsung Mode Terang ↔ Mode Gelap, plus dropdown *Tema Tampilan* (`Ikuti Sistem`, `Mode Terang`, `Mode Gelap`) di kartu *General*, serta penyesuaian brush kontras di [CaptionPage.xaml](file:///d:/realtime%20translator/src/pages/CaptionPage.xaml) & [SplitConversationView.xaml](file:///d:/realtime%20translator/src/views/modes/SplitConversationView.xaml).
+  - Lokalisasi: 5 key tema ditambahkan sinkron di 4 kamus bahasa (`99` key, `diff=0`).

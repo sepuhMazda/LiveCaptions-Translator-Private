@@ -12,6 +12,7 @@
     <sys:String x:Key="Loc.Main.LogCards">Kartu Riwayat Teks</sys:String>
     <sys:String x:Key="Loc.Main.PauseTranslation">Jeda Terjemahan (Catat Saja)</sys:String>
     <sys:String x:Key="Loc.Main.OverlayWindow">Jendela Overlay</sys:String>
+    <sys:String x:Key="Loc.Main.ToggleTheme">Ganti Mode Terang / Gelap</sys:String>
     <sys:String x:Key="Loc.Main.AlwaysOnTop">Selalu di Atas</sys:String>
 
     <sys:String x:Key="Loc.Status.Listening">Mendengarkan</sys:String>
@@ -34,6 +35,14 @@
 
     <sys:String x:Key="Loc.Setting.Language">Bahasa Aplikasi</sys:String>
     <sys:String x:Key="Loc.Setting.TargetLanguage">Bahasa Tujuan</sys:String>
+    <sys:String x:Key="Loc.Setting.SourceLanguage">Bahasa Sumber (Windows LiveCaptions)</sys:String>
+    <sys:String x:Key="Loc.Setting.AddSourceLanguage">Tambah</sys:String>
+    <sys:String x:Key="Loc.Setting.AddSourceLanguageTip">Buka pengaturan Windows LiveCaptions untuk mengunduh paket bahasa suara baru.</sys:String>
+    <sys:String x:Key="Loc.Setting.SourceLanguageSwitched">Bahasa sumber aktif:</sys:String>
+    <sys:String x:Key="Loc.Setting.AppTheme">Tema Tampilan</sys:String>
+    <sys:String x:Key="Loc.Setting.ThemeSystem">Ikuti Sistem (Otomatis)</sys:String>
+    <sys:String x:Key="Loc.Setting.ThemeLight">Mode Terang</sys:String>
+    <sys:String x:Key="Loc.Setting.ThemeDark">Mode Gelap</sys:String>
     <sys:String x:Key="Loc.Setting.ViewMode">Mode Percakapan</sys:String>
     <sys:String x:Key="Loc.Setting.PowerUserMode">Mode Power User</sys:String>
     <sys:String x:Key="Loc.Setting.PowerUserDesc">Tampilkan pengaturan lanjutan API, prompt, interval, LiveCaptions, dan lokasi database.</sys:String>
@@ -91,9 +100,6 @@
     <sys:String x:Key="Loc.Split.Original">Teks Asli</sys:String>
     <sys:String x:Key="Loc.Split.Translation">Terjemahan</sys:String>
 
-    <sys:String x:Key="Loc.Profile.Section">Profil Cepat</sys:String>
-    <sys:String x:Key="Loc.Profile.SaveCurrent">Simpan Saat Ini</sys:String>
-    <sys:String x:Key="Loc.Profile.Applied">Profil diterapkan.</sys:String>
     <sys:String x:Key="Loc.Pin.Title">Kunci PIN Power User</sys:String>
     <sys:String x:Key="Loc.Pin.EnterPrompt">Masukkan 4 digit PIN untuk membuka Mode Power User:</sys:String>
     <sys:String x:Key="Loc.Pin.SetPrompt">Masukkan 4 digit PIN baru:</sys:String>

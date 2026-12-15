@@ -52,13 +52,13 @@
                         <ui:SymbolIcon
                             Margin="0,0,4,0"
                             FontSize="12"
-                            Foreground="#F87171"
+                            Foreground="{DynamicResource SystemFillColorCriticalBrush}"
                             Symbol="Warning16" />
                         <TextBlock
                             MaxWidth="180"
                             VerticalAlignment="Center"
                             FontSize="11"
-                            Foreground="#FCA5A5"
+                            Foreground="{DynamicResource SystemFillColorCriticalBrush}"
                             Text="{Binding OperatorAlertMessage}"
                             TextTrimming="CharacterEllipsis" />
                     </StackPanel>
@@ -69,34 +69,43 @@
                 Grid.Column="1"
                 VerticalAlignment="Center"
                 Orientation="Horizontal">
-                <ui:Button
-                    x:Name="ModeFeedButton"
-                    Height="26"
-                    Margin="0,0,2,0"
-                    Padding="8,2"
-                    Click="ModeFeedButton_Click"
+                <ui:DropDownButton
+                    x:Name="ViewModeButton"
+                    Height="28"
+                    Margin="0,0,4,0"
+                    Padding="9,2,9,2"
+                    Appearance="Secondary"
                     Content="{DynamicResource Loc.Mode.Feed}"
-                    FontSize="11.5" />
-                <ui:Button
-                    x:Name="ModeSplitButton"
-                    Height="26"
-                    Margin="0,0,2,0"
-                    Padding="8,2"
-                    Click="ModeSplitButton_Click"
-                    Content="{DynamicResource Loc.Mode.Split}"
-                    FontSize="11.5" />
-                <ui:Button
-                    x:Name="ModeCompactButton"
-                    Height="26"
-                    Margin="0,0,8,0"
-                    Padding="8,2"
-                    Click="ModeCompactButton_Click"
-                    Content="{DynamicResource Loc.Mode.Compact}"
-                    FontSize="11.5" />
+                    FontSize="12"
+                    Icon="{ui:SymbolIcon Chat16}"
+                    ToolTip="{DynamicResource Loc.Setting.ViewMode}">
+                    <ui:DropDownButton.Flyout>
+                        <ContextMenu>
+                            <ui:MenuItem
+                                x:Name="ModeFeedMenuItem"
+                                Click="ModeMenuItem_Click"
+                                Header="{DynamicResource Loc.Mode.Feed}"
+                                Icon="{ui:SymbolIcon Chat16}"
+                                Tag="0" />
+                            <ui:MenuItem
+                                x:Name="ModeSplitMenuItem"
+                                Click="ModeMenuItem_Click"
+                                Header="{DynamicResource Loc.Mode.Split}"
+                                Icon="{ui:SymbolIcon BoardSplit16}"
+                                Tag="1" />
+                            <ui:MenuItem
+                                x:Name="ModeCompactMenuItem"
+                                Click="ModeMenuItem_Click"
+                                Header="{DynamicResource Loc.Mode.Compact}"
+                                Icon="{ui:SymbolIcon PanelBottom20}"
+                                Tag="2" />
+                        </ContextMenu>
+                    </ui:DropDownButton.Flyout>
+                </ui:DropDownButton>
 
                 <ui:Button
                     x:Name="PauseToggleButton"
-                    Height="26"
+                    Height="28"
                     Margin="0,0,4,0"
                     Padding="7,2"
                     Appearance="Transparent"
@@ -106,24 +115,13 @@
 
                 <ui:Button
                     x:Name="ClearSessionButton"
-                    Height="26"
-                    Margin="0,0,4,0"
-                    Padding="7,2"
+                    Height="28"
+                    Padding="8,2"
                     Appearance="Transparent"
                     Click="ClearSessionButton_Click"
                     Content="{DynamicResource Loc.Common.Clear}"
-                    FontSize="11.5"
+                    FontSize="12"
                     Icon="{ui:SymbolIcon Delete16}" />
-
-                <ui:Button
-                    x:Name="TvLaunchButton"
-                    Height="26"
-                    Padding="8,2"
-                    Appearance="Secondary"
-                    Click="TvLaunchButton_Click"
-                    Content="{DynamicResource Loc.Tv.Launch}"
-                    FontSize="11.5"
-                    Icon="{ui:SymbolIcon Tv20}" />
             </StackPanel>
         </Grid>
 

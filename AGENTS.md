@@ -57,7 +57,7 @@ Seluruh pekerjaan coding agent di repositori ini **WAJIB patuh 100% pada aturan 
 1. **Urutan Mutlak (`M1 → M2 → M3 → M4`)**: Tahapan harus diselesaikan secara berurutan. **DILARANG** menyentuh atau mencicil fitur Milestone $N+1$ sebelum Milestone $N$ berstatus `VERIFIED_DONE` di `docs/PROGRESS.md`.
 2. **Syarat Selesai Tahap**: Sebuah Milestone hanya sah selesai apabila **seluruh** kriteria pada `docs/VERIFICATION_GATES.md` untuk tahap tersebut telah dijalankan dan terverifikasi lulus 100%.
 3. **Disiplin Update State**: Setiap kali menyelesaikan sub-tugas atau lulus Gate Verifikasi, agen **WAJIB** memperbarui checklist dan *Handover Notes* di `docs/PROGRESS.md`.
-4. **Fase 2 Terjadwal (`M5`)**: Fitur *Quick Profile Presets* (`"Seminar / TV 75+"`, `"Meeting Harian"`, `"Nonton / Overlay"`) dan *PIN Lock Power User* berada di **M5 (Backlog Fase 2)** — jangan diimplementasikan sebelum M1–M4 tuntas dan disetujui pengguna.
+4. **Fase 2 Terjadwal (`M5`)**: Fitur *PIN Lock Power User* berada di **M5 (Fase 2)**; fitur *Quick Profiles* telah dihapus sesuai permintaan pengguna pada penyederhanaan UI/UX (`2026-12-14`).
 
 ---
 

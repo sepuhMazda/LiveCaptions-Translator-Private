@@ -12,6 +12,7 @@
     <sys:String x:Key="Loc.Main.LogCards">字幕記錄卡片</sys:String>
     <sys:String x:Key="Loc.Main.PauseTranslation">暫停翻譯（僅記錄）</sys:String>
     <sys:String x:Key="Loc.Main.OverlayWindow">懸浮字幕視窗</sys:String>
+    <sys:String x:Key="Loc.Main.ToggleTheme">切換淺色 / 深色模式</sys:String>
     <sys:String x:Key="Loc.Main.AlwaysOnTop">視窗置頂</sys:String>
 
     <sys:String x:Key="Loc.Status.Listening">正在聆聽</sys:String>
@@ -34,6 +35,14 @@
 
     <sys:String x:Key="Loc.Setting.Language">介面語言</sys:String>
     <sys:String x:Key="Loc.Setting.TargetLanguage">目標語言</sys:String>
+    <sys:String x:Key="Loc.Setting.SourceLanguage">來源語音語言 (Windows LiveCaptions)</sys:String>
+    <sys:String x:Key="Loc.Setting.AddSourceLanguage">新增</sys:String>
+    <sys:String x:Key="Loc.Setting.AddSourceLanguageTip">開啟 Windows 即時字幕設定以下載新的語音語言套件。</sys:String>
+    <sys:String x:Key="Loc.Setting.SourceLanguageSwitched">目前來源語言：</sys:String>
+    <sys:String x:Key="Loc.Setting.AppTheme">外觀主題</sys:String>
+    <sys:String x:Key="Loc.Setting.ThemeSystem">跟隨系統（自動）</sys:String>
+    <sys:String x:Key="Loc.Setting.ThemeLight">淺色模式</sys:String>
+    <sys:String x:Key="Loc.Setting.ThemeDark">深色模式</sys:String>
     <sys:String x:Key="Loc.Setting.ViewMode">對話檢視模式</sys:String>
     <sys:String x:Key="Loc.Setting.PowerUserMode">進階使用者模式</sys:String>
     <sys:String x:Key="Loc.Setting.PowerUserDesc">顯示 API、提示詞、請求間隔、LiveCaptions 與資料庫路徑等進階設定。</sys:String>
@@ -91,9 +100,6 @@
     <sys:String x:Key="Loc.Split.Original">原文</sys:String>
     <sys:String x:Key="Loc.Split.Translation">譯文</sys:String>
 
-    <sys:String x:Key="Loc.Profile.Section">快速設定檔</sys:String>
-    <sys:String x:Key="Loc.Profile.SaveCurrent">儲存目前設定</sys:String>
-    <sys:String x:Key="Loc.Profile.Applied">已套用設定檔。</sys:String>
     <sys:String x:Key="Loc.Pin.Title">進階模式 PIN 鎖</sys:String>
     <sys:String x:Key="Loc.Pin.EnterPrompt">請輸入 4 位數 PIN 碼以解鎖進階使用者模式：</sys:String>
     <sys:String x:Key="Loc.Pin.SetPrompt">請輸入新的 4 位數 PIN 碼：</sys:String>

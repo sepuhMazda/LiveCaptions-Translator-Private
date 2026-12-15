@@ -2,7 +2,9 @@ using System.Windows;
 using System.Diagnostics;
 using System.Windows.Navigation;
 using Wpf.Ui.Controls;
-using Wpf.Ui.Appearance;
+
+using LiveCaptionsTranslator.utils;
+using LiveCaptionsTranslator.Utils;
 
 namespace LiveCaptionsTranslator
 {
@@ -11,15 +13,10 @@ namespace LiveCaptionsTranslator
         public WelcomeWindow()
         {
             InitializeComponent();
-            ApplicationThemeManager.ApplySystemTheme();
 
             Loaded += (s, e) =>
             {
-                SystemThemeWatcher.Watch(
-                    this,
-                    WindowBackdropType.Mica,
-                    true
-                );
+                ThemeManager.AttachWindow(this, Translator.Setting?.AppTheme ?? AppThemeMode.System);
             };
         }
 

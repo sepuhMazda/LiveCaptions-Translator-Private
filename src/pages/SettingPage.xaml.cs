@@ -23,18 +23,25 @@ namespace LiveCaptionsTranslator
         }
 
         private bool isInitializing = true;
+        private bool isSwitchingCaptionLanguage = false;
 
         public SettingPage()
         {
             InitializeComponent();
-            ApplicationThemeManager.ApplySystemTheme();
             DataContext = Translator.Setting;
 
             Loaded += (_, _) =>
             {
                 (Application.Current.MainWindow as MainWindow)?.AutoHeightAdjust(
                     maxHeight: (int)Application.Current.MainWindow.MinHeight);
+                if (Translator.Setting != null)
+                    Translator.Setting.PropertyChanged += OnSettingPropertyChanged;
                 RefreshControlsState();
+            };
+            Unloaded += (_, _) =>
+            {
+                if (Translator.Setting != null)
+                    Translator.Setting.PropertyChanged -= OnSettingPropertyChanged;
             };
 
             UILangBox.ItemsSource = LocalizationManager.SupportedUILanguages;
@@ -51,12 +58,13 @@ namespace LiveCaptionsTranslator
             {
                 if (Translator.Setting != null)
                 {
-                    ViewModeBox.SelectedIndex = Math.Clamp((int)Translator.Setting.ViewMode, 0, 2);
+                    AppThemeBox.SelectedIndex = Math.Clamp((int)Translator.Setting.AppTheme, 0, 2);
                     TvThemeBox.SelectedIndex = Math.Clamp((int)Translator.Setting.TvWindow.Theme, 0, 2);
                     PowerUserSwitch.IsChecked = Translator.Setting.IsPowerUserMode;
                 }
 
                 RefreshMonitorList();
+                RefreshSourceLanguageList();
                 UpdateLiveCaptionsButtonLabel();
                 UpdateDbPathDisplay();
             }
@@ -81,6 +89,79 @@ namespace LiveCaptionsTranslator
             string selected = Translator.Setting?.TvWindow.TargetMonitorDevice ?? string.Empty;
             TvMonitorBox.SelectedItem = options.FirstOrDefault(o =>
                 string.Equals(o.DeviceName, selected, StringComparison.OrdinalIgnoreCase)) ?? options[0];
+        }
+
+        private void RefreshSourceLanguageList()
+        {
+            var languages = LiveCaptionsHandler.GetInstalledCaptionLanguages();
+            SourceLangBox.ItemsSource = languages;
+            string current = LiveCaptionsHandler.GetCurrentCaptionLanguage();
+            SourceLangBox.SelectedItem = languages.FirstOrDefault(l =>
+                string.Equals(l.Tag, current, StringComparison.OrdinalIgnoreCase)) ?? languages.FirstOrDefault();
+        }
+
+        private async void SourceLangBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (isInitializing || isSwitchingCaptionLanguage || SourceLangBox.SelectedItem is not CaptionLanguageOption option)
+                return;
+
+            if (string.Equals(option.Tag, LiveCaptionsHandler.GetCurrentCaptionLanguage(), StringComparison.OrdinalIgnoreCase))
+                return;
+
+            isSwitchingCaptionLanguage = true;
+            SourceLangBox.IsEnabled = false;
+            RefreshSourceLangButton.IsEnabled = false;
+            AddSourceLangButton.IsEnabled = false;
+            try
+            {
+                await Task.Run(() => Translator.SwitchCaptionLanguage(option.Tag));
+                UpdateLiveCaptionsButtonLabel();
+                string msg = Application.Current?.TryFindResource("Loc.Setting.SourceLanguageSwitched") as string
+                             ?? "LiveCaptions language switched:";
+                SnackbarHost.Show("OK", $"{msg} {option.Label}", SnackbarType.Success);
+            }
+            catch (Exception ex)
+            {
+                AppError.NotifyOperator("SettingPage.ChangeCaptionLanguage", ex, showSnackbar: true);
+                isInitializing = true;
+                RefreshSourceLanguageList();
+                isInitializing = false;
+            }
+            finally
+            {
+                SourceLangBox.IsEnabled = true;
+                RefreshSourceLangButton.IsEnabled = true;
+                AddSourceLangButton.IsEnabled = true;
+                isSwitchingCaptionLanguage = false;
+            }
+        }
+
+        private void RefreshSourceLanguages_Click(object sender, RoutedEventArgs e)
+        {
+            isInitializing = true;
+            RefreshSourceLanguageList();
+            isInitializing = false;
+        }
+
+        private async void AddSourceLanguage_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                if (Translator.Window == null)
+                    await Task.Run(() => Translator.InitializeLiveCaptions());
+
+                if (Translator.Window == null)
+                    return;
+
+                LiveCaptionsHandler.RestoreLiveCaptions(Translator.Window);
+                await Task.Delay(250);
+                LiveCaptionsHandler.ClickSettingsButton(Translator.Window);
+                UpdateLiveCaptionsButtonLabel();
+            }
+            catch (Exception ex)
+            {
+                AppError.NotifyOperator("SettingPage.AddSourceLanguage", ex, showSnackbar: true);
+            }
         }
 
         private void UpdateLiveCaptionsButtonLabel()
@@ -156,11 +237,24 @@ namespace LiveCaptionsTranslator
                 Translator.Setting.TargetLanguage = TargetLangBox.Text;
         }
 
-        private void ViewModeBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        private void OnSettingPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
         {
-            if (isInitializing || Translator.Setting == null || ViewModeBox.SelectedIndex < 0)
+            if (e.PropertyName != nameof(Setting.AppTheme) || Translator.Setting == null)
                 return;
-            Translator.Setting.ViewMode = (ConversationViewMode)ViewModeBox.SelectedIndex;
+
+            Dispatcher.InvokeAsync(() =>
+            {
+                isInitializing = true;
+                AppThemeBox.SelectedIndex = Math.Clamp((int)Translator.Setting.AppTheme, 0, 2);
+                isInitializing = false;
+            });
+        }
+
+        private void AppThemeBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (isInitializing || Translator.Setting == null || AppThemeBox.SelectedIndex < 0)
+                return;
+            Translator.Setting.AppTheme = (AppThemeMode)AppThemeBox.SelectedIndex;
         }
 
         private void TvThemeBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -183,9 +277,6 @@ namespace LiveCaptionsTranslator
             RefreshMonitorList();
             isInitializing = false;
         }
-
-        private void TvLaunchSettingButton_Click(object sender, RoutedEventArgs e) =>
-            (Application.Current.MainWindow as MainWindow)?.TogglePresentationWindow();
 
         private void APISettingButton_click(object sender, RoutedEventArgs e)
         {
@@ -246,30 +337,6 @@ namespace LiveCaptionsTranslator
             }
         }
 
-        private void ApplyProfileButton_Click(object sender, RoutedEventArgs e)
-        {
-            if (Translator.Setting == null || sender is not FrameworkElement { Tag: QuickProfile profile })
-                return;
-
-            Translator.Setting.ApplyQuickProfile(profile);
-            (Application.Current.MainWindow as MainWindow)?.ApplyQuickProfileWindows(profile);
-            RefreshControlsState();
-
-            string msg = Application.Current?.TryFindResource("Loc.Profile.Applied") as string ?? "Profile applied.";
-            SnackbarHost.Show(profile.Name, msg, SnackbarType.Success);
-        }
-
-        private void SaveProfileButton_Click(object sender, RoutedEventArgs e)
-        {
-            if (Translator.Setting == null || string.IsNullOrWhiteSpace(NewProfileNameBox.Text))
-                return;
-
-            Translator.Setting.SaveCurrentAsProfile(NewProfileNameBox.Text);
-            NewProfileNameBox.Text = string.Empty;
-            ProfilesItemsControl.ItemsSource = null;
-            ProfilesItemsControl.ItemsSource = Translator.Setting.Profiles;
-        }
-
         private async void PowerUserSwitch_Checked(object sender, RoutedEventArgs e)
         {
             if (isInitializing || Translator.Setting == null)
@@ -307,6 +374,7 @@ namespace LiveCaptionsTranslator
             if (Translator.Setting == null)
                 return;
 
+            string title = Application.Current?.TryFindResource("Loc.Pin.Title") as string ?? "PIN";
             string prompt = Application.Current?.TryFindResource("Loc.Pin.SetPrompt") as string
                             ?? "Enter a new 4-digit PIN:";
             string? pin = await PromptPinDialogAsync(prompt);
@@ -316,7 +384,7 @@ namespace LiveCaptionsTranslator
             try
             {
                 Translator.Setting.SetPowerUserPin(pin);
-                SnackbarHost.Show("OK", Application.Current?.TryFindResource("Loc.Pin.Title") as string ?? "PIN", SnackbarType.Success);
+                SnackbarHost.Show("OK", title, SnackbarType.Success);
             }
             catch
             {

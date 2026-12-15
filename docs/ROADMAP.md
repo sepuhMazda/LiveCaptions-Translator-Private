@@ -77,7 +77,7 @@ Memastikan teks terjemahan dan riwayat percakapan **selalu aktif dan tetap tampi
    - `ConversationFeedView.xaml`: Daftar kartu percakapan ala Microsoft Translator dengan warna berbeda antara teks asli dan terjemahan, sorotan kalimat terbaru, serta *Smart Auto-Scroll* (otomatis ke bawah kecuali user sedang *scroll* ke atas + tombol melayang *"↓ Terbaru"*).
    - `SplitConversationView.xaml`: 2 panel proporsional (responsif Atas-Bawah saat portrait, Kiri-Kanan saat landscape) untuk teks sumber dan teks terjemahan.
    - `CompactBarView.xaml`: Tampilan bar ringkas 2 baris seperti desain awal.
-   - `CaptionPage.xaml`: Header/status bar tipis berisi indikator status *Stay-Active* (`Listening` / `Standby` / `Paused`), pemilih mode (`Feed` | `Split` | `Compact`), tombol *Pause*, dan tombol *Clear Session*.
+   - `CaptionPage.xaml`: Header/status bar tipis berisi indikator status *Stay-Active* (`Listening` / `Standby` / `Paused`), dropdown pemilih mode `ui:DropDownButton` (`Feed` | `Split` | `Compact`), tombol *Pause*, dan tombol *Clear Session*.
    - Pastikan `OverlayWindow` tetap terhubung ke properti `OverlayOriginalCaption` & `OverlayCurrentTranslation` tanpa regresi.
 
 ---
@@ -101,8 +101,8 @@ Menyediakan jendela presentasi khusus layar TV 75"+ (`PresentationWindow`) yang 
      - Kalimat Riwayat (`IsActive == false`): Warna lebih redup/berbeda (`#6B7280` / `#64748B`), ukuran font ~78% dari kalimat aktif.
      - Teks Bahasa Asli (jika `ShowSourceText == true`): Warna aksen pembeda (`#38BDF8` / `#FBBF24`), ukuran font ~58% dari kalimat aktif.
    - **Auto-Hide Controls untuk Single-Screen**: Mini-toolbar melayang di sudut kanan atas (Ganti Tema, `A+`/`A-`, Toggle Teks Asli, Tutup `Esc`) dan kursor mouse otomatis disembunyikan setelah 2.5 detik tanpa gerakan mouse; shortcut `Esc` dan `F11` menutup mode TV.
-4. **Integrasi Tombol TV di `MainWindow` / `CaptionPage`** *(Ubah)*:
-   - Hubungkan tombol **TV Mode** di `MainWindow` / `CaptionPage` untuk membuka/menutup `PresentationWindow` langsung di monitor target dan menampilkan status indikator bahwa layar TV sedang tayang (*LIVE ON TV*).
+4. **Integrasi Tombol TV di `MainWindow`** *(Ubah)*:
+   - Hubungkan tombol **TV Mode** (`TvModeButton`) di TitleBar `MainWindow` untuk membuka/menutup `PresentationWindow` langsung di monitor target dan menampilkan status indikator aktif (*LIVE ON TV* + warna aksen hijau).
 
 ---
 
@@ -114,19 +114,16 @@ Menata ulang pengaturan menjadi ramah pengguna awam (**Simple Mode — Tinggal P
 ### Daftar File yang Dibuat / Diubah
 1. **`src/pages/SettingPage.xaml` (+ `.cs`)** *(Ubah)*:
    - Mengikat langsung ke `Translator.Setting` (tanpa wrapper `SettingViewModel` tambahan).
-   - Ganti layout 5 kolom horizontal lama menjadi *Scrollable Vertical Cards* (`ui:CardControl` / `ui:CardExpander`) yang responsif dan seluruh teksnya memakai `{DynamicResource Loc.Setting.*}`.
+   - Ganti layout 5 kolom horizontal lama menjadi kartu terpadu yang ringkas (*Grouped Compact Cards* 2-kolom) dan seluruh teksnya memakai `{DynamicResource Loc.Setting.*}`.
    - **Zona Simple Mode (Selalu Tampil)**:
-     - Pilihan Bahasa Aplikasi (`en-US`, `id-ID`, `zh-CN`, `zh-TW`).
-     - Pilihan Bahasa Tujuan Terjemahan (dengan nama bahasa manusiawi + kode BCP-47).
-     - Pilihan Mode Percakapan Default (`Feed`, `Split`, `Compact`).
-     - Pengaturan Layar TV 75"+ (Pilih Monitor Target + tombol *Refresh Monitor*, Tema TV, Ukuran Font TV, Skala Otomatis 4K, Tampilkan Teks Asli).
+     - Kartu **Umum**: Pilihan Bahasa Aplikasi (`en-US`, `id-ID`, `zh-CN`, `zh-TW`) dan Bahasa Tujuan Terjemahan dalam 2 kolom *(pemilih Mode Percakapan cukup lewat dropdown di `CaptionPage`)*.
+     - Kartu **Layar TV 75"+** (1 kartu terpadu): Pilih Monitor Target + tombol *Refresh Monitor*, Tema TV, Ukuran Font TV, Skala Otomatis 4K, dan Tampilkan Teks Asli *(tombol buka/tutup TV cukup di TitleBar `MainWindow`)*.
    - **Kartu Switch `Power User Mode` (`IsPowerUserMode`)**:
      - Saat `false`: seluruh kartu Power User di bawahnya `Visibility.Collapsed`, **tanpa mengubah/mereset** engine API atau parameter yang sudah disimpan sebelumnya.
-     - Saat `true`: menampilkan kartu pengaturan lanjutan:
-       - Pilihan `Translate API` + tombol konfigurasi `SettingWindow` + editor System Prompt.
-       - Slider `API Interval` (`MaxSyncInterval`), `Context Aware`, `NumContexts`, `DisplaySentences`, dan `Show Latency`.
-       - Kontrol proses Windows `LiveCaptions.exe` (Show / Hide / Restart).
-       - Pengaturan Lokasi Folder Log SQLite (`DatabaseDirectory`) + tombol *Browse Folder* (`Microsoft.Win32.OpenFolderDialog`) + tombol *Reset Default*.
+     - Saat `true`: menampilkan 3 kartu lanjutan terkelompok:
+       - Pilihan `Translate API` + tombol konfigurasi `SettingWindow` (termasuk editor System Prompt) + slider `API Interval` (`MaxSyncInterval`).
+       - Grid 2×2 `Context Aware`, `Show Latency`, `NumContexts`, dan `DisplaySentences`.
+       - Kontrol proses Windows `LiveCaptions.exe` (Show / Hide / Restart), Lokasi Folder Log SQLite (`DatabaseDirectory` + *Browse* / *Reset Default*), dan Kunci PIN Power User.
 2. **`src/utils/HistoryLogger.cs`** *(Ubah)*:
    - Buat path database dinamis dari `Setting.DatabaseDirectory` (fallback ke `AppContext.BaseDirectory` / working directory bila kosong).
    - Implementasikan `SwitchDatabaseDirectoryAsync(string newDirectory, bool copyExistingDb)`:
@@ -145,5 +142,5 @@ Menata ulang pengaturan menjadi ramah pengguna awam (**Simple Mode — Tinggal P
 
 > **PERHATIAN AGEN**: Jangan mengerjakan item M5 sebelum M1–M4 berstatus `VERIFIED_DONE` dan pengguna secara eksplisit meminta memulai Fase 2.
 
-1. **Preset Profil Cepat (*Quick Profiles*)**: Menyimpan & menerapkan bundel konfigurasi sekali klik (`"Seminar / TV 75+"`, `"Meeting Harian"`, `"Nonton / Overlay"`).
+1. ~~**Preset Profil Cepat (*Quick Profiles*)**~~: *(Dihapus pada `2026-12-14` atas permintaan pengguna agar UI Setting tetap sederhana dan bebas duplikasi)*.
 2. **Proteksi PIN Opsional Power User**: Kunci PIN 4 digit opsional sebelum mengaktifkan `IsPowerUserMode` pada perangkat di area publik.

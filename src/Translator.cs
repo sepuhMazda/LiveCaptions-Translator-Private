@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Windows.Automation;
 
@@ -43,10 +44,18 @@ namespace LiveCaptionsTranslator
 
         public static void InitializeLiveCaptions()
         {
+            Window = null;
             var win = LiveCaptionsHandler.LaunchLiveCaptions();
             LiveCaptionsHandler.FixLiveCaptions(win);
+            LiveCaptionsHandler.TryDismissContinuePrompt(win);
             LiveCaptionsHandler.HideLiveCaptions(win);
             Window = win;
+        }
+
+        public static void SwitchCaptionLanguage(string languageTag)
+        {
+            LiveCaptionsHandler.SetCaptionLanguage(languageTag);
+            InitializeLiveCaptions();
         }
 
         public static void SyncLoop()
@@ -58,9 +67,10 @@ namespace LiveCaptionsTranslator
             {
                 try
                 {
-                    if (Window == null)
+                    var currentWindow = Window;
+                    if (currentWindow == null)
                     {
-                        Thread.Sleep(2000);
+                        Thread.Sleep(500);
                         continue;
                     }
 
@@ -68,14 +78,16 @@ namespace LiveCaptionsTranslator
                     try
                     {
                         // Check LiveCaptions.exe still alive
-                        var info = Window.Current;
+                        var info = currentWindow.Current;
                         var name = info.Name;
                         // Get the text recognized by LiveCaptions (10-20ms)
-                        fullText = LiveCaptionsHandler.GetCaptions(Window);
+                        fullText = LiveCaptionsHandler.GetCaptions(currentWindow);
                     }
-                    catch (ElementNotAvailableException)
+                    catch (Exception ex) when (ex is ElementNotAvailableException ||
+                                               (!ReferenceEquals(Window, currentWindow) &&
+                                                ex is COMException or ArgumentOutOfRangeException))
                     {
-                        Window = null;
+                        Interlocked.CompareExchange(ref window, null, currentWindow);
                         continue;
                     }
                     if (string.IsNullOrEmpty(fullText))

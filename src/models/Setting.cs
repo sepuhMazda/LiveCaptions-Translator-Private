@@ -30,12 +30,11 @@ namespace LiveCaptionsTranslator.models
         private string prompt;
         private string? ignoredUpdateVersion;
         private string uiLanguage = "en-US";
+        private AppThemeMode appTheme = AppThemeMode.System;
         private bool isPowerUserMode = false;
         private ConversationViewMode viewMode = ConversationViewMode.Feed;
         private string databaseDirectory = "";
         private string? powerUserPinHash;
-        private string activeProfile = "";
-        private List<QuickProfile> profiles = QuickProfile.CreateDefaults();
 
         private MainWindowState mainWindowState;
         private OverlayWindowState overlayWindowState;
@@ -130,6 +129,17 @@ namespace LiveCaptionsTranslator.models
                 OnPropertyChanged();
             }
         }
+        public AppThemeMode AppTheme
+        {
+            get => appTheme;
+            set
+            {
+                appTheme = value;
+                if (Translator.Setting != null)
+                    ThemeManager.ApplyTheme(appTheme);
+                OnPropertyChanged();
+            }
+        }
         public bool IsPowerUserMode
         {
             get => isPowerUserMode;
@@ -170,25 +180,6 @@ namespace LiveCaptionsTranslator.models
         [JsonIgnore]
         public bool HasPowerUserPin => !string.IsNullOrWhiteSpace(powerUserPinHash);
 
-        public string ActiveProfile
-        {
-            get => activeProfile;
-            set
-            {
-                activeProfile = value;
-                OnPropertyChanged();
-            }
-        }
-        public List<QuickProfile> Profiles
-        {
-            get => profiles;
-            set
-            {
-                profiles = value;
-                OnPropertyChanged();
-            }
-        }
-
         public bool VerifyPowerUserPin(string? pin)
         {
             if (!HasPowerUserPin)
@@ -213,52 +204,6 @@ namespace LiveCaptionsTranslator.models
 
         private static string HashPin(string pin) =>
             Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes("LCT_PU_PIN:" + pin)));
-
-        public void ApplyQuickProfile(QuickProfile profile)
-        {
-            ViewMode = profile.ViewMode;
-            ContextAware = profile.ContextAware;
-            MainWindow.Topmost = profile.Topmost;
-            MainWindow.CaptionLogEnabled = profile.CaptionLogEnabled;
-            MainWindow.OriginalFontSize = profile.OriginalFontSize;
-            MainWindow.TranslatedFontSize = profile.TranslatedFontSize;
-            TvWindow.Theme = profile.TvTheme;
-            TvWindow.FontSize = profile.TvFontSize;
-            TvWindow.AutoScale4K = profile.TvAutoScale4K;
-            TvWindow.ShowSourceText = profile.TvShowSourceText;
-            ActiveProfile = profile.Name;
-        }
-
-        public void SaveCurrentAsProfile(string name)
-        {
-            string trimmed = name.Trim();
-            if (string.IsNullOrEmpty(trimmed))
-                return;
-
-            var snapshot = new QuickProfile
-            {
-                Name = trimmed,
-                ViewMode = ViewMode,
-                ContextAware = ContextAware,
-                Topmost = MainWindow.Topmost,
-                CaptionLogEnabled = MainWindow.CaptionLogEnabled,
-                OriginalFontSize = MainWindow.OriginalFontSize,
-                TranslatedFontSize = MainWindow.TranslatedFontSize,
-                TvTheme = TvWindow.Theme,
-                TvFontSize = TvWindow.FontSize,
-                TvAutoScale4K = TvWindow.AutoScale4K,
-                TvShowSourceText = TvWindow.ShowSourceText
-            };
-
-            int idx = profiles.FindIndex(p => string.Equals(p.Name, trimmed, StringComparison.OrdinalIgnoreCase));
-            if (idx >= 0)
-                profiles[idx] = snapshot;
-            else
-                profiles.Add(snapshot);
-
-            ActiveProfile = trimmed;
-            OnPropertyChanged(nameof(Profiles));
-        }
 
         public MainWindowState MainWindow
         {
@@ -432,10 +377,9 @@ namespace LiveCaptionsTranslator.models
 
             // Ensure upgrade safety when older setting.json contains explicit nulls
             setting.uiLanguage = string.IsNullOrWhiteSpace(setting.uiLanguage) ? "en-US" : setting.uiLanguage;
+            if (!Enum.IsDefined(typeof(AppThemeMode), setting.appTheme))
+                setting.appTheme = AppThemeMode.System;
             setting.databaseDirectory ??= "";
-            setting.activeProfile ??= "";
-            if (setting.profiles == null || setting.profiles.Count == 0)
-                setting.profiles = QuickProfile.CreateDefaults();
             setting.mainWindowState ??= new MainWindowState();
             setting.overlayWindowState ??= new OverlayWindowState();
             setting.tvWindowState ??= new TvWindowState();

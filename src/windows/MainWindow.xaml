@@ -35,15 +35,17 @@
                 ShowMaximize="True">
                 <ui:TitleBar.Header>
                     <ui:TextBlock
-                        Padding="15,0,0,0"
+                        Padding="12,0,6,0"
                         VerticalAlignment="Center"
-                        Text="{DynamicResource Loc.Main.Title}" />
+                        Text="{DynamicResource Loc.Main.Title}"
+                        TextTrimming="CharacterEllipsis" />
                 </ui:TitleBar.Header>
                 <ui:TitleBar.TrailingContent>
                     <StackPanel HorizontalAlignment="Right" Orientation="Horizontal">
                         <ui:Button
                             x:Name="CaptionLogButton"
-                            Margin="0,0,5,0"
+                            Margin="0,0,2,0"
+                            Padding="6,4"
                             Appearance="Transparent"
                             Click="CaptionLogButton_Click"
                             Icon="{ui:SymbolIcon History16,
@@ -52,7 +54,8 @@
                             Visibility="Collapsed" />
                         <ui:Button
                             x:Name="LogOnlyButton"
-                            Margin="0,0,5,0"
+                            Margin="0,0,2,0"
+                            Padding="6,4"
                             Appearance="Transparent"
                             Click="LogOnlyButton_Click"
                             Icon="{ui:SymbolIcon Pause16,
@@ -60,7 +63,8 @@
                             ToolTip="{DynamicResource Loc.Main.PauseTranslation}" />
                         <ui:Button
                             x:Name="TvModeButton"
-                            Margin="0,0,5,0"
+                            Margin="0,0,2,0"
+                            Padding="6,4"
                             Appearance="Transparent"
                             Click="TvModeButton_Click"
                             Icon="{ui:SymbolIcon Tv24,
@@ -68,15 +72,26 @@
                             ToolTip="{DynamicResource Loc.Tv.Launch}" />
                         <ui:Button
                             x:Name="OverlayModeButton"
-                            Margin="0,0,5,0"
+                            Margin="0,0,2,0"
+                            Padding="6,4"
                             Appearance="Transparent"
                             Click="OverlayModeButton_Click"
                             Icon="{ui:SymbolIcon ClosedCaptionOff24,
                                                  Filled=False}"
                             ToolTip="{DynamicResource Loc.Main.OverlayWindow}" />
                         <ui:Button
+                            x:Name="ThemeToggleButton"
+                            Margin="0,0,2,0"
+                            Padding="6,4"
+                            Appearance="Transparent"
+                            Click="ThemeToggleButton_Click"
+                            Icon="{ui:SymbolIcon WeatherSunny16,
+                                                 Filled=False}"
+                            ToolTip="{DynamicResource Loc.Main.ToggleTheme}" />
+                        <ui:Button
                             x:Name="TopmostButton"
-                            Margin="0,0,5,0"
+                            Margin="0,0,2,0"
+                            Padding="6,4"
                             Appearance="Transparent"
                             Click="TopmostButton_Click"
                             Icon="{ui:SymbolIcon Pin16,

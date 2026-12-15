@@ -33,7 +33,7 @@
                 Margin="4,0,0,0"
                 FontSize="12"
                 FontWeight="SemiBold"
-                Foreground="#38BDF8"
+                Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"
                 Text="{DynamicResource Loc.Split.Translation}" />
         </Grid>
 

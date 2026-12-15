@@ -19,22 +19,22 @@ namespace LiveCaptionsTranslator
         public bool IsAutoHeight { get; set; } = true;
         public bool IsPresentationActive => PresentationWindow != null && PresentationWindow.IsLoaded;
 
-        public event Action? PresentationStateChanged;
-
         public MainWindow()
         {
-            ApplicationThemeManager.ApplySystemTheme();
             InitializeComponent();
 
             Loaded += (s, e) =>
             {
-                SystemThemeWatcher.Watch(this, WindowBackdropType.Mica, true);
+                ThemeManager.AttachWindow(this, Translator.Setting?.AppTheme ?? AppThemeMode.System);
+                UpdateThemeToggleIcon();
+                ApplicationThemeManager.Changed += OnApplicationThemeChanged;
                 DisableNavigationScrollViewer();
                 RootNavigation.Navigate(typeof(CaptionPage));
                 IsAutoHeight = true;
                 CheckForFirstUse();
                 CheckForUpdates();
             };
+            Closed += (_, _) => ApplicationThemeManager.Changed -= OnApplicationThemeChanged;
 
             double screenWidth = SystemParameters.PrimaryScreenWidth;
             double screenHeight = SystemParameters.PrimaryScreenHeight;
@@ -55,6 +55,23 @@ namespace LiveCaptionsTranslator
 
             ToggleTopmost(Translator.Setting.MainWindow.Topmost);
             ShowLogCard(Translator.Setting.MainWindow.CaptionLogEnabled);
+        }
+
+        private void OnApplicationThemeChanged(ApplicationTheme currentTheme, System.Windows.Media.Color systemAccent) =>
+            Dispatcher.InvokeAsync(UpdateThemeToggleIcon);
+
+        private void UpdateThemeToggleIcon()
+        {
+            if (ThemeToggleButton.Icon is SymbolIcon icon)
+                icon.Symbol = ThemeManager.IsDarkActive() ? SymbolRegular.WeatherSunny16 : SymbolRegular.WeatherMoon16;
+        }
+
+        private void ThemeToggleButton_Click(object sender, RoutedEventArgs e)
+        {
+            if (Translator.Setting == null)
+                return;
+            Translator.Setting.AppTheme = ThemeManager.IsDarkActive() ? AppThemeMode.Light : AppThemeMode.Dark;
+            UpdateThemeToggleIcon();
         }
 
         private void DisableNavigationScrollViewer()
@@ -103,7 +120,6 @@ namespace LiveCaptionsTranslator
                         {
                             PresentationWindow = null;
                             UpdateTvButtonVisual();
-                            PresentationStateChanged?.Invoke();
                         };
                         PresentationWindow.Show();
                     }
@@ -121,13 +137,19 @@ namespace LiveCaptionsTranslator
             }
 
             UpdateTvButtonVisual();
-            PresentationStateChanged?.Invoke();
         }
 
         private void UpdateTvButtonVisual()
         {
+            bool isLive = IsPresentationActive;
             if (TvModeButton.Icon is SymbolIcon icon)
-                icon.Filled = IsPresentationActive;
+                icon.Filled = isLive;
+
+            TvModeButton.SetResourceReference(ToolTipProperty, isLive ? "Loc.Tv.LiveBadge" : "Loc.Tv.Launch");
+            if (isLive)
+                TvModeButton.Foreground = new SolidColorBrush(System.Windows.Media.Color.FromRgb(0x22, 0xC5, 0x5E));
+            else
+                TvModeButton.ClearValue(ForegroundProperty);
         }
 
         private void OverlayModeButton_Click(object sender, RoutedEventArgs e) =>
@@ -204,14 +226,6 @@ namespace LiveCaptionsTranslator
                 }
                 AppError.NotifyOperator("OverlayWindow", ex, showSnackbar: true);
             }
-        }
-
-        public void ApplyQuickProfileWindows(models.QuickProfile profile)
-        {
-            ToggleTopmost(profile.Topmost);
-            ShowLogCard(profile.CaptionLogEnabled);
-            SetPresentationWindowOpen(profile.OpenTvWindow);
-            SetOverlayWindowOpen(profile.OpenOverlayWindow);
         }
 
         private void LogOnlyButton_Click(object sender, RoutedEventArgs e)

@@ -12,102 +12,142 @@
     JournalEntry.KeepAlive="False"
     mc:Ignorable="d">
 
-    <ScrollViewer Padding="14,10,18,16" VerticalScrollBarVisibility="Auto">
+    <ScrollViewer Padding="14,10,16,16" VerticalScrollBarVisibility="Auto">
         <StackPanel Orientation="Vertical">
 
-            <!-- Quick Profiles (1-Click Presets) -->
-            <TextBlock
-                Margin="2,0,0,8"
-                FontSize="13"
-                FontWeight="SemiBold"
-                Opacity="0.75"
-                Text="{DynamicResource Loc.Profile.Section}" />
-
-            <ItemsControl
-                x:Name="ProfilesItemsControl"
-                Margin="0,0,0,14"
-                ItemsSource="{Binding Profiles}">
-                <ItemsControl.ItemsPanel>
-                    <ItemsPanelTemplate>
-                        <WrapPanel />
-                    </ItemsPanelTemplate>
-                </ItemsControl.ItemsPanel>
-                <ItemsControl.ItemTemplate>
-                    <DataTemplate>
-                        <ui:Button
-                            Margin="0,0,8,6"
-                            Appearance="Secondary"
-                            Click="ApplyProfileButton_Click"
-                            Content="{Binding Name}"
-                            Tag="{Binding}" />
-                    </DataTemplate>
-                </ItemsControl.ItemTemplate>
-            </ItemsControl>
-
-            <!-- Simple Mode Section (Always Visible) -->
-            <TextBlock
-                Margin="2,0,0,8"
-                FontSize="13"
-                FontWeight="SemiBold"
-                Opacity="0.75"
-                Text="{DynamicResource Loc.Setting.SectionGeneral}" />
-
-            <ui:CardControl Margin="0,0,0,8">
-                <ui:CardControl.Header>
-                    <TextBlock VerticalAlignment="Center" Text="{DynamicResource Loc.Setting.Language}" TextWrapping="Wrap" />
-                </ui:CardControl.Header>
-                <ComboBox
-                    x:Name="UILangBox"
-                    Width="160"
-                    DisplayMemberPath="Value"
-                    SelectedValue="{Binding UILanguage, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                    SelectedValuePath="Key" />
-            </ui:CardControl>
-
-            <ui:CardControl Margin="0,0,0,8">
-                <ui:CardControl.Header>
-                    <TextBlock VerticalAlignment="Center" Text="{DynamicResource Loc.Setting.TargetLanguage}" TextWrapping="Wrap" />
-                </ui:CardControl.Header>
-                <ComboBox
-                    x:Name="TargetLangBox"
-                    Width="160"
-                    IsEditable="True"
-                    LostFocus="TargetLangBox_LostFocus"
-                    SelectionChanged="TargetLangBox_SelectionChanged" />
-            </ui:CardControl>
-
-            <ui:CardControl Margin="0,0,0,14">
-                <ui:CardControl.Header>
-                    <TextBlock VerticalAlignment="Center" Text="{DynamicResource Loc.Setting.ViewMode}" TextWrapping="Wrap" />
-                </ui:CardControl.Header>
-                <ComboBox
-                    x:Name="ViewModeBox"
-                    Width="160"
-                    SelectionChanged="ViewModeBox_SelectionChanged">
-                    <ComboBoxItem Content="{DynamicResource Loc.Mode.Feed}" Tag="0" />
-                    <ComboBoxItem Content="{DynamicResource Loc.Mode.Split}" Tag="1" />
-                    <ComboBoxItem Content="{DynamicResource Loc.Mode.Compact}" Tag="2" />
-                </ComboBox>
-            </ui:CardControl>
-
-            <!-- Dedicated TV Settings -->
-            <TextBlock
-                Margin="2,0,0,8"
-                FontSize="13"
-                FontWeight="SemiBold"
-                Opacity="0.75"
-                Text="{DynamicResource Loc.Setting.SectionTv}" />
-
-            <ui:Card Margin="0,0,0,8" Padding="14,10">
+            <!-- General Card (2-Column Compact Grid) -->
+            <ui:Card Margin="0,0,0,10" Padding="14,10">
                 <StackPanel>
                     <TextBlock
                         Margin="0,0,0,8"
-                        Text="{DynamicResource Loc.Setting.TvMonitor}"
-                        TextWrapping="Wrap" />
+                        FontSize="12.5"
+                        FontWeight="SemiBold"
+                        Opacity="0.75"
+                        Text="{DynamicResource Loc.Setting.SectionGeneral}" />
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="12" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0">
+                            <TextBlock
+                                Margin="0,0,0,4"
+                                FontSize="12"
+                                Opacity="0.72"
+                                Text="{DynamicResource Loc.Setting.Language}" />
+                            <ComboBox
+                                x:Name="UILangBox"
+                                HorizontalAlignment="Stretch"
+                                DisplayMemberPath="Value"
+                                SelectedValue="{Binding UILanguage, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                SelectedValuePath="Key" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock
+                                Margin="0,0,0,4"
+                                FontSize="12"
+                                Opacity="0.72"
+                                Text="{DynamicResource Loc.Setting.TargetLanguage}" />
+                            <ComboBox
+                                x:Name="TargetLangBox"
+                                HorizontalAlignment="Stretch"
+                                IsEditable="True"
+                                LostFocus="TargetLangBox_LostFocus"
+                                SelectionChanged="TargetLangBox_SelectionChanged" />
+                        </StackPanel>
+                    </Grid>
+
+                    <Border
+                        Margin="0,10,0,0"
+                        Padding="0,8,0,0"
+                        BorderBrush="#18888888"
+                        BorderThickness="0,1,0,0">
+                        <StackPanel>
+                            <TextBlock
+                                Margin="0,0,0,4"
+                                FontSize="12"
+                                Opacity="0.72"
+                                Text="{DynamicResource Loc.Setting.SourceLanguage}" />
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <ComboBox
+                                    x:Name="SourceLangBox"
+                                    Grid.Column="0"
+                                    HorizontalAlignment="Stretch"
+                                    DisplayMemberPath="Label"
+                                    SelectionChanged="SourceLangBox_SelectionChanged" />
+                                <ui:Button
+                                    x:Name="RefreshSourceLangButton"
+                                    Grid.Column="1"
+                                    Margin="6,0,0,0"
+                                    Click="RefreshSourceLanguages_Click"
+                                    Icon="{ui:SymbolIcon ArrowClockwise16}"
+                                    ToolTip="{DynamicResource Loc.History.Refresh}" />
+                                <ui:Button
+                                    x:Name="AddSourceLangButton"
+                                    Grid.Column="2"
+                                    Margin="6,0,0,0"
+                                    Click="AddSourceLanguage_Click"
+                                    Content="{DynamicResource Loc.Setting.AddSourceLanguage}"
+                                    Icon="{ui:SymbolIcon Add16}"
+                                    ToolTip="{DynamicResource Loc.Setting.AddSourceLanguageTip}" />
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
+                    <Border
+                        Margin="0,10,0,0"
+                        Padding="0,8,0,0"
+                        BorderBrush="#18888888"
+                        BorderThickness="0,1,0,0">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock
+                                Grid.Column="0"
+                                Margin="0,0,10,0"
+                                VerticalAlignment="Center"
+                                Text="{DynamicResource Loc.Setting.AppTheme}"
+                                TextWrapping="Wrap" />
+                            <ComboBox
+                                x:Name="AppThemeBox"
+                                Grid.Column="1"
+                                MinWidth="145"
+                                SelectionChanged="AppThemeBox_SelectionChanged">
+                                <ComboBoxItem Content="{DynamicResource Loc.Setting.ThemeSystem}" Tag="0" />
+                                <ComboBoxItem Content="{DynamicResource Loc.Setting.ThemeLight}" Tag="1" />
+                                <ComboBoxItem Content="{DynamicResource Loc.Setting.ThemeDark}" Tag="2" />
+                            </ComboBox>
+                        </Grid>
+                    </Border>
+                </StackPanel>
+            </ui:Card>
+
+            <!-- Dedicated TV Settings (Unified 1-Card Layout) -->
+            <ui:Card Margin="0,0,0,10" Padding="14,10">
+                <StackPanel>
+                    <TextBlock
+                        Margin="0,0,0,8"
+                        FontSize="12.5"
+                        FontWeight="SemiBold"
+                        Opacity="0.75"
+                        Text="{DynamicResource Loc.Setting.SectionTv}" />
+
+                    <TextBlock
+                        Margin="0,0,0,4"
+                        FontSize="12"
+                        Opacity="0.72"
+                        Text="{DynamicResource Loc.Setting.TvMonitor}" />
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <ComboBox
@@ -122,67 +162,104 @@
                             Click="RefreshMonitors_Click"
                             Icon="{ui:SymbolIcon ArrowClockwise16}"
                             ToolTip="{DynamicResource Loc.History.Refresh}" />
-                        <ui:Button
-                            x:Name="TvLaunchSettingButton"
-                            Grid.Column="2"
-                            Margin="6,0,0,0"
-                            Appearance="Primary"
-                            Click="TvLaunchSettingButton_Click"
-                            Content="{DynamicResource Loc.Tv.Launch}"
-                            Icon="{ui:SymbolIcon Tv20}" />
                     </Grid>
+
+                    <Grid Margin="0,10,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="12" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0">
+                            <TextBlock
+                                Margin="0,0,0,4"
+                                FontSize="12"
+                                Opacity="0.72"
+                                Text="{DynamicResource Loc.Setting.TvTheme}" />
+                            <ComboBox
+                                x:Name="TvThemeBox"
+                                HorizontalAlignment="Stretch"
+                                SelectionChanged="TvThemeBox_SelectionChanged">
+                                <ComboBoxItem Content="Pure Black" Tag="0" />
+                                <ComboBoxItem Content="Deep Navy" Tag="1" />
+                                <ComboBoxItem Content="High Contrast Gold" Tag="2" />
+                            </ComboBox>
+                        </StackPanel>
+                        <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                            <Grid Margin="0,0,0,4">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock
+                                    Grid.Column="0"
+                                    Margin="0,0,6,0"
+                                    FontSize="12"
+                                    Opacity="0.72"
+                                    Text="{DynamicResource Loc.Setting.TvFontSize}"
+                                    TextTrimming="CharacterEllipsis" />
+                                <TextBlock
+                                    Grid.Column="1"
+                                    FontSize="12"
+                                    FontWeight="SemiBold"
+                                    Text="{Binding TvWindow.FontSize, StringFormat={}{0} pt}" />
+                            </Grid>
+                            <Slider
+                                IsSnapToTickEnabled="True"
+                                Maximum="140"
+                                Minimum="32"
+                                TickFrequency="4"
+                                Value="{Binding TvWindow.FontSize, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                        </StackPanel>
+                    </Grid>
+
+                    <Border
+                        Margin="0,10,0,0"
+                        Padding="0,8,0,0"
+                        BorderBrush="#18888888"
+                        BorderThickness="0,1,0,0">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="12" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Grid Grid.Column="0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock
+                                    Grid.Column="0"
+                                    Margin="0,0,8,0"
+                                    VerticalAlignment="Center"
+                                    Text="{DynamicResource Loc.Setting.TvAutoScale4K}"
+                                    TextWrapping="Wrap" />
+                                <ui:ToggleSwitch
+                                    Grid.Column="1"
+                                    VerticalAlignment="Center"
+                                    IsChecked="{Binding TvWindow.AutoScale4K, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                            </Grid>
+                            <Grid Grid.Column="2">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock
+                                    Grid.Column="0"
+                                    Margin="0,0,8,0"
+                                    VerticalAlignment="Center"
+                                    Text="{DynamicResource Loc.Setting.TvShowSource}"
+                                    TextWrapping="Wrap" />
+                                <ui:ToggleSwitch
+                                    Grid.Column="1"
+                                    VerticalAlignment="Center"
+                                    IsChecked="{Binding TvWindow.ShowSourceText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                            </Grid>
+                        </Grid>
+                    </Border>
                 </StackPanel>
             </ui:Card>
-
-            <ui:CardControl Margin="0,0,0,8">
-                <ui:CardControl.Header>
-                    <TextBlock VerticalAlignment="Center" Text="{DynamicResource Loc.Setting.TvTheme}" TextWrapping="Wrap" />
-                </ui:CardControl.Header>
-                <ComboBox
-                    x:Name="TvThemeBox"
-                    Width="160"
-                    SelectionChanged="TvThemeBox_SelectionChanged">
-                    <ComboBoxItem Content="Pure Black" Tag="0" />
-                    <ComboBoxItem Content="Deep Navy" Tag="1" />
-                    <ComboBoxItem Content="High Contrast Gold" Tag="2" />
-                </ComboBox>
-            </ui:CardControl>
-
-            <ui:CardControl Margin="0,0,0,8">
-                <ui:CardControl.Header>
-                    <TextBlock VerticalAlignment="Center" Text="{DynamicResource Loc.Setting.TvFontSize}" TextWrapping="Wrap" />
-                </ui:CardControl.Header>
-                <StackPanel Orientation="Horizontal">
-                    <TextBlock
-                        Width="44"
-                        Margin="0,0,8,0"
-                        VerticalAlignment="Center"
-                        Text="{Binding TvWindow.FontSize, StringFormat={}{0} pt}"
-                        TextAlignment="Right" />
-                    <Slider
-                        Width="130"
-                        VerticalAlignment="Center"
-                        IsSnapToTickEnabled="True"
-                        Maximum="140"
-                        Minimum="32"
-                        TickFrequency="4"
-                        Value="{Binding TvWindow.FontSize, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                </StackPanel>
-            </ui:CardControl>
-
-            <ui:CardControl Margin="0,0,0,8">
-                <ui:CardControl.Header>
-                    <TextBlock VerticalAlignment="Center" Text="{DynamicResource Loc.Setting.TvAutoScale4K}" />
-                </ui:CardControl.Header>
-                <ui:ToggleSwitch IsChecked="{Binding TvWindow.AutoScale4K, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-            </ui:CardControl>
-
-            <ui:CardControl Margin="0,0,0,14">
-                <ui:CardControl.Header>
-                    <TextBlock VerticalAlignment="Center" Text="{DynamicResource Loc.Setting.TvShowSource}" />
-                </ui:CardControl.Header>
-                <ui:ToggleSwitch IsChecked="{Binding TvWindow.ShowSourceText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-            </ui:CardControl>
 
             <!-- Power User Toggle Switch -->
             <ui:CardControl Margin="0,0,0,10">
@@ -202,7 +279,7 @@
                     Unchecked="PowerUserSwitch_Unchecked" />
             </ui:CardControl>
 
-            <!-- Power User Section -->
+            <!-- Power User Section (3 Compact Grouped Cards) -->
             <StackPanel x:Name="PowerUserSection" Orientation="Vertical">
                 <StackPanel.Style>
                     <Style TargetType="StackPanel">
@@ -215,188 +292,241 @@
                     </Style>
                 </StackPanel.Style>
 
-                <ui:CardControl Margin="0,0,0,8">
-                    <ui:CardControl.Header>
-                        <TextBlock VerticalAlignment="Center" Text="{DynamicResource Loc.Setting.TranslateAPI}" TextWrapping="Wrap" />
-                    </ui:CardControl.Header>
-                    <WrapPanel HorizontalAlignment="Right">
-                        <ComboBox
-                            x:Name="TranslateAPIBox"
-                            Width="135"
-                            SelectedItem="{Binding ApiName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                            SelectionChanged="TranslateAPIBox_SelectionChanged" />
-                        <ui:Button
-                            x:Name="APISettingButton"
-                            Margin="6,0,0,0"
-                            Click="APISettingButton_click"
-                            Content="{DynamicResource Loc.Setting.ApiConfig}" />
-                    </WrapPanel>
-                </ui:CardControl>
-
-                <ui:Card Margin="0,0,0,8" Padding="14,10">
+                <!-- Group 1: Translation Engine & Interval -->
+                <ui:Card Margin="0,0,0,10" Padding="14,10">
                     <StackPanel>
                         <TextBlock
-                            Margin="0,0,0,6"
-                            VerticalAlignment="Center"
-                            Text="{DynamicResource Loc.Setting.SystemPrompt}" />
-                        <ui:TextBox
-                            MinHeight="64"
-                            MaxHeight="120"
-                            AcceptsReturn="True"
-                            Text="{Binding Prompt, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
-                            TextWrapping="Wrap"
-                            VerticalScrollBarVisibility="Auto" />
-                    </StackPanel>
-                </ui:Card>
-
-                <ui:CardControl Margin="0,0,0,8">
-                    <ui:CardControl.Header>
-                        <TextBlock VerticalAlignment="Center" Text="{DynamicResource Loc.Setting.ApiInterval}" TextWrapping="Wrap" />
-                    </ui:CardControl.Header>
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock
-                            Width="28"
-                            Margin="0,0,8,0"
-                            VerticalAlignment="Center"
-                            Text="{Binding MaxSyncInterval}"
-                            TextAlignment="Right" />
-                        <Slider
-                            Width="130"
-                            IsSnapToTickEnabled="True"
-                            Maximum="10"
-                            Minimum="0"
-                            TickFrequency="1"
-                            Value="{Binding MaxSyncInterval, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                    </StackPanel>
-                </ui:CardControl>
-
-                <ui:CardControl Margin="0,0,0,8">
-                    <ui:CardControl.Header>
-                        <TextBlock VerticalAlignment="Center" Text="{DynamicResource Loc.Setting.ContextAware}" TextWrapping="Wrap" />
-                    </ui:CardControl.Header>
-                    <ui:ToggleSwitch IsChecked="{Binding ContextAware, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                </ui:CardControl>
-
-                <ui:CardControl Margin="0,0,0,8">
-                    <ui:CardControl.Header>
-                        <TextBlock VerticalAlignment="Center" Text="{DynamicResource Loc.Setting.Contexts}" TextWrapping="Wrap" />
-                    </ui:CardControl.Header>
-                    <ui:NumberBox
-                        Width="130"
-                        ClearButtonEnabled="False"
-                        LargeChange="1"
-                        Maximum="10"
-                        Minimum="1"
-                        SmallChange="1"
-                        SpinButtonPlacementMode="Inline"
-                        Value="{Binding NumContexts, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                        ValueChanged="Contexts_ValueChanged" />
-                </ui:CardControl>
-
-                <ui:CardControl Margin="0,0,0,8">
-                    <ui:CardControl.Header>
-                        <TextBlock VerticalAlignment="Center" Text="{DynamicResource Loc.Setting.DisplaySentences}" TextWrapping="Wrap" />
-                    </ui:CardControl.Header>
-                    <ui:NumberBox
-                        Width="130"
-                        ClearButtonEnabled="False"
-                        LargeChange="1"
-                        Maximum="6"
-                        Minimum="0"
-                        SmallChange="1"
-                        SpinButtonPlacementMode="Inline"
-                        Value="{Binding DisplaySentences, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                        ValueChanged="DisplaySentences_ValueChanged" />
-                </ui:CardControl>
-
-                <ui:CardControl Margin="0,0,0,8">
-                    <ui:CardControl.Header>
-                        <TextBlock VerticalAlignment="Center" Text="{DynamicResource Loc.Setting.ShowLatency}" TextWrapping="Wrap" />
-                    </ui:CardControl.Header>
-                    <ui:ToggleSwitch IsChecked="{Binding MainWindow.LatencyShow, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                </ui:CardControl>
-
-                <ui:CardControl Margin="0,0,0,8">
-                    <ui:CardControl.Header>
-                        <TextBlock VerticalAlignment="Center" Text="{DynamicResource Loc.Setting.LiveCaptions}" TextWrapping="Wrap" />
-                    </ui:CardControl.Header>
-                    <WrapPanel HorizontalAlignment="Right">
-                        <ui:Button
-                            x:Name="LiveCaptionsButton"
-                            Margin="0,2,6,2"
-                            Click="LiveCaptionsButton_click">
-                            <TextBlock x:Name="ButtonText" Text="{DynamicResource Loc.Setting.Show}" />
-                        </ui:Button>
-                        <ui:Button
-                            Margin="0,2,0,2"
-                            Click="RestartLiveCaptions_Click"
-                            Content="{DynamicResource Loc.Setting.Restart}" />
-                    </WrapPanel>
-                </ui:CardControl>
-
-                <ui:Card Margin="0,0,0,8" Padding="14,10">
-                    <StackPanel>
-                        <TextBlock Text="{DynamicResource Loc.Setting.DatabasePath}" TextWrapping="Wrap" />
-                        <TextBlock
-                            x:Name="DbPathText"
-                            Margin="0,2,0,8"
-                            FontSize="11.5"
-                            Opacity="0.65"
-                            TextTrimming="CharacterEllipsis" />
-                        <WrapPanel>
-                            <ui:Button
-                                Margin="0,0,6,4"
-                                Click="BrowseDbFolder_Click"
-                                Content="{DynamicResource Loc.Setting.Browse}" />
-                            <ui:Button
-                                Margin="0,0,0,4"
-                                Click="ResetDbFolder_Click"
-                                Content="{DynamicResource Loc.Setting.ResetDefault}" />
-                        </WrapPanel>
-                    </StackPanel>
-                </ui:Card>
-
-                <ui:Card Margin="0,0,0,8" Padding="14,10">
-                    <StackPanel>
-                        <TextBlock
-                            Margin="0,0,0,8"
-                            Text="{DynamicResource Loc.Profile.Section}"
-                            TextWrapping="Wrap" />
+                            Margin="0,0,0,4"
+                            FontSize="12"
+                            Opacity="0.72"
+                            Text="{DynamicResource Loc.Setting.TranslateAPI}" />
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <ui:TextBox
-                                x:Name="NewProfileNameBox"
+                            <ComboBox
+                                x:Name="TranslateAPIBox"
                                 Grid.Column="0"
-                                PlaceholderText="Profile name" />
+                                HorizontalAlignment="Stretch"
+                                SelectedItem="{Binding ApiName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                SelectionChanged="TranslateAPIBox_SelectionChanged" />
                             <ui:Button
+                                x:Name="APISettingButton"
                                 Grid.Column="1"
                                 Margin="6,0,0,0"
-                                Click="SaveProfileButton_Click"
-                                Content="{DynamicResource Loc.Profile.SaveCurrent}" />
+                                Click="APISettingButton_click"
+                                Content="{DynamicResource Loc.Setting.ApiConfig}" />
                         </Grid>
+
+                        <Border
+                            Margin="0,10,0,0"
+                            Padding="0,8,0,0"
+                            BorderBrush="#18888888"
+                            BorderThickness="0,1,0,0">
+                            <StackPanel>
+                                <Grid Margin="0,0,0,4">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock
+                                        Grid.Column="0"
+                                        Margin="0,0,6,0"
+                                        FontSize="12"
+                                        Opacity="0.72"
+                                        Text="{DynamicResource Loc.Setting.ApiInterval}" />
+                                    <TextBlock
+                                        Grid.Column="1"
+                                        FontSize="12"
+                                        FontWeight="SemiBold"
+                                        Text="{Binding MaxSyncInterval}" />
+                                </Grid>
+                                <Slider
+                                    IsSnapToTickEnabled="True"
+                                    Maximum="10"
+                                    Minimum="0"
+                                    TickFrequency="1"
+                                    Value="{Binding MaxSyncInterval, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
                 </ui:Card>
 
-                <ui:CardControl Margin="0,0,0,8">
-                    <ui:CardControl.Header>
-                        <TextBlock VerticalAlignment="Center" Text="{DynamicResource Loc.Pin.Title}" TextWrapping="Wrap" />
-                    </ui:CardControl.Header>
-                    <WrapPanel HorizontalAlignment="Right">
-                        <ui:Button
-                            Margin="0,2,6,2"
-                            Click="SetPinButton_Click"
-                            Content="{DynamicResource Loc.Pin.SetBtn}" />
-                        <ui:Button
-                            x:Name="RemovePinButton"
-                            Margin="0,2,0,2"
-                            Click="RemovePinButton_Click"
-                            Content="{DynamicResource Loc.Pin.RemoveBtn}"
-                            IsEnabled="{Binding HasPowerUserPin}" />
-                    </WrapPanel>
-                </ui:CardControl>
+                <!-- Group 2: Context & Display (2x2 Grid) -->
+                <ui:Card Margin="0,0,0,10" Padding="14,10">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="12" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+
+                        <Grid Grid.Row="0" Grid.Column="0" Margin="0,0,0,10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock
+                                Grid.Column="0"
+                                Margin="0,0,8,0"
+                                VerticalAlignment="Center"
+                                Text="{DynamicResource Loc.Setting.ContextAware}"
+                                TextWrapping="Wrap" />
+                            <ui:ToggleSwitch
+                                Grid.Column="1"
+                                VerticalAlignment="Center"
+                                IsChecked="{Binding ContextAware, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                        </Grid>
+
+                        <Grid Grid.Row="0" Grid.Column="2" Margin="0,0,0,10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock
+                                Grid.Column="0"
+                                Margin="0,0,8,0"
+                                VerticalAlignment="Center"
+                                Text="{DynamicResource Loc.Setting.ShowLatency}"
+                                TextWrapping="Wrap" />
+                            <ui:ToggleSwitch
+                                Grid.Column="1"
+                                VerticalAlignment="Center"
+                                IsChecked="{Binding MainWindow.LatencyShow, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                        </Grid>
+
+                        <StackPanel Grid.Row="1" Grid.Column="0">
+                            <TextBlock
+                                Margin="0,0,0,4"
+                                FontSize="12"
+                                Opacity="0.72"
+                                Text="{DynamicResource Loc.Setting.Contexts}"
+                                TextWrapping="Wrap" />
+                            <ui:NumberBox
+                                HorizontalAlignment="Stretch"
+                                ClearButtonEnabled="False"
+                                LargeChange="1"
+                                Maximum="10"
+                                Minimum="1"
+                                SmallChange="1"
+                                SpinButtonPlacementMode="Inline"
+                                Value="{Binding NumContexts, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                ValueChanged="Contexts_ValueChanged" />
+                        </StackPanel>
+
+                        <StackPanel Grid.Row="1" Grid.Column="2">
+                            <TextBlock
+                                Margin="0,0,0,4"
+                                FontSize="12"
+                                Opacity="0.72"
+                                Text="{DynamicResource Loc.Setting.DisplaySentences}"
+                                TextWrapping="Wrap" />
+                            <ui:NumberBox
+                                HorizontalAlignment="Stretch"
+                                ClearButtonEnabled="False"
+                                LargeChange="1"
+                                Maximum="6"
+                                Minimum="0"
+                                SmallChange="1"
+                                SpinButtonPlacementMode="Inline"
+                                Value="{Binding DisplaySentences, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                ValueChanged="DisplaySentences_ValueChanged" />
+                        </StackPanel>
+                    </Grid>
+                </ui:Card>
+
+                <!-- Group 3: System, Logs & Security -->
+                <ui:Card Margin="0,0,0,6" Padding="14,10">
+                    <StackPanel>
+                        <Grid Margin="0,0,0,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock
+                                Grid.Column="0"
+                                Margin="0,0,10,0"
+                                VerticalAlignment="Center"
+                                Text="{DynamicResource Loc.Setting.LiveCaptions}"
+                                TextWrapping="Wrap" />
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Orientation="Horizontal">
+                                <ui:Button
+                                    x:Name="LiveCaptionsButton"
+                                    Margin="0,0,6,0"
+                                    Click="LiveCaptionsButton_click">
+                                    <TextBlock x:Name="ButtonText" Text="{DynamicResource Loc.Setting.Show}" />
+                                </ui:Button>
+                                <ui:Button
+                                    Click="RestartLiveCaptions_Click"
+                                    Content="{DynamicResource Loc.Setting.Restart}" />
+                            </StackPanel>
+                        </Grid>
+
+                        <Border
+                            Padding="0,8"
+                            BorderBrush="#18888888"
+                            BorderThickness="0,1,0,0">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0" Margin="0,0,10,0" VerticalAlignment="Center">
+                                    <TextBlock Text="{DynamicResource Loc.Setting.DatabasePath}" TextWrapping="Wrap" />
+                                    <TextBlock
+                                        x:Name="DbPathText"
+                                        Margin="0,2,0,0"
+                                        FontSize="11.5"
+                                        Opacity="0.65"
+                                        TextTrimming="CharacterEllipsis" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Orientation="Horizontal">
+                                    <ui:Button
+                                        Margin="0,0,6,0"
+                                        Click="BrowseDbFolder_Click"
+                                        Content="{DynamicResource Loc.Setting.Browse}" />
+                                    <ui:Button
+                                        Click="ResetDbFolder_Click"
+                                        Content="{DynamicResource Loc.Setting.ResetDefault}" />
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+
+                        <Border
+                            Padding="0,8,0,0"
+                            BorderBrush="#18888888"
+                            BorderThickness="0,1,0,0">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock
+                                    Grid.Column="0"
+                                    Margin="0,0,10,0"
+                                    VerticalAlignment="Center"
+                                    Text="{DynamicResource Loc.Pin.Title}"
+                                    TextWrapping="Wrap" />
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Orientation="Horizontal">
+                                    <ui:Button
+                                        Margin="0,0,6,0"
+                                        Click="SetPinButton_Click"
+                                        Content="{DynamicResource Loc.Pin.SetBtn}" />
+                                    <ui:Button
+                                        x:Name="RemovePinButton"
+                                        Click="RemovePinButton_Click"
+                                        Content="{DynamicResource Loc.Pin.RemoveBtn}"
+                                        IsEnabled="{Binding HasPowerUserPin}" />
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+                    </StackPanel>
+                </ui:Card>
             </StackPanel>
         </StackPanel>
     </ScrollViewer>

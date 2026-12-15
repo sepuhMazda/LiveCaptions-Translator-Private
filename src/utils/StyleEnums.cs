@@ -56,6 +56,13 @@ namespace LiveCaptionsTranslator.Utils
         HighContrastGold = 2
     }
 
+    public enum AppThemeMode
+    {
+        System = 0,
+        Light = 1,
+        Dark = 2
+    }
+
     public static class StyleConsts
     {
         public const int MAX_FONT_SIZE = 140;

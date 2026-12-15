@@ -50,15 +50,9 @@ namespace LiveCaptionsTranslator
                 Translator.Setting.PropertyChanged -= Setting_PropertyChanged;
                 Translator.Setting.PropertyChanged += Setting_PropertyChanged;
             }
-            if (Application.Current.MainWindow is MainWindow mw)
-            {
-                mw.PresentationStateChanged -= UpdateTvLaunchVisual;
-                mw.PresentationStateChanged += UpdateTvLaunchVisual;
-            }
 
             ApplyViewMode(Translator.Setting.ViewMode);
             UpdateStatusVisuals();
-            UpdateTvLaunchVisual();
         }
 
         private void OnUnloaded(object sender, RoutedEventArgs e)
@@ -69,10 +63,7 @@ namespace LiveCaptionsTranslator
                 Translator.Setting.PropertyChanged -= Setting_PropertyChanged;
 
             if (Application.Current.MainWindow is MainWindow mw)
-            {
                 mw.CaptionLogButton.Visibility = Visibility.Collapsed;
-                mw.PresentationStateChanged -= UpdateTvLaunchVisual;
-            }
         }
 
         private void Caption_PropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -117,12 +108,19 @@ namespace LiveCaptionsTranslator
 
         private void ApplyViewMode(ConversationViewMode mode)
         {
-            ModeFeedButton.Appearance = mode == ConversationViewMode.Feed
-                ? ControlAppearance.Primary : ControlAppearance.Transparent;
-            ModeSplitButton.Appearance = mode == ConversationViewMode.Split
-                ? ControlAppearance.Primary : ControlAppearance.Transparent;
-            ModeCompactButton.Appearance = mode == ConversationViewMode.Compact
-                ? ControlAppearance.Primary : ControlAppearance.Transparent;
+            var (locKey, symbol) = mode switch
+            {
+                ConversationViewMode.Split => ("Loc.Mode.Split", SymbolRegular.BoardSplit16),
+                ConversationViewMode.Compact => ("Loc.Mode.Compact", SymbolRegular.PanelBottom20),
+                _ => ("Loc.Mode.Feed", SymbolRegular.Chat16),
+            };
+            ViewModeButton.SetResourceReference(ContentControl.ContentProperty, locKey);
+            if (ViewModeButton.Icon is SymbolIcon buttonIcon)
+                buttonIcon.Symbol = symbol;
+
+            UpdateModeMenuItemVisual(ModeFeedMenuItem, mode == ConversationViewMode.Feed);
+            UpdateModeMenuItemVisual(ModeSplitMenuItem, mode == ConversationViewMode.Split);
+            UpdateModeMenuItemVisual(ModeCompactMenuItem, mode == ConversationViewMode.Compact);
 
             ModeHost.Content = mode switch
             {
@@ -141,14 +139,24 @@ namespace LiveCaptionsTranslator
             AutoHeight();
         }
 
-        private void ModeFeedButton_Click(object sender, RoutedEventArgs e) =>
-            Translator.Setting.ViewMode = ConversationViewMode.Feed;
+        private static void UpdateModeMenuItemVisual(Wpf.Ui.Controls.MenuItem item, bool isActive)
+        {
+            item.FontWeight = isActive ? FontWeights.SemiBold : FontWeights.Normal;
+            if (item.Icon is SymbolIcon icon)
+                icon.Filled = isActive;
+            if (isActive)
+                item.SetResourceReference(Control.ForegroundProperty, "AccentTextFillColorPrimaryBrush");
+            else
+                item.ClearValue(Control.ForegroundProperty);
+        }
 
-        private void ModeSplitButton_Click(object sender, RoutedEventArgs e) =>
-            Translator.Setting.ViewMode = ConversationViewMode.Split;
+        private void ModeMenuItem_Click(object sender, RoutedEventArgs e)
+        {
+            if (Translator.Setting == null || sender is not FrameworkElement { Tag: string tag } || !int.TryParse(tag, out int index))
+                return;
 
-        private void ModeCompactButton_Click(object sender, RoutedEventArgs e) =>
-            Translator.Setting.ViewMode = ConversationViewMode.Compact;
+            Translator.Setting.ViewMode = (ConversationViewMode)Math.Clamp(index, 0, 2);
+        }
 
         private void PauseToggleButton_Click(object sender, RoutedEventArgs e)
         {
@@ -160,22 +168,6 @@ namespace LiveCaptionsTranslator
         {
             Translator.Caption?.ClearSessionFeed();
             Translator.ClearContexts();
-        }
-
-        private void TvLaunchButton_Click(object sender, RoutedEventArgs e)
-        {
-            (Application.Current.MainWindow as MainWindow)?.TogglePresentationWindow();
-            UpdateTvLaunchVisual();
-        }
-
-        private void UpdateTvLaunchVisual()
-        {
-            bool isLive = (Application.Current.MainWindow as MainWindow)?.IsPresentationActive == true;
-            TvLaunchButton.Appearance = isLive ? ControlAppearance.Success : ControlAppearance.Secondary;
-            TvLaunchButton.SetResourceReference(ContentControl.ContentProperty,
-                isLive ? "Loc.Tv.LiveBadge" : "Loc.Tv.Launch");
-            if (TvLaunchButton.Icon is SymbolIcon icon)
-                icon.Filled = isLive;
         }
 
         internal static void CopyTextBlock(object sender)

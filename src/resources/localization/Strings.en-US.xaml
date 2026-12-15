@@ -12,6 +12,7 @@
     <sys:String x:Key="Loc.Main.LogCards">Log Cards of Captions</sys:String>
     <sys:String x:Key="Loc.Main.PauseTranslation">Pause Translation (Log Only)</sys:String>
     <sys:String x:Key="Loc.Main.OverlayWindow">Overlay Window</sys:String>
+    <sys:String x:Key="Loc.Main.ToggleTheme">Switch Light / Dark Mode</sys:String>
     <sys:String x:Key="Loc.Main.AlwaysOnTop">Always on Top</sys:String>
 
     <sys:String x:Key="Loc.Status.Listening">Listening</sys:String>
@@ -34,6 +35,14 @@
 
     <sys:String x:Key="Loc.Setting.Language">App Language</sys:String>
     <sys:String x:Key="Loc.Setting.TargetLanguage">Target Language</sys:String>
+    <sys:String x:Key="Loc.Setting.SourceLanguage">Spoken Language (Windows LiveCaptions)</sys:String>
+    <sys:String x:Key="Loc.Setting.AddSourceLanguage">Add</sys:String>
+    <sys:String x:Key="Loc.Setting.AddSourceLanguageTip">Open Windows LiveCaptions settings to download additional spoken language packs.</sys:String>
+    <sys:String x:Key="Loc.Setting.SourceLanguageSwitched">Spoken language active:</sys:String>
+    <sys:String x:Key="Loc.Setting.AppTheme">Appearance Theme</sys:String>
+    <sys:String x:Key="Loc.Setting.ThemeSystem">System (Auto)</sys:String>
+    <sys:String x:Key="Loc.Setting.ThemeLight">Light Mode</sys:String>
+    <sys:String x:Key="Loc.Setting.ThemeDark">Dark Mode</sys:String>
     <sys:String x:Key="Loc.Setting.ViewMode">Conversation Mode</sys:String>
     <sys:String x:Key="Loc.Setting.PowerUserMode">Power User Mode</sys:String>
     <sys:String x:Key="Loc.Setting.PowerUserDesc">Show advanced API, prompt, interval, LiveCaptions, and database path controls.</sys:String>
@@ -91,9 +100,6 @@
     <sys:String x:Key="Loc.Split.Original">Original</sys:String>
     <sys:String x:Key="Loc.Split.Translation">Translation</sys:String>
 
-    <sys:String x:Key="Loc.Profile.Section">Quick Profiles</sys:String>
-    <sys:String x:Key="Loc.Profile.SaveCurrent">Save Current</sys:String>
-    <sys:String x:Key="Loc.Profile.Applied">Profile applied.</sys:String>
     <sys:String x:Key="Loc.Pin.Title">Power User PIN Lock</sys:String>
     <sys:String x:Key="Loc.Pin.EnterPrompt">Enter 4-digit PIN to unlock Power User mode:</sys:String>
     <sys:String x:Key="Loc.Pin.SetPrompt">Enter a new 4-digit PIN:</sys:String>
