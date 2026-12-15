@@ -654,6 +654,42 @@
                         </Border>
 
                         <Border
+                            Padding="0,8"
+                            BorderBrush="{DynamicResource App.DividerBrush}"
+                            BorderThickness="0,1,0,0">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0" Margin="0,0,10,0" VerticalAlignment="Center">
+                                    <TextBlock Text="{DynamicResource Loc.TwoWay.WhisperDir}" TextWrapping="Wrap" />
+                                    <TextBlock
+                                        x:Name="WhisperPathText"
+                                        Margin="0,2,0,0"
+                                        FontSize="11.5"
+                                        Opacity="0.65"
+                                        TextTrimming="CharacterEllipsis" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Orientation="Horizontal">
+                                    <ui:Button
+                                        Margin="0,0,6,0"
+                                        Click="OpenWhisperDir_Click"
+                                        Content="{DynamicResource Loc.TwoWay.OpenFolder}" />
+                                    <ui:Button
+                                        x:Name="BrowseWhisperDirButton"
+                                        Margin="0,0,6,0"
+                                        Click="BrowseWhisperDir_Click"
+                                        Content="{DynamicResource Loc.Setting.Browse}" />
+                                    <ui:Button
+                                        x:Name="ResetWhisperDirButton"
+                                        Click="ResetWhisperDir_Click"
+                                        Content="{DynamicResource Loc.Setting.ResetDefault}" />
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+
+                        <Border
                             Padding="0,8,0,0"
                             BorderBrush="{DynamicResource App.DividerBrush}"
                             BorderThickness="0,1,0,0">
@@ -769,33 +805,15 @@
                                     <TextBlock Margin="0,8,0,4" FontSize="12" Opacity="0.72" Text="{DynamicResource Loc.TwoWay.WhisperModelBaseUrl}" />
                                     <ui:TextBox Text="{Binding TwoWay.LocalWhisperModelBaseUrl, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" />
 
-                                    <Grid Margin="0,8,0,0">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="Auto" />
-                                            <ColumnDefinition Width="12" />
-                                            <ColumnDefinition Width="110" />
-                                        </Grid.ColumnDefinitions>
-                                        <StackPanel Grid.Column="0">
-                                            <TextBlock Margin="0,0,0,4" FontSize="12" Opacity="0.72" Text="{DynamicResource Loc.TwoWay.WhisperDir}" />
-                                            <ui:TextBox Text="{Binding TwoWay.LocalWhisperDirectory, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" />
-                                        </StackPanel>
-                                        <ui:Button
-                                            Grid.Column="1"
-                                            Margin="6,20,0,0"
-                                            VerticalAlignment="Top"
-                                            Click="BrowseWhisperDir_Click"
-                                            Content="{DynamicResource Loc.Setting.Browse}" />
-                                        <StackPanel Grid.Column="3">
-                                            <TextBlock Margin="0,0,0,4" FontSize="12" Opacity="0.72" Text="{DynamicResource Loc.TwoWay.WhisperPort}" />
-                                            <ui:NumberBox
-                                                ClearButtonEnabled="False"
-                                                Maximum="65535"
-                                                Minimum="0"
-                                                SmallChange="1"
-                                                Value="{Binding TwoWay.LocalWhisperPort, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                                        </StackPanel>
-                                    </Grid>
+                                    <TextBlock Margin="0,8,0,4" FontSize="12" Opacity="0.72" Text="{DynamicResource Loc.TwoWay.WhisperPort}" />
+                                    <ui:NumberBox
+                                        Width="140"
+                                        HorizontalAlignment="Left"
+                                        ClearButtonEnabled="False"
+                                        Maximum="65535"
+                                        Minimum="0"
+                                        SmallChange="1"
+                                        Value="{Binding TwoWay.LocalWhisperPort, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                                 </StackPanel>
                             </Expander>
                         </StackPanel>

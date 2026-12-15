@@ -148,7 +148,8 @@
     <sys:String x:Key="Loc.TwoWay.WhisperPort">端口 (0 = 自动)</sys:String>
     <sys:String x:Key="Loc.TwoWay.WhisperServerUrl">Whisper 服务端 ZIP 地址</sys:String>
     <sys:String x:Key="Loc.TwoWay.WhisperModelBaseUrl">模型下载基础地址</sys:String>
-    <sys:String x:Key="Loc.TwoWay.WhisperDir">本地 Whisper 目录（留空使用默认）</sys:String>
+    <sys:String x:Key="Loc.TwoWay.WhisperDir">附加文件存储目录（本地 Whisper）</sys:String>
+    <sys:String x:Key="Loc.TwoWay.OpenFolder">打开</sys:String>
     <sys:String x:Key="Loc.TwoWay.ApiBaseUrl">API 基础地址</sys:String>
     <sys:String x:Key="Loc.TwoWay.ApiKey">API Key</sys:String>
     <sys:String x:Key="Loc.TwoWay.ModelId">模型 ID</sys:String>

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.IO;
 using System.Reflection;
 using System.Windows;
@@ -98,6 +99,7 @@ namespace LiveCaptionsTranslator
                 RefreshAudioDeviceLists();
                 UpdateLiveCaptionsButtonLabel();
                 UpdateDbPathDisplay();
+                UpdateWhisperPathDisplay();
             }
             finally
             {
@@ -219,6 +221,13 @@ namespace LiveCaptionsTranslator
             DbPathText.ToolTip = path;
         }
 
+        private void UpdateWhisperPathDisplay()
+        {
+            string path = Translator.Setting?.TwoWay.ResolveLocalWhisperDirectory() ?? string.Empty;
+            WhisperPathText.Text = path;
+            WhisperPathText.ToolTip = path;
+        }
+
         private void LiveCaptionsButton_click(object sender, RoutedEventArgs e)
         {
             if (Translator.Window == null)
@@ -297,7 +306,11 @@ namespace LiveCaptionsTranslator
             }
             else if (e.PropertyName is nameof(TwoWaySetting.LocalWhisperModel) or nameof(TwoWaySetting.LocalWhisperDirectory))
             {
-                Dispatcher.InvokeAsync(UpdateWhisperStatusDisplay);
+                Dispatcher.InvokeAsync(() =>
+                {
+                    UpdateWhisperStatusDisplay();
+                    UpdateWhisperPathDisplay();
+                });
             }
         }
 
@@ -557,7 +570,25 @@ namespace LiveCaptionsTranslator
             }
         }
 
-        private void BrowseWhisperDir_Click(object sender, RoutedEventArgs e)
+        private void OpenWhisperDir_Click(object sender, RoutedEventArgs e)
+        {
+            var twoWay = Translator.Setting?.TwoWay;
+            if (twoWay == null)
+                return;
+
+            try
+            {
+                string dir = twoWay.ResolveLocalWhisperDirectory();
+                Directory.CreateDirectory(dir);
+                Process.Start(new ProcessStartInfo { FileName = dir, UseShellExecute = true });
+            }
+            catch (Exception ex)
+            {
+                AppError.NotifyOperator("SettingPage.OpenWhisperDir", ex, showSnackbar: true);
+            }
+        }
+
+        private async void BrowseWhisperDir_Click(object sender, RoutedEventArgs e)
         {
             if (Translator.Setting == null)
                 return;
@@ -571,8 +602,36 @@ namespace LiveCaptionsTranslator
             if (dialog.ShowDialog() != true)
                 return;
 
-            Translator.Setting.TwoWay.LocalWhisperDirectory = dialog.FolderName;
-            UpdateWhisperStatusDisplay();
+            await SwitchWhisperFolderAsync(dialog.FolderName);
+        }
+
+        private async void ResetWhisperDir_Click(object sender, RoutedEventArgs e) =>
+            await SwitchWhisperFolderAsync(string.Empty);
+
+        private async Task SwitchWhisperFolderAsync(string targetFolder)
+        {
+            var twoWay = Translator.Setting?.TwoWay;
+            if (twoWay == null)
+                return;
+
+            BrowseWhisperDirButton.IsEnabled = false;
+            ResetWhisperDirButton.IsEnabled = false;
+            try
+            {
+                await Task.Run(() => LocalWhisperManager.SwitchDirectory(twoWay, targetFolder, moveExisting: true));
+                UpdateWhisperPathDisplay();
+                UpdateWhisperStatusDisplay();
+                SnackbarHost.Show("OK", twoWay.ResolveLocalWhisperDirectory(), SnackbarType.Success);
+            }
+            catch (Exception ex)
+            {
+                AppError.NotifyOperator("SettingPage.SwitchWhisperDir", ex, showSnackbar: true);
+            }
+            finally
+            {
+                BrowseWhisperDirButton.IsEnabled = true;
+                ResetWhisperDirButton.IsEnabled = true;
+            }
         }
 
         private void GeminiApiKeyBox_PasswordChanged(object sender, RoutedEventArgs e)

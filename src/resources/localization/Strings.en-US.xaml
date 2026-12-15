@@ -148,7 +148,8 @@
     <sys:String x:Key="Loc.TwoWay.WhisperPort">Port (0 = Auto)</sys:String>
     <sys:String x:Key="Loc.TwoWay.WhisperServerUrl">Whisper Server ZIP URL</sys:String>
     <sys:String x:Key="Loc.TwoWay.WhisperModelBaseUrl">Model Download Base URL</sys:String>
-    <sys:String x:Key="Loc.TwoWay.WhisperDir">Local Whisper Folder (Empty = Default)</sys:String>
+    <sys:String x:Key="Loc.TwoWay.WhisperDir">Additional Files Folder (Local Whisper)</sys:String>
+    <sys:String x:Key="Loc.TwoWay.OpenFolder">Open</sys:String>
     <sys:String x:Key="Loc.TwoWay.ApiBaseUrl">API Base URL</sys:String>
     <sys:String x:Key="Loc.TwoWay.ApiKey">API Key</sys:String>
     <sys:String x:Key="Loc.TwoWay.ModelId">Model ID</sys:String>

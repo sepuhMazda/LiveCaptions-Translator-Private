@@ -142,6 +142,69 @@ namespace LiveCaptionsTranslator.apis
                 Directory.Delete(rootDir, recursive: true);
         }
 
+        public static void SwitchDirectory(TwoWaySetting setting, string? newDirectory, bool moveExisting = true)
+        {
+            string oldDir = setting.ResolveLocalWhisperDirectory();
+            string normalizedTarget = string.IsNullOrWhiteSpace(newDirectory)
+                ? string.Empty
+                : Path.GetFullPath(newDirectory.Trim());
+            string resolvedNewDir = string.IsNullOrEmpty(normalizedTarget)
+                ? Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                    "LiveCaptionsTranslator",
+                    "whisper")
+                : normalizedTarget;
+
+            if (string.Equals(oldDir, resolvedNewDir, StringComparison.OrdinalIgnoreCase))
+            {
+                setting.LocalWhisperDirectory = normalizedTarget;
+                return;
+            }
+
+            string oldDirWithSep = oldDir.EndsWith(Path.DirectorySeparatorChar) ? oldDir : oldDir + Path.DirectorySeparatorChar;
+            string newDirWithSep = resolvedNewDir.EndsWith(Path.DirectorySeparatorChar) ? resolvedNewDir : resolvedNewDir + Path.DirectorySeparatorChar;
+            if (newDirWithSep.StartsWith(oldDirWithSep, StringComparison.OrdinalIgnoreCase) ||
+                oldDirWithSep.StartsWith(newDirWithSep, StringComparison.OrdinalIgnoreCase))
+            {
+                throw new ArgumentException("Target folder cannot be inside or a parent of the current Whisper folder.");
+            }
+
+            Directory.CreateDirectory(resolvedNewDir);
+            string probePath = Path.Combine(resolvedNewDir, $".lct_write_test_{Guid.NewGuid():N}");
+            using (File.Create(probePath, 1, FileOptions.DeleteOnClose))
+            {
+            }
+
+            StopServer();
+
+            if (moveExisting && Directory.Exists(oldDir))
+            {
+                CopySubdirIfExists(Path.Combine(oldDir, "bin"), Path.Combine(resolvedNewDir, "bin"));
+                CopySubdirIfExists(Path.Combine(oldDir, "models"), Path.Combine(resolvedNewDir, "models"));
+
+                // Remove old files only after copy succeeds across drives (e.g. C: -> D:).
+                try { Directory.Delete(oldDir, recursive: true); } catch { }
+            }
+
+            setting.LocalWhisperDirectory = normalizedTarget;
+        }
+
+        private static void CopySubdirIfExists(string sourceDir, string targetDir)
+        {
+            if (!Directory.Exists(sourceDir))
+                return;
+
+            foreach (string file in Directory.EnumerateFiles(sourceDir, "*", SearchOption.AllDirectories))
+            {
+                string rel = Path.GetRelativePath(sourceDir, file);
+                string dest = Path.Combine(targetDir, rel);
+                string? destParent = Path.GetDirectoryName(dest);
+                if (!string.IsNullOrEmpty(destParent))
+                    Directory.CreateDirectory(destParent);
+                File.Copy(file, dest, overwrite: true);
+            }
+        }
+
         public static async Task<SttTranscriptionResult> TranscribeAsync(
             byte[] wavBytes,
             TwoWaySetting setting,

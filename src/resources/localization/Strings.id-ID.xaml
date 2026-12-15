@@ -148,7 +148,8 @@
     <sys:String x:Key="Loc.TwoWay.WhisperPort">Port (0 = Otomatis)</sys:String>
     <sys:String x:Key="Loc.TwoWay.WhisperServerUrl">URL ZIP Server Whisper</sys:String>
     <sys:String x:Key="Loc.TwoWay.WhisperModelBaseUrl">URL Dasar Unduh Model</sys:String>
-    <sys:String x:Key="Loc.TwoWay.WhisperDir">Folder Local Whisper (Kosong = Default)</sys:String>
+    <sys:String x:Key="Loc.TwoWay.WhisperDir">Folder File Tambahan (Local Whisper)</sys:String>
+    <sys:String x:Key="Loc.TwoWay.OpenFolder">Buka</sys:String>
     <sys:String x:Key="Loc.TwoWay.ApiBaseUrl">URL Dasar API</sys:String>
     <sys:String x:Key="Loc.TwoWay.ApiKey">API Key</sys:String>
     <sys:String x:Key="Loc.TwoWay.ModelId">ID Model</sys:String>
