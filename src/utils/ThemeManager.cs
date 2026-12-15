@@ -144,6 +144,16 @@ namespace LiveCaptionsTranslator.utils
                 res["App.StatusError"] = Frozen(0xEB, 0x70, 0x70);
                 res["App.AlertBg"] = Frozen(0x2E, 0x18, 0x1A);
                 res["App.AlertBorder"] = Frozen(0x5C, 0x2A, 0x2E);
+                res["App.SpeakerABadgeBg"] = useSystemAccent
+                    ? FrozenBlend(System.Windows.Media.Color.FromRgb(0x20, 0x20, 0x20), accent, 0.24)
+                    : Frozen(0x16, 0x35, 0x33);
+                res["App.SpeakerABadgeFg"] = useSystemAccent ? Frozen(accent) : Frozen(0x5E, 0xEA, 0xD4);
+                res["App.SpeakerABadgeBorder"] = useSystemAccent ? Frozen(accent) : Frozen(0x2A, 0x8C, 0x84);
+                res["App.SpeakerBActiveBg"] = Frozen(0x2F, 0x24, 0x15);
+                res["App.SpeakerBActiveBorder"] = Frozen(0xD9, 0x77, 0x06);
+                res["App.SpeakerBBadgeBg"] = Frozen(0x36, 0x26, 0x12);
+                res["App.SpeakerBBadgeFg"] = Frozen(0xFB, 0xBF, 0x24);
+                res["App.SpeakerBBadgeBorder"] = Frozen(0xB4, 0x53, 0x09);
             }
             else
             {
@@ -163,6 +173,16 @@ namespace LiveCaptionsTranslator.utils
                 res["App.StatusError"] = Frozen(0xB9, 0x1C, 0x1C);
                 res["App.AlertBg"] = Frozen(0xFE, 0xF2, 0xF2);
                 res["App.AlertBorder"] = Frozen(0xFE, 0xCA, 0xCA);
+                res["App.SpeakerABadgeBg"] = useSystemAccent
+                    ? FrozenBlend(System.Windows.Media.Color.FromRgb(0xFF, 0xFF, 0xFF), accent, 0.14)
+                    : Frozen(0xE6, 0xF4, 0xF2);
+                res["App.SpeakerABadgeFg"] = useSystemAccent ? Frozen(accent) : Frozen(0x0F, 0x76, 0x6E);
+                res["App.SpeakerABadgeBorder"] = useSystemAccent ? Frozen(accent) : Frozen(0x0F, 0x76, 0x6E);
+                res["App.SpeakerBActiveBg"] = Frozen(0xFF, 0xF7, 0xED);
+                res["App.SpeakerBActiveBorder"] = Frozen(0xD9, 0x77, 0x06);
+                res["App.SpeakerBBadgeBg"] = Frozen(0xFE, 0xF3, 0xC7);
+                res["App.SpeakerBBadgeFg"] = Frozen(0xB4, 0x53, 0x09);
+                res["App.SpeakerBBadgeBorder"] = Frozen(0xD9, 0x77, 0x06);
             }
         }
 

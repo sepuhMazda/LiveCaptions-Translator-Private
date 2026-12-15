@@ -139,7 +139,7 @@ Jalankan perintah berikut secara berurutan di PowerShell dari root repositori (`
 
 ## Gate Verifikasi M9 (`v0.9.0`) — UI Multi-Layout 2-Arah, Isolasi Power User & Rilis `0.9.0`
 
-- [ ] **G9.1 — Gate Umum Lulus**: Format CI, Build Release, Single-File Publish `win-x64` & `win-arm64` sukses (`0 Error`), dan `ponytail-review` bersih.
-- [ ] **G9.2 — Zero-Disruption UI `v0.5.1` & Dropdown Semua Layout**: Startup default tetap 1-Arah; dropdown `MainWindow` (`ChatBubbles` / `FeedWithBadges` / `DualColumn` / `Compact`) dan `TV 75"+` (`UnifiedTwoColor` / `SplitBilingual5050`) berpindah mulus tanpa menghapus `SessionFeed`.
-- [ ] **G9.3 — Audit Isolasi Ketat Simple vs Power User**: Di Simple Mode tidak ada satu pun field API Key, URL, Model ID, tombol Unduh/Hapus Whisper, maupun VAD slider.
-- [ ] **G9.4 — Lokalisasi 4 Bahasa (`diff=0`), Ekspor 2-Arah & Versi `0.9.0`**: Seluruh key di 4 kamus sinkron, ekspor `CSV`/`TXT`/`SRT` menyertakan label pembicara/bahasa, versi aplikasi `0.9.0`.
+- [x] **G9.1 — Gate Umum Lulus**: Format CI (`--verify-no-changes`), Build Release (`0 Error`), Single-File Publish `win-x64` (`9,542,149` bytes) & `win-arm64` (`9,331,211` bytes) sukses, dan `ponytail-review` bersih (termasuk sinkronisasi live `OnTwoWayPropertyChanged` di `SettingPage`).
+- [x] **G9.2 — Zero-Disruption UI `v0.5.1` & Dropdown Semua Layout**: Startup default tetap 1-Arah; dropdown `MainWindow` (`ChatBubbles` / `FeedWithBadges` / `DualColumn` / `Compact`) dan `TV 75"+` (`UnifiedTwoColor` / `SplitBilingual5050`) berpindah mulus tanpa menghapus `SessionFeed`.
+- [x] **G9.3 — Audit Isolasi Ketat Simple vs Power User**: Uji XML terotomasi `VerifyM9` memastikan seluruh 14 kontrol teknis (`TwoWayPowerCard`, API Key, URL, Model ID, tombol Unduh/Hapus Whisper, Loopback, VAD) berada 100% di dalam `PowerUserSection` tanpa kebocoran ke Simple Mode.
+- [x] **G9.4 — Lokalisasi 4 Bahasa (`diff=0`), Ekspor 2-Arah & Versi `0.9.0`**: Seluruh 146 key di 4 kamus sinkron (`missing=0, extra=0`), semua referensi XAML valid, ekspor `CSV`/`TXT`/`SRT` menyertakan label pembicara & arah bahasa, dan versi aplikasi `0.9.0` terverifikasi.

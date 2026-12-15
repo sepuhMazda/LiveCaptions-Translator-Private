@@ -40,6 +40,29 @@
                     FontWeight="SemiBold"
                     Text="{DynamicResource Loc.Status.Listening}" />
 
+                <ProgressBar
+                    x:Name="AudioLevelBar"
+                    Width="28"
+                    Height="4"
+                    Margin="8,0,0,0"
+                    VerticalAlignment="Center"
+                    Maximum="1"
+                    Minimum="0"
+                    Visibility="Collapsed"
+                    Value="{Binding AudioInputLevel, Mode=OneWay}" />
+
+                <ui:Button
+                    x:Name="TwoWayToggleButton"
+                    Height="24"
+                    Margin="8,0,0,0"
+                    Padding="8,1"
+                    Appearance="Secondary"
+                    Click="TwoWayToggleButton_Click"
+                    FontSize="11.5"
+                    ToolTip="{DynamicResource Loc.TwoWay.ToggleTip}">
+                    <TextBlock x:Name="TwoWayToggleLabel" Text="{DynamicResource Loc.TwoWay.OffLabel}" />
+                </ui:Button>
+
                 <Border
                     x:Name="AlertBadge"
                     Margin="10,0,0,0"
@@ -101,6 +124,34 @@
                                 Header="{DynamicResource Loc.Mode.Compact}"
                                 Icon="{ui:SymbolIcon PanelBottom20}"
                                 Tag="2" />
+                            <ui:MenuItem
+                                x:Name="TwoWayBubblesMenuItem"
+                                Click="TwoWayLayoutMenuItem_Click"
+                                Header="{DynamicResource Loc.TwoWay.LayoutBubbles}"
+                                Icon="{ui:SymbolIcon ChatMultiple16}"
+                                Tag="0"
+                                Visibility="Collapsed" />
+                            <ui:MenuItem
+                                x:Name="TwoWayCardsMenuItem"
+                                Click="TwoWayLayoutMenuItem_Click"
+                                Header="{DynamicResource Loc.TwoWay.LayoutCards}"
+                                Icon="{ui:SymbolIcon Chat16}"
+                                Tag="1"
+                                Visibility="Collapsed" />
+                            <ui:MenuItem
+                                x:Name="TwoWayDualColMenuItem"
+                                Click="TwoWayLayoutMenuItem_Click"
+                                Header="{DynamicResource Loc.TwoWay.LayoutDualCol}"
+                                Icon="{ui:SymbolIcon BoardSplit16}"
+                                Tag="2"
+                                Visibility="Collapsed" />
+                            <ui:MenuItem
+                                x:Name="TwoWayCompactMenuItem"
+                                Click="TwoWayLayoutMenuItem_Click"
+                                Header="{DynamicResource Loc.Mode.Compact}"
+                                Icon="{ui:SymbolIcon PanelBottom20}"
+                                Tag="3"
+                                Visibility="Collapsed" />
                         </ContextMenu>
                     </ui:DropDownButton.Flyout>
                 </ui:DropDownButton>

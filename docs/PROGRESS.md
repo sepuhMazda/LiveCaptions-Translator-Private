@@ -20,7 +20,7 @@
 | **M6** | Fondasi 2-Arah, Zero-Hardcode Config & Migrasi Data (`v0.6.0`) | `VERIFIED_DONE` | Persetujuan Plan `v0.9.0` (*Proceed*) |
 | **M7** | Pipa Audio WASAPI & Segmenter VAD (`v0.7.0`) | `VERIFIED_DONE` | M6 = `VERIFIED_DONE` |
 | **M8** | Engine Auto-Switch Bahasa, Local Whisper On-Demand & BYOK (`v0.8.0`) | `VERIFIED_DONE` | M7 = `VERIFIED_DONE` |
-| **M9** | UI Multi-Layout 2-Arah (Main + TV 75"+), Isolasi Power User & Rilis `0.9.0` | `NEXT_UP` | M8 = `VERIFIED_DONE` |
+| **M9** | UI Multi-Layout 2-Arah (Main + TV 75"+), Isolasi Power User & Rilis `0.9.0` | `VERIFIED_DONE` | M8 = `VERIFIED_DONE` |
 
 ---
 
@@ -80,9 +80,9 @@
 - [x] Buat `LanguagePairRouter`, `LocalWhisperManager` (on-demand), `TwoWayCloudClient` (Gemini + OpenAI-Compat) & integrasi `Translator.cs`
 - [x] **Verifikasi Gate M8 (`docs/VERIFICATION_GATES.md` G8.1 – G8.3)** lulus 100%
 
-### Milestone 9 (M9, `v0.9.0`) — Status: `NEXT_UP`
-- [ ] UI Multi-Layout Dropdown (`MainWindow` + `PresentationWindow` 75"+), Isolasi Ketat Simple vs Power User di `SettingPage`, Lokalisasi 4 bahasa, Ekspor 2-arah & rilis `0.9.0`
-- [ ] **Verifikasi Gate M9 (`docs/VERIFICATION_GATES.md` G9.1 – G9.4)** lulus 100%
+### Milestone 9 (M9, `v0.9.0`) — Status: `VERIFIED_DONE`
+- [x] UI Multi-Layout Dropdown (`MainWindow` + `PresentationWindow` 75"+), Isolasi Ketat Simple vs Power User di `SettingPage`, Lokalisasi 4 bahasa, Ekspor 2-arah & rilis `0.9.0`
+- [x] **Verifikasi Gate M9 (`docs/VERIFICATION_GATES.md` G9.1 – G9.4)** lulus 100%
 
 ---
 
@@ -178,3 +178,12 @@
   - Integrasi & Bug Fix: Menghubungkan loop pemrosesan 2-arah di [Translator.cs](file:///d:/realtime%20translator/src/Translator.cs) (`ProcessTwoWayUtteranceAsync`, `IsTwoWayEngineReady`, stop server saat shutdown), menambah `LastSpeakerSide` di [Caption.cs](file:///d:/realtime%20translator/src/models/Caption.cs), dan mengganti `string.Format` prompt menjadi substitusi token `{0}`/`{1}`/`{2}` agar kurung kurawal JSON pada prompt kustom Power User tidak memicu `FormatException`.
   - Verifikasi Gate M8 (G8.1–G8.3): `dotnet format --verify-no-changes` lulus, `dotnet build -c Release` `0 Error`, single-file publish `win-x64` (`9,492,997` bytes) lulus, dan seluruh 22 asersi `VerifyM8` lulus 100%.
   - **Langkah Berikutnya**: **Milestone 9 (M9 — UI Multi-Layout 2-Arah MainWindow & TV 75"+, Isolasi Power User & Rilis `0.9.0`)** kini berstatus `NEXT_UP`.
+
+- **2026-12-15 (Milestone 9 Selesai & Rilis `v0.9.0` Terverifikasi — `VERIFIED_DONE`)**:
+  - Git commit checkpoint M8 tercatat di `815e17f`.
+  - Tema & Multi-Layout MainWindow: Menambahkan token warna Speaker A/B terkalibrasi Light & Dark di [ThemeManager.cs](file:///d:/realtime%20translator/src/utils/ThemeManager.cs), mendukung `ChatBubbles` & `FeedWithBadges` di [ConversationFeedView.xaml](file:///d:/realtime%20translator/src/views/modes/ConversationFeedView.xaml) (+ `.cs`), membuat [TwoWayDualColumnView.xaml](file:///d:/realtime%20translator/src/views/modes/TwoWayDualColumnView.xaml) (+ `.cs`), serta menambahkan pill toggle kompak 2-Arah, level meter mikro, dan dropdown semua layout di [CaptionPage.xaml](file:///d:/realtime%20translator/src/pages/CaptionPage.xaml) (+ `.cs`) tanpa menggeser tampilan default `v0.5.1`.
+  - TV Mode 75"+ Dwibahasa: Memperbarui [PresentationWindow.xaml](file:///d:/realtime%20translator/src/windows/PresentationWindow.xaml) (+ `.cs`) dengan 2 layout 2-arah (`UnifiedTwoColor` & `SplitBilingual5050` 50/50 Bahasa B | Bahasa A) + tombol ganti layout di `MiniToolbar`.
+  - Isolasi Ketat Dual-Persona: Memperbarui [SettingPage.xaml](file:///d:/realtime%20translator/src/pages/SettingPage.xaml) (+ `.cs`) — Simple Mode hanya menampilkan Toggle, Bahasa A/B, Skenario Audio, Mikrofon, dan Layout TV 2-Arah; seluruh konfigurasi teknis (Engine, API Key, URL, Model ID + *Fetch Models*, Unduh/Hapus Local Whisper, Loopback, dan tuning VAD) terisolasi 100% di dalam `PowerUserSection`.
+  - Lokalisasi, Ekspor & Versi `0.9.0`: 146 key identik di 4 kamus bahasa (`diff=0`), ekspor `CSV`/`TXT`/`SRT` berlabel pembicara & arah bahasa di [HistoryLogger.cs](file:///d:/realtime%20translator/src/utils/HistoryLogger.cs), serta pembaruan versi **`0.9.0`** di [AssemblyInfo.cs](file:///d:/realtime%20translator/Properties/AssemblyInfo.cs), [AssemblyInfo.tt](file:///d:/realtime%20translator/Properties/AssemblyInfo.tt), dan [InfoPage.xaml.cs](file:///d:/realtime%20translator/src/pages/InfoPage.xaml.cs).
+  - Verifikasi Gate M9 (G9.1–G9.4): `dotnet format --verify-no-changes` lulus, `dotnet build -c Release` `0 Error`, single-file publish `win-x64` (`9,542,149` bytes) & `win-arm64` (`9,331,211` bytes) lulus, dan seluruh 35+ asersi `VerifyM9` lulus 100%.
+  - **Status Akhir**: Seluruh roadmap **`v0.9.0` (M1–M9)** tuntas dan terverifikasi 100%.

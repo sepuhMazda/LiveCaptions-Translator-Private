@@ -332,7 +332,10 @@ namespace LiveCaptionsTranslator.utils
 
             foreach (var (entry, _) in rows)
             {
-                await writer.WriteLineAsync($"[{entry.TimestampFull}]");
+                string speakerTag = FormatSpeakerTag(entry);
+                await writer.WriteLineAsync(string.IsNullOrEmpty(speakerTag)
+                    ? $"[{entry.TimestampFull}]"
+                    : $"[{entry.TimestampFull}] {speakerTag}");
                 await writer.WriteLineAsync($"Source: {entry.SourceText}");
                 await writer.WriteLineAsync($"Translation: {entry.TranslatedText}");
                 await writer.WriteLineAsync();
@@ -359,14 +362,30 @@ namespace LiveCaptionsTranslator.utils
                 string endStamp = TimeSpan.FromSeconds(endSec).ToString(@"hh\:mm\:ss\,fff");
                 var entry = rows[i].Entry;
 
+                string speakerTag = FormatSpeakerTag(entry);
                 await writer.WriteLineAsync((i + 1).ToString(CultureInfo.InvariantCulture));
                 await writer.WriteLineAsync($"{startStamp} --> {endStamp}");
-                await writer.WriteLineAsync(entry.TranslatedText);
+                await writer.WriteLineAsync(string.IsNullOrEmpty(speakerTag)
+                    ? entry.TranslatedText
+                    : $"{speakerTag} {entry.TranslatedText}");
                 if (!string.IsNullOrWhiteSpace(entry.SourceText) &&
                     !string.Equals(entry.SourceText, entry.TranslatedText, StringComparison.Ordinal))
                     await writer.WriteLineAsync(entry.SourceText);
                 await writer.WriteLineAsync();
             }
+        }
+
+        private static string FormatSpeakerTag(TranslationHistoryEntry entry)
+        {
+            if (string.IsNullOrWhiteSpace(entry.SpeakerSide) && string.IsNullOrWhiteSpace(entry.SourceLanguage))
+                return string.Empty;
+
+            string dir = !string.IsNullOrWhiteSpace(entry.SourceLanguage) && !string.IsNullOrWhiteSpace(entry.TargetLanguage)
+                ? $"{entry.SourceLanguage} -> {entry.TargetLanguage}"
+                : entry.TargetLanguage;
+            return string.IsNullOrWhiteSpace(entry.SpeakerSide)
+                ? $"[{dir}]"
+                : $"[{entry.SpeakerSide} | {dir}]";
         }
 
         private static async Task<List<(TranslationHistoryEntry Entry, long UnixSeconds)>> LoadExportRowsAsync(

@@ -24,6 +24,7 @@ namespace LiveCaptionsTranslator
         private ConversationFeedView? feedView;
         private SplitConversationView? splitView;
         private CompactBarView? compactView;
+        private TwoWayDualColumnView? dualColumnView;
 
         public CaptionPage()
         {
@@ -34,8 +35,9 @@ namespace LiveCaptionsTranslator
             Loaded += OnLoaded;
             Unloaded += OnUnloaded;
 
-            ApplyViewMode(Translator.Setting.ViewMode);
+            ApplyActiveLayout();
             UpdateStatusVisuals();
+            UpdateTwoWayPill();
         }
 
         private void OnLoaded(object sender, RoutedEventArgs e)
@@ -49,10 +51,13 @@ namespace LiveCaptionsTranslator
             {
                 Translator.Setting.PropertyChanged -= Setting_PropertyChanged;
                 Translator.Setting.PropertyChanged += Setting_PropertyChanged;
+                Translator.Setting.TwoWay.PropertyChanged -= TwoWay_PropertyChanged;
+                Translator.Setting.TwoWay.PropertyChanged += TwoWay_PropertyChanged;
             }
 
-            ApplyViewMode(Translator.Setting.ViewMode);
+            ApplyActiveLayout();
             UpdateStatusVisuals();
+            UpdateTwoWayPill();
         }
 
         private void OnUnloaded(object sender, RoutedEventArgs e)
@@ -60,7 +65,10 @@ namespace LiveCaptionsTranslator
             if (Translator.Caption != null)
                 Translator.Caption.PropertyChanged -= Caption_PropertyChanged;
             if (Translator.Setting != null)
+            {
                 Translator.Setting.PropertyChanged -= Setting_PropertyChanged;
+                Translator.Setting.TwoWay.PropertyChanged -= TwoWay_PropertyChanged;
+            }
 
             if (Application.Current.MainWindow is MainWindow mw)
                 mw.CaptionLogButton.Visibility = Visibility.Collapsed;
@@ -75,7 +83,20 @@ namespace LiveCaptionsTranslator
         private void Setting_PropertyChanged(object? sender, PropertyChangedEventArgs e)
         {
             if (e.PropertyName == nameof(Setting.ViewMode))
-                Dispatcher.InvokeAsync(() => ApplyViewMode(Translator.Setting.ViewMode));
+                Dispatcher.InvokeAsync(ApplyActiveLayout);
+        }
+
+        private void TwoWay_PropertyChanged(object? sender, PropertyChangedEventArgs e)
+        {
+            if (e.PropertyName is nameof(TwoWaySetting.Enabled) or nameof(TwoWaySetting.LayoutMode)
+                or nameof(TwoWaySetting.LanguageA) or nameof(TwoWaySetting.LanguageB))
+            {
+                Dispatcher.InvokeAsync(() =>
+                {
+                    UpdateTwoWayPill();
+                    ApplyActiveLayout();
+                });
+            }
         }
 
         private void UpdateStatusVisuals()
@@ -108,6 +129,112 @@ namespace LiveCaptionsTranslator
                 : Visibility.Visible;
         }
 
+        private void UpdateTwoWayPill()
+        {
+            var twoWay = Translator.Setting?.TwoWay;
+            bool active = twoWay?.Enabled == true;
+            AudioLevelBar.Visibility = active ? Visibility.Visible : Visibility.Collapsed;
+
+            if (active && twoWay != null)
+            {
+                string a = ConversationEntry.FormatShortLanguageTag(twoWay.LanguageA);
+                string b = ConversationEntry.FormatShortLanguageTag(twoWay.LanguageB);
+                TwoWayToggleLabel.Text = $"⇄ {a} ⇄ {b}";
+                TwoWayToggleButton.Appearance = ControlAppearance.Primary;
+            }
+            else
+            {
+                TwoWayToggleLabel.SetResourceReference(TextBlock.TextProperty, "Loc.TwoWay.OffLabel");
+                TwoWayToggleButton.Appearance = ControlAppearance.Secondary;
+            }
+        }
+
+        private void TwoWayToggleButton_Click(object sender, RoutedEventArgs e)
+        {
+            var twoWay = Translator.Setting?.TwoWay;
+            if (twoWay == null)
+                return;
+
+            if (!twoWay.Enabled && !Translator.IsTwoWayEngineReady(twoWay))
+            {
+                string title = Application.Current?.TryFindResource("Loc.TwoWay.NotConfiguredTitle") as string
+                               ?? "Two-Way Mode Not Ready";
+                string msg = Application.Current?.TryFindResource("Loc.TwoWay.NotConfiguredMsg") as string
+                             ?? "Ask a Power User to configure the Two-Way engine in Settings -> Power User Mode.";
+                SnackbarHost.Show(title, msg, SnackbarType.Info, timeout: 4, closeButton: true);
+                return;
+            }
+
+            twoWay.Enabled = !twoWay.Enabled;
+            Translator.SyncTwoWayPipeline();
+            UpdateTwoWayPill();
+            ApplyActiveLayout();
+        }
+
+        private void ApplyActiveLayout()
+        {
+            if (Translator.Setting == null)
+                return;
+
+            bool twoWayActive = Translator.Setting.TwoWay.Enabled;
+            ModeFeedMenuItem.Visibility = twoWayActive ? Visibility.Collapsed : Visibility.Visible;
+            ModeSplitMenuItem.Visibility = twoWayActive ? Visibility.Collapsed : Visibility.Visible;
+            ModeCompactMenuItem.Visibility = twoWayActive ? Visibility.Collapsed : Visibility.Visible;
+
+            TwoWayBubblesMenuItem.Visibility = twoWayActive ? Visibility.Visible : Visibility.Collapsed;
+            TwoWayCardsMenuItem.Visibility = twoWayActive ? Visibility.Visible : Visibility.Collapsed;
+            TwoWayDualColMenuItem.Visibility = twoWayActive ? Visibility.Visible : Visibility.Collapsed;
+            TwoWayCompactMenuItem.Visibility = twoWayActive ? Visibility.Visible : Visibility.Collapsed;
+
+            if (twoWayActive)
+                ApplyTwoWayLayout(Translator.Setting.TwoWay.LayoutMode);
+            else
+                ApplyViewMode(Translator.Setting.ViewMode);
+        }
+
+        private void ApplyTwoWayLayout(TwoWayLayoutMode layout)
+        {
+            var (locKey, symbol) = layout switch
+            {
+                TwoWayLayoutMode.FeedWithBadges => ("Loc.TwoWay.LayoutCards", SymbolRegular.Chat16),
+                TwoWayLayoutMode.DualColumn => ("Loc.TwoWay.LayoutDualCol", SymbolRegular.BoardSplit16),
+                TwoWayLayoutMode.Compact => ("Loc.Mode.Compact", SymbolRegular.PanelBottom20),
+                _ => ("Loc.TwoWay.LayoutBubbles", SymbolRegular.ChatMultiple16),
+            };
+            ViewModeButton.SetResourceReference(ContentControl.ContentProperty, locKey);
+            if (ViewModeButton.Icon is SymbolIcon buttonIcon)
+                buttonIcon.Symbol = symbol;
+
+            UpdateModeMenuItemVisual(TwoWayBubblesMenuItem, layout == TwoWayLayoutMode.ChatBubbles);
+            UpdateModeMenuItemVisual(TwoWayCardsMenuItem, layout == TwoWayLayoutMode.FeedWithBadges);
+            UpdateModeMenuItemVisual(TwoWayDualColMenuItem, layout == TwoWayLayoutMode.DualColumn);
+            UpdateModeMenuItemVisual(TwoWayCompactMenuItem, layout == TwoWayLayoutMode.Compact);
+
+            if (layout is TwoWayLayoutMode.ChatBubbles or TwoWayLayoutMode.FeedWithBadges)
+            {
+                feedView ??= new ConversationFeedView();
+                feedView.IsBubbleMode = layout == TwoWayLayoutMode.ChatBubbles;
+                ModeHost.Content = feedView;
+            }
+            else if (layout == TwoWayLayoutMode.DualColumn)
+            {
+                ModeHost.Content = dualColumnView ??= new TwoWayDualColumnView();
+            }
+            else
+            {
+                ModeHost.Content = compactView ??= new CompactBarView();
+            }
+
+            if (Application.Current.MainWindow is MainWindow mw)
+            {
+                mw.CaptionLogButton.Visibility = layout == TwoWayLayoutMode.Compact
+                    ? Visibility.Visible
+                    : Visibility.Collapsed;
+            }
+
+            AutoHeight();
+        }
+
         private void ApplyViewMode(ConversationViewMode mode)
         {
             var (locKey, symbol) = mode switch
@@ -124,12 +251,18 @@ namespace LiveCaptionsTranslator
             UpdateModeMenuItemVisual(ModeSplitMenuItem, mode == ConversationViewMode.Split);
             UpdateModeMenuItemVisual(ModeCompactMenuItem, mode == ConversationViewMode.Compact);
 
-            ModeHost.Content = mode switch
+            if (mode == ConversationViewMode.Feed)
             {
-                ConversationViewMode.Split => splitView ??= new SplitConversationView(),
-                ConversationViewMode.Compact => compactView ??= new CompactBarView(),
-                _ => feedView ??= new ConversationFeedView(),
-            };
+                feedView ??= new ConversationFeedView();
+                feedView.IsBubbleMode = false;
+                ModeHost.Content = feedView;
+            }
+            else
+            {
+                ModeHost.Content = mode == ConversationViewMode.Split
+                    ? (splitView ??= new SplitConversationView())
+                    : (compactView ??= new CompactBarView());
+            }
 
             if (Application.Current.MainWindow is MainWindow mw)
             {
@@ -158,6 +291,14 @@ namespace LiveCaptionsTranslator
                 return;
 
             Translator.Setting.ViewMode = (ConversationViewMode)Math.Clamp(index, 0, 2);
+        }
+
+        private void TwoWayLayoutMenuItem_Click(object sender, RoutedEventArgs e)
+        {
+            if (Translator.Setting == null || sender is not FrameworkElement { Tag: string tag } || !int.TryParse(tag, out int index))
+                return;
+
+            Translator.Setting.TwoWay.LayoutMode = (TwoWayLayoutMode)Math.Clamp(index, 0, 3);
         }
 
         private void PauseToggleButton_Click(object sender, RoutedEventArgs e)
@@ -221,7 +362,10 @@ namespace LiveCaptionsTranslator
 
         public void AutoHeight()
         {
-            if (Translator.Setting.ViewMode != ConversationViewMode.Compact)
+            bool isCompact = Translator.Setting.TwoWay.Enabled
+                ? Translator.Setting.TwoWay.LayoutMode == TwoWayLayoutMode.Compact
+                : Translator.Setting.ViewMode == ConversationViewMode.Compact;
+            if (!isCompact)
                 return;
             if (Application.Current.MainWindow is not MainWindow mw)
                 return;

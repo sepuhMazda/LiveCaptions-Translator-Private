@@ -6,6 +6,18 @@ namespace LiveCaptionsTranslator.views.modes
 {
     public partial class ConversationFeedView : UserControl
     {
+        public static readonly DependencyProperty IsBubbleModeProperty = DependencyProperty.Register(
+            nameof(IsBubbleMode),
+            typeof(bool),
+            typeof(ConversationFeedView),
+            new PropertyMetadata(false));
+
+        public bool IsBubbleMode
+        {
+            get => (bool)GetValue(IsBubbleModeProperty);
+            set => SetValue(IsBubbleModeProperty, value);
+        }
+
         private readonly FeedAutoScroll _autoScroll;
 
         public ConversationFeedView()

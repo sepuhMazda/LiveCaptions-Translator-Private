@@ -16,7 +16,7 @@ namespace LiveCaptionsTranslator
             var assembly = Assembly.GetExecutingAssembly();
             var infoVersion = assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
             Version.Text = string.IsNullOrWhiteSpace(infoVersion)
-                ? assembly.GetName().Version?.ToString() ?? "0.5.1 Beta"
+                ? assembly.GetName().Version?.ToString() ?? "0.9.0"
                 : infoVersion;
 
             Loaded += (s, e) =>

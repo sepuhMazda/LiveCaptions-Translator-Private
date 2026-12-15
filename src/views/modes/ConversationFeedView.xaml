@@ -6,6 +6,8 @@
     xmlns:local="clr-namespace:LiveCaptionsTranslator"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+    xmlns:utils="clr-namespace:LiveCaptionsTranslator.Utils"
+    x:Name="FeedViewRoot"
     mc:Ignorable="d">
 
     <Grid>
@@ -20,12 +22,10 @@
                 VirtualizingPanel.ScrollUnit="Pixel">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
-                        <Border
-                            Margin="0,0,0,8"
-                            Padding="12,9"
-                            CornerRadius="8">
+                        <Border Padding="12,9" CornerRadius="8">
                             <Border.Style>
                                 <Style TargetType="Border">
+                                    <Setter Property="Margin" Value="0,0,0,8" />
                                     <Setter Property="Background" Value="{DynamicResource App.CardBg}" />
                                     <Setter Property="BorderBrush" Value="{DynamicResource App.CardBorder}" />
                                     <Setter Property="BorderThickness" Value="1" />
@@ -37,6 +37,30 @@
                                             <Setter Property="BorderThickness" Value="1.5" />
                                             <Setter Property="Opacity" Value="1.0" />
                                         </DataTrigger>
+                                        <MultiDataTrigger>
+                                            <MultiDataTrigger.Conditions>
+                                                <Condition Binding="{Binding IsActive}" Value="True" />
+                                                <Condition Binding="{Binding SpeakerSide}" Value="{x:Static utils:SpeakerSide.SpeakerB}" />
+                                            </MultiDataTrigger.Conditions>
+                                            <Setter Property="Background" Value="{DynamicResource App.SpeakerBActiveBg}" />
+                                            <Setter Property="BorderBrush" Value="{DynamicResource App.SpeakerBActiveBorder}" />
+                                        </MultiDataTrigger>
+                                        <MultiDataTrigger>
+                                            <MultiDataTrigger.Conditions>
+                                                <Condition Binding="{Binding IsBubbleMode, ElementName=FeedViewRoot}" Value="True" />
+                                                <Condition Binding="{Binding SpeakerSide}" Value="{x:Static utils:SpeakerSide.SpeakerA}" />
+                                            </MultiDataTrigger.Conditions>
+                                            <Setter Property="Margin" Value="0,0,48,8" />
+                                            <Setter Property="CornerRadius" Value="10" />
+                                        </MultiDataTrigger>
+                                        <MultiDataTrigger>
+                                            <MultiDataTrigger.Conditions>
+                                                <Condition Binding="{Binding IsBubbleMode, ElementName=FeedViewRoot}" Value="True" />
+                                                <Condition Binding="{Binding SpeakerSide}" Value="{x:Static utils:SpeakerSide.SpeakerB}" />
+                                            </MultiDataTrigger.Conditions>
+                                            <Setter Property="Margin" Value="48,0,0,8" />
+                                            <Setter Property="CornerRadius" Value="10" />
+                                        </MultiDataTrigger>
                                     </Style.Triggers>
                                 </Style>
                             </Border.Style>
@@ -45,9 +69,71 @@
                                 <Grid.RowDefinitions>
                                     <RowDefinition Height="Auto" />
                                     <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
                                 </Grid.RowDefinitions>
 
-                                <Grid Grid.Row="0">
+                                <!-- Direction Badge Row (Collapsed when empty / 1-Way mode) -->
+                                <Grid Grid.Row="0" Margin="0,0,0,4">
+                                    <Grid.Style>
+                                        <Style TargetType="Grid">
+                                            <Setter Property="Visibility" Value="Visible" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding DirectionBadge}" Value="">
+                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Grid.Style>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+
+                                    <Border
+                                        Grid.Column="0"
+                                        Padding="6,1.5"
+                                        BorderThickness="1"
+                                        CornerRadius="4">
+                                        <Border.Style>
+                                            <Style TargetType="Border">
+                                                <Setter Property="Background" Value="{DynamicResource App.SpeakerABadgeBg}" />
+                                                <Setter Property="BorderBrush" Value="{DynamicResource App.SpeakerABadgeBorder}" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding SpeakerSide}" Value="{x:Static utils:SpeakerSide.SpeakerB}">
+                                                        <Setter Property="Background" Value="{DynamicResource App.SpeakerBBadgeBg}" />
+                                                        <Setter Property="BorderBrush" Value="{DynamicResource App.SpeakerBBadgeBorder}" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Border.Style>
+                                        <TextBlock
+                                            FontSize="11"
+                                            FontWeight="SemiBold"
+                                            Text="{Binding DirectionBadge, Mode=OneWay}">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="Foreground" Value="{DynamicResource App.SpeakerABadgeFg}" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding SpeakerSide}" Value="{x:Static utils:SpeakerSide.SpeakerB}">
+                                                            <Setter Property="Foreground" Value="{DynamicResource App.SpeakerBBadgeFg}" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                    </Border>
+
+                                    <TextBlock
+                                        Grid.Column="2"
+                                        VerticalAlignment="Center"
+                                        FontSize="11"
+                                        Opacity="0.55"
+                                        Text="{Binding TimeDisplay, Mode=OneWay}" />
+                                </Grid>
+
+                                <!-- Source Text Row -->
+                                <Grid Grid.Row="1">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="Auto" />
@@ -70,11 +156,23 @@
                                         VerticalAlignment="Top"
                                         FontSize="11"
                                         Opacity="0.55"
-                                        Text="{Binding TimeDisplay, Mode=OneWay}" />
+                                        Text="{Binding TimeDisplay, Mode=OneWay}">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding DirectionBadge}" Value="">
+                                                        <Setter Property="Visibility" Value="Visible" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
                                 </Grid>
 
+                                <!-- Translated Text Row -->
                                 <TextBlock
-                                    Grid.Row="1"
+                                    Grid.Row="2"
                                     Margin="0,5,0,0"
                                     Cursor="Hand"
                                     FontSize="{Binding Source={x:Static local:Translator.Setting}, Path=MainWindow.TranslatedFontSize}"

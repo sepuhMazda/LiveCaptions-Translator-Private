@@ -6,6 +6,8 @@ using Microsoft.Win32;
 using Wpf.Ui.Appearance;
 using Wpf.Ui.Controls;
 
+using LiveCaptionsTranslator.apis;
+using LiveCaptionsTranslator.audio;
 using LiveCaptionsTranslator.models;
 using LiveCaptionsTranslator.utils;
 using LiveCaptionsTranslator.Utils;
@@ -22,8 +24,15 @@ namespace LiveCaptionsTranslator
             public string Label { get; init; } = string.Empty;
         }
 
+        private sealed class AudioOption
+        {
+            public string DeviceId { get; init; } = string.Empty;
+            public string Label { get; init; } = string.Empty;
+        }
+
         private bool isInitializing = true;
         private bool isSwitchingCaptionLanguage = false;
+        private CancellationTokenSource? whisperDownloadCts;
 
         public SettingPage()
         {
@@ -35,17 +44,26 @@ namespace LiveCaptionsTranslator
                 (Application.Current.MainWindow as MainWindow)?.AutoHeightAdjust(
                     maxHeight: (int)Application.Current.MainWindow.MinHeight);
                 if (Translator.Setting != null)
+                {
                     Translator.Setting.PropertyChanged += OnSettingPropertyChanged;
+                    Translator.Setting.TwoWay.PropertyChanged += OnTwoWayPropertyChanged;
+                }
                 RefreshControlsState();
             };
             Unloaded += (_, _) =>
             {
                 if (Translator.Setting != null)
+                {
                     Translator.Setting.PropertyChanged -= OnSettingPropertyChanged;
+                    Translator.Setting.TwoWay.PropertyChanged -= OnTwoWayPropertyChanged;
+                }
             };
 
             UILangBox.ItemsSource = LocalizationManager.SupportedUILanguages;
             TranslateAPIBox.ItemsSource = Translator.Setting?.Configs.Keys;
+            var twoWayLanguages = TranslateAPIConfig.SupportedLanguages.Keys.ToList();
+            TwoWayLangABox.ItemsSource = twoWayLanguages;
+            TwoWayLangBBox.ItemsSource = twoWayLanguages;
             LoadAPISetting();
             RefreshControlsState();
             isInitializing = false;
@@ -60,11 +78,24 @@ namespace LiveCaptionsTranslator
                 {
                     AppThemeBox.SelectedIndex = Math.Clamp((int)Translator.Setting.AppTheme, 0, 2);
                     TvThemeBox.SelectedIndex = Math.Clamp((int)Translator.Setting.TvWindow.Theme, 0, 2);
+                    TvTwoWayLayoutBox.SelectedIndex = Math.Clamp((int)Translator.Setting.TvWindow.TwoWayLayout, 0, 1);
                     PowerUserSwitch.IsChecked = Translator.Setting.IsPowerUserMode;
+
+                    var twoWay = Translator.Setting.TwoWay;
+                    TwoWayEnabledSwitch.IsChecked = twoWay.Enabled;
+                    TwoWayLangABox.Text = twoWay.LanguageA;
+                    TwoWayLangBBox.Text = twoWay.LanguageB;
+                    TwoWayTopologyBox.SelectedIndex = Math.Clamp((int)twoWay.AudioTopology, 0, 1);
+                    TwoWayEngineBox.SelectedIndex = Math.Clamp((int)twoWay.EngineProvider, 0, 2);
+                    GeminiApiKeyBox.Password = twoWay.GeminiApiKey;
+                    SttApiKeyBox.Password = twoWay.SttApiKey;
+                    UpdateTwoWayEnginePanels();
+                    UpdateWhisperStatusDisplay();
                 }
 
                 RefreshMonitorList();
                 RefreshSourceLanguageList();
+                RefreshAudioDeviceLists();
                 UpdateLiveCaptionsButtonLabel();
                 UpdateDbPathDisplay();
             }
@@ -250,6 +281,26 @@ namespace LiveCaptionsTranslator
             });
         }
 
+        private void OnTwoWayPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+        {
+            if (Translator.Setting == null)
+                return;
+
+            if (e.PropertyName == nameof(TwoWaySetting.Enabled))
+            {
+                Dispatcher.InvokeAsync(() =>
+                {
+                    isInitializing = true;
+                    TwoWayEnabledSwitch.IsChecked = Translator.Setting.TwoWay.Enabled;
+                    isInitializing = false;
+                });
+            }
+            else if (e.PropertyName is nameof(TwoWaySetting.LocalWhisperModel) or nameof(TwoWaySetting.LocalWhisperDirectory))
+            {
+                Dispatcher.InvokeAsync(UpdateWhisperStatusDisplay);
+            }
+        }
+
         private void AppThemeBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             if (isInitializing || Translator.Setting == null || AppThemeBox.SelectedIndex < 0)
@@ -262,6 +313,316 @@ namespace LiveCaptionsTranslator
             if (isInitializing || Translator.Setting == null || TvThemeBox.SelectedIndex < 0)
                 return;
             Translator.Setting.TvWindow.Theme = (TvTheme)TvThemeBox.SelectedIndex;
+        }
+
+        private void TvTwoWayLayoutBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (isInitializing || Translator.Setting == null || TvTwoWayLayoutBox.SelectedIndex < 0)
+                return;
+            Translator.Setting.TvWindow.TwoWayLayout = (TvTwoWayLayoutMode)TvTwoWayLayoutBox.SelectedIndex;
+        }
+
+        private void RefreshAudioDeviceLists()
+        {
+            string defaultMicLabel = Application.Current?.TryFindResource("Loc.TwoWay.DefaultDevice") as string
+                                     ?? "System Default";
+            var micOptions = new List<AudioOption> { new() { DeviceId = string.Empty, Label = defaultMicLabel } };
+            foreach (var d in AudioDeviceManager.GetCaptureDevices())
+                micOptions.Add(new AudioOption { DeviceId = d.Id, Label = d.FriendlyName });
+
+            TwoWayMicBox.ItemsSource = micOptions;
+            string savedMic = Translator.Setting?.TwoWay.MicDeviceId ?? string.Empty;
+            TwoWayMicBox.SelectedItem = micOptions.FirstOrDefault(o =>
+                string.Equals(o.DeviceId, savedMic, StringComparison.OrdinalIgnoreCase)) ?? micOptions[0];
+
+            var loopOptions = new List<AudioOption> { new() { DeviceId = string.Empty, Label = defaultMicLabel } };
+            foreach (var d in AudioDeviceManager.GetPlaybackDevices())
+                loopOptions.Add(new AudioOption { DeviceId = d.Id, Label = d.FriendlyName });
+
+            TwoWayLoopbackBox.ItemsSource = loopOptions;
+            string savedLoop = Translator.Setting?.TwoWay.LoopbackDeviceId ?? string.Empty;
+            TwoWayLoopbackBox.SelectedItem = loopOptions.FirstOrDefault(o =>
+                string.Equals(o.DeviceId, savedLoop, StringComparison.OrdinalIgnoreCase)) ?? loopOptions[0];
+        }
+
+        private void RefreshAudioDevices_Click(object sender, RoutedEventArgs e)
+        {
+            isInitializing = true;
+            RefreshAudioDeviceLists();
+            isInitializing = false;
+        }
+
+        private void TwoWayEnabledSwitch_Changed(object sender, RoutedEventArgs e)
+        {
+            if (isInitializing || Translator.Setting == null)
+                return;
+
+            bool wantsOn = TwoWayEnabledSwitch.IsChecked == true;
+            var twoWay = Translator.Setting.TwoWay;
+
+            if (wantsOn && !Translator.IsTwoWayEngineReady(twoWay))
+            {
+                isInitializing = true;
+                TwoWayEnabledSwitch.IsChecked = false;
+                isInitializing = false;
+
+                string title = Application.Current?.TryFindResource("Loc.TwoWay.NotConfiguredTitle") as string
+                               ?? "Two-Way Mode Not Ready";
+                string msg = Application.Current?.TryFindResource("Loc.TwoWay.NotConfiguredMsg") as string
+                             ?? "Ask a Power User to configure the Two-Way engine in Settings -> Power User Mode.";
+                SnackbarHost.Show(title, msg, SnackbarType.Info, timeout: 4, closeButton: true);
+                return;
+            }
+
+            twoWay.Enabled = wantsOn;
+            Translator.SyncTwoWayPipeline();
+        }
+
+        private void TwoWayLangBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (isInitializing || Translator.Setting == null)
+                return;
+
+            if (ReferenceEquals(sender, TwoWayLangABox) && TwoWayLangABox.SelectedItem is string a)
+                Translator.Setting.TwoWay.LanguageA = a;
+            else if (ReferenceEquals(sender, TwoWayLangBBox) && TwoWayLangBBox.SelectedItem is string b)
+                Translator.Setting.TwoWay.LanguageB = b;
+        }
+
+        private void TwoWayLangBox_LostFocus(object sender, RoutedEventArgs e)
+        {
+            if (isInitializing || Translator.Setting == null)
+                return;
+
+            if (ReferenceEquals(sender, TwoWayLangABox) && !string.IsNullOrWhiteSpace(TwoWayLangABox.Text))
+                Translator.Setting.TwoWay.LanguageA = TwoWayLangABox.Text.Trim();
+            else if (ReferenceEquals(sender, TwoWayLangBBox) && !string.IsNullOrWhiteSpace(TwoWayLangBBox.Text))
+                Translator.Setting.TwoWay.LanguageB = TwoWayLangBBox.Text.Trim();
+        }
+
+        private void TwoWayTopologyBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (isInitializing || Translator.Setting == null || TwoWayTopologyBox.SelectedIndex < 0)
+                return;
+
+            Translator.Setting.TwoWay.AudioTopology = (AudioInputTopology)TwoWayTopologyBox.SelectedIndex;
+            if (Translator.Setting.TwoWay.Enabled)
+                Translator.SyncTwoWayPipeline();
+        }
+
+        private void TwoWayMicBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (isInitializing || Translator.Setting == null || TwoWayMicBox.SelectedItem is not AudioOption opt)
+                return;
+
+            Translator.Setting.TwoWay.MicDeviceId = opt.DeviceId;
+            if (Translator.Setting.TwoWay.Enabled)
+                Translator.SyncTwoWayPipeline();
+        }
+
+        private void TwoWayLoopbackBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (isInitializing || Translator.Setting == null || TwoWayLoopbackBox.SelectedItem is not AudioOption opt)
+                return;
+
+            Translator.Setting.TwoWay.LoopbackDeviceId = opt.DeviceId;
+            if (Translator.Setting.TwoWay.Enabled)
+                Translator.SyncTwoWayPipeline();
+        }
+
+        private void TwoWayEngineBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (isInitializing || Translator.Setting == null || TwoWayEngineBox.SelectedIndex < 0)
+                return;
+
+            Translator.Setting.TwoWay.EngineProvider = (TwoWayEngineProvider)TwoWayEngineBox.SelectedIndex;
+            UpdateTwoWayEnginePanels();
+            UpdateWhisperStatusDisplay();
+        }
+
+        private void UpdateTwoWayEnginePanels()
+        {
+            var provider = Translator.Setting?.TwoWay.EngineProvider ?? TwoWayEngineProvider.LocalWhisper;
+            LocalWhisperPanel.Visibility = provider == TwoWayEngineProvider.LocalWhisper ? Visibility.Visible : Visibility.Collapsed;
+            GeminiPanel.Visibility = provider == TwoWayEngineProvider.GeminiAudio ? Visibility.Visible : Visibility.Collapsed;
+            SttPanel.Visibility = provider == TwoWayEngineProvider.OpenAiCompatibleStt ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        private void UpdateWhisperStatusDisplay()
+        {
+            var twoWay = Translator.Setting?.TwoWay;
+            if (twoWay == null)
+                return;
+
+            var status = LocalWhisperManager.GetStatus(twoWay);
+            if (status.IsReady)
+            {
+                double mb = status.TotalBytes / (1024.0 * 1024.0);
+                string readyText = Application.Current?.TryFindResource("Loc.TwoWay.WhisperInstalled") as string
+                                   ?? "Installed";
+                WhisperStatusText.Text = $"{readyText} ({mb:F1} MB)";
+            }
+            else
+            {
+                string notReadyText = Application.Current?.TryFindResource("Loc.TwoWay.WhisperNotInstalled") as string
+                                      ?? "Not installed (optional on-demand download)";
+                WhisperStatusText.Text = notReadyText;
+            }
+            WhisperDeleteButton.IsEnabled = status.ServerInstalled || status.ModelInstalled;
+        }
+
+        private async void WhisperDownloadButton_Click(object sender, RoutedEventArgs e)
+        {
+            var twoWay = Translator.Setting?.TwoWay;
+            if (twoWay == null)
+                return;
+
+            if (whisperDownloadCts != null)
+            {
+                whisperDownloadCts.Cancel();
+                return;
+            }
+
+            whisperDownloadCts = new CancellationTokenSource();
+            WhisperDownloadBar.Value = 0;
+            WhisperDownloadBar.Visibility = Visibility.Visible;
+            WhisperDeleteButton.IsEnabled = false;
+            WhisperDownloadButton.SetResourceReference(ContentControl.ContentProperty, "Loc.Common.No");
+
+            try
+            {
+                var progress = new Progress<LocalWhisperDownloadProgress>(p =>
+                {
+                    WhisperDownloadBar.IsIndeterminate = !p.TotalBytes.HasValue;
+                    WhisperDownloadBar.Value = p.Percent;
+                    WhisperStatusText.Text = p.TotalBytes.HasValue
+                        ? $"{p.Stage}: {p.Percent:F0}%"
+                        : $"{p.Stage}: {p.BytesReceived / (1024.0 * 1024.0):F1} MB";
+                });
+
+                await LocalWhisperManager.DownloadAsync(twoWay, progress, whisperDownloadCts.Token);
+                SnackbarHost.Show("OK", twoWay.LocalWhisperModel, SnackbarType.Success);
+            }
+            catch (OperationCanceledException)
+            {
+            }
+            catch (Exception ex)
+            {
+                AppError.NotifyOperator("SettingPage.WhisperDownload", ex, showSnackbar: true);
+            }
+            finally
+            {
+                whisperDownloadCts.Dispose();
+                whisperDownloadCts = null;
+                WhisperDownloadBar.Visibility = Visibility.Collapsed;
+                WhisperDownloadBar.IsIndeterminate = false;
+                WhisperDownloadButton.SetResourceReference(ContentControl.ContentProperty, "Loc.TwoWay.DownloadWhisper");
+                UpdateWhisperStatusDisplay();
+            }
+        }
+
+        private void WhisperDeleteButton_Click(object sender, RoutedEventArgs e)
+        {
+            var twoWay = Translator.Setting?.TwoWay;
+            if (twoWay == null)
+                return;
+
+            try
+            {
+                if (twoWay.Enabled && twoWay.EngineProvider == TwoWayEngineProvider.LocalWhisper)
+                {
+                    twoWay.Enabled = false;
+                    Translator.SyncTwoWayPipeline();
+                    isInitializing = true;
+                    TwoWayEnabledSwitch.IsChecked = false;
+                    isInitializing = false;
+                }
+
+                LocalWhisperManager.DeleteLocalEngine(twoWay);
+                UpdateWhisperStatusDisplay();
+            }
+            catch (Exception ex)
+            {
+                AppError.NotifyOperator("SettingPage.WhisperDelete", ex, showSnackbar: true);
+            }
+        }
+
+        private void BrowseWhisperDir_Click(object sender, RoutedEventArgs e)
+        {
+            if (Translator.Setting == null)
+                return;
+
+            var dialog = new OpenFolderDialog
+            {
+                InitialDirectory = Directory.Exists(Translator.Setting.TwoWay.ResolveLocalWhisperDirectory())
+                    ? Translator.Setting.TwoWay.ResolveLocalWhisperDirectory()
+                    : Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)
+            };
+            if (dialog.ShowDialog() != true)
+                return;
+
+            Translator.Setting.TwoWay.LocalWhisperDirectory = dialog.FolderName;
+            UpdateWhisperStatusDisplay();
+        }
+
+        private void GeminiApiKeyBox_PasswordChanged(object sender, RoutedEventArgs e)
+        {
+            if (isInitializing || Translator.Setting == null)
+                return;
+            Translator.Setting.TwoWay.GeminiApiKey = GeminiApiKeyBox.Password;
+        }
+
+        private void SttApiKeyBox_PasswordChanged(object sender, RoutedEventArgs e)
+        {
+            if (isInitializing || Translator.Setting == null)
+                return;
+            Translator.Setting.TwoWay.SttApiKey = SttApiKeyBox.Password;
+        }
+
+        private async void FetchGeminiModels_Click(object sender, RoutedEventArgs e)
+        {
+            var twoWay = Translator.Setting?.TwoWay;
+            if (twoWay == null)
+                return;
+
+            FetchGeminiModelsButton.IsEnabled = false;
+            try
+            {
+                var models = await TwoWayCloudClient.FetchGeminiModelsAsync(twoWay);
+                GeminiModelBox.ItemsSource = models;
+                SnackbarHost.Show("OK", $"{models.Count} models", SnackbarType.Success);
+            }
+            catch (Exception ex)
+            {
+                AppError.NotifyOperator("SettingPage.FetchGeminiModels", ex, showSnackbar: true);
+            }
+            finally
+            {
+                FetchGeminiModelsButton.IsEnabled = true;
+            }
+        }
+
+        private async void FetchSttModels_Click(object sender, RoutedEventArgs e)
+        {
+            var twoWay = Translator.Setting?.TwoWay;
+            if (twoWay == null)
+                return;
+
+            FetchSttModelsButton.IsEnabled = false;
+            try
+            {
+                var models = await TwoWayCloudClient.FetchOpenAiCompatibleModelsAsync(twoWay);
+                SttModelBox.ItemsSource = models;
+                SnackbarHost.Show("OK", $"{models.Count} models", SnackbarType.Success);
+            }
+            catch (Exception ex)
+            {
+                AppError.NotifyOperator("SettingPage.FetchSttModels", ex, showSnackbar: true);
+            }
+            finally
+            {
+                FetchSttModelsButton.IsEnabled = true;
+            }
         }
 
         private void TvMonitorBox_SelectionChanged(object sender, SelectionChangedEventArgs e)

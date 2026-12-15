@@ -153,6 +153,112 @@
                 </StackPanel>
             </ui:Card>
 
+            <!-- Two-Way Conversation (Simple Mode — Daily Operator Controls Only) -->
+            <ui:Card Margin="0,0,0,10" Padding="14,10">
+                <StackPanel>
+                    <Grid Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock
+                            Grid.Column="0"
+                            VerticalAlignment="Center"
+                            FontSize="12.5"
+                            FontWeight="SemiBold"
+                            Opacity="0.75"
+                            Text="{DynamicResource Loc.TwoWay.SectionTitle}" />
+                        <ui:ToggleSwitch
+                            x:Name="TwoWayEnabledSwitch"
+                            Grid.Column="1"
+                            VerticalAlignment="Center"
+                            Checked="TwoWayEnabledSwitch_Changed"
+                            Unchecked="TwoWayEnabledSwitch_Changed" />
+                    </Grid>
+
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="12" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0">
+                            <TextBlock
+                                Margin="0,0,0,4"
+                                FontSize="12"
+                                Opacity="0.72"
+                                Text="{DynamicResource Loc.TwoWay.LanguageA}" />
+                            <ComboBox
+                                x:Name="TwoWayLangABox"
+                                HorizontalAlignment="Stretch"
+                                IsEditable="True"
+                                LostFocus="TwoWayLangBox_LostFocus"
+                                SelectionChanged="TwoWayLangBox_SelectionChanged" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock
+                                Margin="0,0,0,4"
+                                FontSize="12"
+                                Opacity="0.72"
+                                Text="{DynamicResource Loc.TwoWay.LanguageB}" />
+                            <ComboBox
+                                x:Name="TwoWayLangBBox"
+                                HorizontalAlignment="Stretch"
+                                IsEditable="True"
+                                LostFocus="TwoWayLangBox_LostFocus"
+                                SelectionChanged="TwoWayLangBox_SelectionChanged" />
+                        </StackPanel>
+                    </Grid>
+
+                    <Grid Margin="0,10,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="12" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0">
+                            <TextBlock
+                                Margin="0,0,0,4"
+                                FontSize="12"
+                                Opacity="0.72"
+                                Text="{DynamicResource Loc.TwoWay.AudioTopology}" />
+                            <ComboBox
+                                x:Name="TwoWayTopologyBox"
+                                HorizontalAlignment="Stretch"
+                                SelectionChanged="TwoWayTopologyBox_SelectionChanged">
+                                <ComboBoxItem Content="{DynamicResource Loc.TwoWay.TopologySingleMic}" Tag="0" />
+                                <ComboBoxItem Content="{DynamicResource Loc.TwoWay.TopologyOnlineDual}" Tag="1" />
+                            </ComboBox>
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock
+                                Margin="0,0,0,4"
+                                FontSize="12"
+                                Opacity="0.72"
+                                Text="{DynamicResource Loc.TwoWay.Microphone}" />
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <ComboBox
+                                    x:Name="TwoWayMicBox"
+                                    Grid.Column="0"
+                                    HorizontalAlignment="Stretch"
+                                    DisplayMemberPath="Label"
+                                    SelectionChanged="TwoWayMicBox_SelectionChanged" />
+                                <ui:Button
+                                    Grid.Column="1"
+                                    Margin="6,0,0,0"
+                                    Click="RefreshAudioDevices_Click"
+                                    Icon="{ui:SymbolIcon ArrowClockwise16}"
+                                    ToolTip="{DynamicResource Loc.History.Refresh}" />
+                            </Grid>
+                        </StackPanel>
+                    </Grid>
+                </StackPanel>
+            </ui:Card>
+
             <!-- Dedicated TV Settings (Unified 1-Card Layout) -->
             <ui:Card Margin="0,0,0,10" Padding="14,10">
                 <StackPanel>
@@ -279,6 +385,33 @@
                                     VerticalAlignment="Center"
                                     IsChecked="{Binding TvWindow.ShowSourceText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                             </Grid>
+                        </Grid>
+                    </Border>
+
+                    <Border
+                        Margin="0,10,0,0"
+                        Padding="0,8,0,0"
+                        BorderBrush="{DynamicResource App.DividerBrush}"
+                        BorderThickness="0,1,0,0">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock
+                                Grid.Column="0"
+                                Margin="0,0,10,0"
+                                VerticalAlignment="Center"
+                                Text="{DynamicResource Loc.TwoWay.TvLayout}"
+                                TextWrapping="Wrap" />
+                            <ComboBox
+                                x:Name="TvTwoWayLayoutBox"
+                                Grid.Column="1"
+                                MinWidth="170"
+                                SelectionChanged="TvTwoWayLayoutBox_SelectionChanged">
+                                <ComboBoxItem Content="{DynamicResource Loc.TwoWay.TvUnified}" Tag="0" />
+                                <ComboBoxItem Content="{DynamicResource Loc.TwoWay.TvSplit5050}" Tag="1" />
+                            </ComboBox>
                         </Grid>
                     </Border>
                 </StackPanel>
@@ -464,7 +597,7 @@
                 </ui:Card>
 
                 <!-- Group 3: System, Logs & Security -->
-                <ui:Card Margin="0,0,0,6" Padding="14,10">
+                <ui:Card Margin="0,0,0,10" Padding="14,10">
                     <StackPanel>
                         <Grid Margin="0,0,0,8">
                             <Grid.ColumnDefinitions>
@@ -547,6 +680,283 @@
                                         IsEnabled="{Binding HasPowerUserPin}" />
                                 </StackPanel>
                             </Grid>
+                        </Border>
+                    </StackPanel>
+                </ui:Card>
+
+                <!-- Group 4: Two-Way Engine, BYOK, Local Whisper & VAD (Power User ONLY) -->
+                <ui:Card x:Name="TwoWayPowerCard" Margin="0,0,0,6" Padding="14,10">
+                    <StackPanel>
+                        <TextBlock
+                            Margin="0,0,0,8"
+                            FontSize="12.5"
+                            FontWeight="SemiBold"
+                            Opacity="0.75"
+                            Text="{DynamicResource Loc.TwoWay.PowerSection}" />
+
+                        <TextBlock
+                            Margin="0,0,0,4"
+                            FontSize="12"
+                            Opacity="0.72"
+                            Text="{DynamicResource Loc.TwoWay.EngineProvider}" />
+                        <ComboBox
+                            x:Name="TwoWayEngineBox"
+                            HorizontalAlignment="Stretch"
+                            SelectionChanged="TwoWayEngineBox_SelectionChanged">
+                            <ComboBoxItem Content="{DynamicResource Loc.TwoWay.EngineLocalWhisper}" Tag="0" />
+                            <ComboBoxItem Content="{DynamicResource Loc.TwoWay.EngineGemini}" Tag="1" />
+                            <ComboBoxItem Content="{DynamicResource Loc.TwoWay.EngineOpenAiCompat}" Tag="2" />
+                        </ComboBox>
+
+                        <!-- Local Whisper On-Demand Panel -->
+                        <StackPanel x:Name="LocalWhisperPanel" Margin="0,10,0,0">
+                            <Grid Margin="0,0,0,6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock
+                                    x:Name="WhisperStatusText"
+                                    Grid.Column="0"
+                                    VerticalAlignment="Center"
+                                    FontSize="12"
+                                    Opacity="0.8"
+                                    TextWrapping="Wrap" />
+                                <ui:Button
+                                    x:Name="WhisperDownloadButton"
+                                    Grid.Column="1"
+                                    Margin="6,0,0,0"
+                                    Appearance="Primary"
+                                    Click="WhisperDownloadButton_Click"
+                                    Content="{DynamicResource Loc.TwoWay.DownloadWhisper}" />
+                                <ui:Button
+                                    x:Name="WhisperDeleteButton"
+                                    Grid.Column="2"
+                                    Margin="6,0,0,0"
+                                    Appearance="Secondary"
+                                    Click="WhisperDeleteButton_Click"
+                                    Content="{DynamicResource Loc.TwoWay.DeleteWhisper}" />
+                            </Grid>
+
+                            <ProgressBar
+                                x:Name="WhisperDownloadBar"
+                                Height="6"
+                                Margin="0,0,0,8"
+                                Maximum="100"
+                                Minimum="0"
+                                Visibility="Collapsed" />
+
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="12" />
+                                    <ColumnDefinition Width="110" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0">
+                                    <TextBlock Margin="0,0,0,4" FontSize="12" Opacity="0.72" Text="{DynamicResource Loc.TwoWay.WhisperModel}" />
+                                    <ComboBox
+                                        x:Name="WhisperModelBox"
+                                        HorizontalAlignment="Stretch"
+                                        IsEditable="True"
+                                        Text="{Binding TwoWay.LocalWhisperModel, Mode=TwoWay, UpdateSourceTrigger=LostFocus}">
+                                        <ComboBoxItem Content="ggml-small-q5_1.bin" />
+                                        <ComboBoxItem Content="ggml-base-q5_1.bin" />
+                                        <ComboBoxItem Content="ggml-large-v3-turbo-q5_0.bin" />
+                                    </ComboBox>
+                                </StackPanel>
+                                <StackPanel Grid.Column="2">
+                                    <TextBlock Margin="0,0,0,4" FontSize="12" Opacity="0.72" Text="{DynamicResource Loc.TwoWay.WhisperPort}" />
+                                    <ui:NumberBox
+                                        ClearButtonEnabled="False"
+                                        Maximum="65535"
+                                        Minimum="0"
+                                        SmallChange="1"
+                                        Value="{Binding TwoWay.LocalWhisperPort, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                </StackPanel>
+                            </Grid>
+
+                            <TextBlock Margin="0,8,0,4" FontSize="12" Opacity="0.72" Text="{DynamicResource Loc.TwoWay.WhisperServerUrl}" />
+                            <ui:TextBox Text="{Binding TwoWay.LocalWhisperServerUrl, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" />
+
+                            <TextBlock Margin="0,8,0,4" FontSize="12" Opacity="0.72" Text="{DynamicResource Loc.TwoWay.WhisperModelBaseUrl}" />
+                            <ui:TextBox Text="{Binding TwoWay.LocalWhisperModelBaseUrl, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" />
+
+                            <TextBlock Margin="0,8,0,4" FontSize="12" Opacity="0.72" Text="{DynamicResource Loc.TwoWay.WhisperDir}" />
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <ui:TextBox
+                                    Grid.Column="0"
+                                    Text="{Binding TwoWay.LocalWhisperDirectory, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" />
+                                <ui:Button
+                                    Grid.Column="1"
+                                    Margin="6,0,0,0"
+                                    Click="BrowseWhisperDir_Click"
+                                    Content="{DynamicResource Loc.Setting.Browse}" />
+                            </Grid>
+                        </StackPanel>
+
+                        <!-- Gemini Multimodal Audio Panel -->
+                        <StackPanel x:Name="GeminiPanel" Margin="0,10,0,0" Visibility="Collapsed">
+                            <TextBlock Margin="0,0,0,4" FontSize="12" Opacity="0.72" Text="{DynamicResource Loc.TwoWay.ApiBaseUrl}" />
+                            <ui:TextBox Text="{Binding TwoWay.GeminiApiBaseUrl, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" />
+
+                            <TextBlock Margin="0,8,0,4" FontSize="12" Opacity="0.72" Text="{DynamicResource Loc.TwoWay.ApiKey}" />
+                            <ui:PasswordBox x:Name="GeminiApiKeyBox" PasswordChanged="GeminiApiKeyBox_PasswordChanged" />
+
+                            <TextBlock Margin="0,8,0,4" FontSize="12" Opacity="0.72" Text="{DynamicResource Loc.TwoWay.ModelId}" />
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <ComboBox
+                                    x:Name="GeminiModelBox"
+                                    Grid.Column="0"
+                                    HorizontalAlignment="Stretch"
+                                    IsEditable="True"
+                                    Text="{Binding TwoWay.GeminiModel, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" />
+                                <ui:Button
+                                    x:Name="FetchGeminiModelsButton"
+                                    Grid.Column="1"
+                                    Margin="6,0,0,0"
+                                    Click="FetchGeminiModels_Click"
+                                    Content="{DynamicResource Loc.TwoWay.FetchModels}"
+                                    Icon="{ui:SymbolIcon ArrowClockwise16}" />
+                            </Grid>
+
+                            <TextBlock Margin="0,8,0,4" FontSize="12" Opacity="0.72" Text="{DynamicResource Loc.TwoWay.Prompt}" />
+                            <ui:TextBox
+                                MaxHeight="96"
+                                AcceptsReturn="True"
+                                Text="{Binding TwoWay.GeminiPrompt, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                                TextWrapping="Wrap"
+                                VerticalScrollBarVisibility="Auto" />
+                        </StackPanel>
+
+                        <!-- OpenAI-Compatible STT Panel -->
+                        <StackPanel x:Name="SttPanel" Margin="0,10,0,0" Visibility="Collapsed">
+                            <TextBlock Margin="0,0,0,4" FontSize="12" Opacity="0.72" Text="{DynamicResource Loc.TwoWay.SttApiUrl}" />
+                            <ui:TextBox Text="{Binding TwoWay.SttApiUrl, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" />
+
+                            <TextBlock Margin="0,8,0,4" FontSize="12" Opacity="0.72" Text="{DynamicResource Loc.TwoWay.SttModelsUrl}" />
+                            <ui:TextBox Text="{Binding TwoWay.SttModelsUrl, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" />
+
+                            <TextBlock Margin="0,8,0,4" FontSize="12" Opacity="0.72" Text="{DynamicResource Loc.TwoWay.ApiKey}" />
+                            <ui:PasswordBox x:Name="SttApiKeyBox" PasswordChanged="SttApiKeyBox_PasswordChanged" />
+
+                            <TextBlock Margin="0,8,0,4" FontSize="12" Opacity="0.72" Text="{DynamicResource Loc.TwoWay.ModelId}" />
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <ComboBox
+                                    x:Name="SttModelBox"
+                                    Grid.Column="0"
+                                    HorizontalAlignment="Stretch"
+                                    IsEditable="True"
+                                    Text="{Binding TwoWay.SttModel, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" />
+                                <ui:Button
+                                    x:Name="FetchSttModelsButton"
+                                    Grid.Column="1"
+                                    Margin="6,0,0,0"
+                                    Click="FetchSttModels_Click"
+                                    Content="{DynamicResource Loc.TwoWay.FetchModels}"
+                                    Icon="{ui:SymbolIcon ArrowClockwise16}" />
+                            </Grid>
+
+                            <TextBlock Margin="0,8,0,4" FontSize="12" Opacity="0.72" Text="{DynamicResource Loc.TwoWay.Prompt}" />
+                            <ui:TextBox
+                                MaxHeight="84"
+                                AcceptsReturn="True"
+                                Text="{Binding TwoWay.BidirectionalPrompt, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                                TextWrapping="Wrap"
+                                VerticalScrollBarVisibility="Auto" />
+                        </StackPanel>
+
+                        <!-- Loopback Device & VAD Tuning (Power User ONLY) -->
+                        <Border
+                            Margin="0,12,0,0"
+                            Padding="0,10,0,0"
+                            BorderBrush="{DynamicResource App.DividerBrush}"
+                            BorderThickness="0,1,0,0">
+                            <StackPanel>
+                                <TextBlock Margin="0,0,0,4" FontSize="12" Opacity="0.72" Text="{DynamicResource Loc.TwoWay.LoopbackDevice}" />
+                                <Grid Margin="0,0,0,10">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <ComboBox
+                                        x:Name="TwoWayLoopbackBox"
+                                        Grid.Column="0"
+                                        HorizontalAlignment="Stretch"
+                                        DisplayMemberPath="Label"
+                                        SelectionChanged="TwoWayLoopbackBox_SelectionChanged" />
+                                    <ui:Button
+                                        Grid.Column="1"
+                                        Margin="6,0,0,0"
+                                        Click="RefreshAudioDevices_Click"
+                                        Icon="{ui:SymbolIcon ArrowClockwise16}"
+                                        ToolTip="{DynamicResource Loc.History.Refresh}" />
+                                </Grid>
+
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="12" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
+
+                                    <StackPanel Grid.Row="0" Grid.Column="0" Margin="0,0,0,8">
+                                        <TextBlock Margin="0,0,0,4" FontSize="12" Opacity="0.72" Text="{DynamicResource Loc.TwoWay.VadSensitivity}" />
+                                        <ui:NumberBox
+                                            ClearButtonEnabled="False"
+                                            Maximum="0.5"
+                                            Minimum="0.001"
+                                            SmallChange="0.005"
+                                            Value="{Binding TwoWay.VadSensitivity, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                    </StackPanel>
+
+                                    <StackPanel Grid.Row="0" Grid.Column="2" Margin="0,0,0,8">
+                                        <TextBlock Margin="0,0,0,4" FontSize="12" Opacity="0.72" Text="{DynamicResource Loc.TwoWay.SilencePauseMs}" />
+                                        <ui:NumberBox
+                                            ClearButtonEnabled="False"
+                                            Maximum="3000"
+                                            Minimum="200"
+                                            SmallChange="50"
+                                            Value="{Binding TwoWay.SilencePauseMs, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                    </StackPanel>
+
+                                    <StackPanel Grid.Row="1" Grid.Column="0">
+                                        <TextBlock Margin="0,0,0,4" FontSize="12" Opacity="0.72" Text="{DynamicResource Loc.TwoWay.MaxUtteranceSec}" />
+                                        <ui:NumberBox
+                                            ClearButtonEnabled="False"
+                                            Maximum="60"
+                                            Minimum="3"
+                                            SmallChange="1"
+                                            Value="{Binding TwoWay.MaxUtteranceSeconds, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                    </StackPanel>
+
+                                    <StackPanel Grid.Row="1" Grid.Column="2">
+                                        <TextBlock Margin="0,0,0,4" FontSize="12" Opacity="0.72" Text="{DynamicResource Loc.TwoWay.ContextTurns}" />
+                                        <ui:NumberBox
+                                            ClearButtonEnabled="False"
+                                            Maximum="20"
+                                            Minimum="0"
+                                            SmallChange="1"
+                                            Value="{Binding TwoWay.ContextTurns, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                    </StackPanel>
+                                </Grid>
+                            </StackPanel>
                         </Border>
                     </StackPanel>
                 </ui:Card>

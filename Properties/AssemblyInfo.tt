@@ -11,12 +11,12 @@ using System.Reflection;
 
 <#
     int major = 0;
-    int minor = 5;
-    int build = 1;
+    int minor = 9;
+    int build = 0;
     int revision = 0;
 #>
 
 [assembly: AssemblyTitle("LiveCaptions Translator")]
 [assembly: AssemblyVersion("<#= $"{major}.{minor}.{build}.{revision}" #>")]
 [assembly: AssemblyFileVersion("<#= $"{major}.{minor}.{build}.{revision}" #>")]
-[assembly: AssemblyInformationalVersion("0.5.1 Beta")]
+[assembly: AssemblyInformationalVersion("0.9.0")]

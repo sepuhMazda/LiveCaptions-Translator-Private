@@ -117,4 +117,49 @@
     <sys:String x:Key="Loc.Error.LiveCaptionsTimeout">Windows LiveCaptions tidak merespons tepat waktu. Silakan mulai ulang aplikasi atau tekan Win + Ctrl + L sekali untuk menyelesaikan penyiapan awal Live Captions.</sys:String>
     <sys:String x:Key="Loc.Error.LogHint">Detail error disimpan di:</sys:String>
 
+    <sys:String x:Key="Loc.TwoWay.ToggleTip">Beralih antara Mode 1-Arah LiveCaptions dan Mode 2-Arah Dual-Speaker</sys:String>
+    <sys:String x:Key="Loc.TwoWay.OffLabel">⇄ 2-Arah</sys:String>
+    <sys:String x:Key="Loc.TwoWay.NotConfiguredTitle">Mode 2-Arah Belum Siap</sys:String>
+    <sys:String x:Key="Loc.TwoWay.NotConfiguredMsg">Minta Power User mengatur engine 2-Arah di Pengaturan → Mode Power User.</sys:String>
+    <sys:String x:Key="Loc.TwoWay.LayoutBubbles">Chat Kiri–Kanan</sys:String>
+    <sys:String x:Key="Loc.TwoWay.LayoutCards">Feed + Badge Arah</sys:String>
+    <sys:String x:Key="Loc.TwoWay.LayoutDualCol">Split 2 Kolom (A | B)</sys:String>
+    <sys:String x:Key="Loc.TwoWay.SectionTitle">Percakapan 2-Arah (Dual-Speaker)</sys:String>
+    <sys:String x:Key="Loc.TwoWay.LanguageA">Bahasa Pembicara A</sys:String>
+    <sys:String x:Key="Loc.TwoWay.LanguageB">Bahasa Pembicara B</sys:String>
+    <sys:String x:Key="Loc.TwoWay.AudioTopology">Skenario Audio</sys:String>
+    <sys:String x:Key="Loc.TwoWay.TopologySingleMic">Tatap Muka (1 Mic Auto-Detect)</sys:String>
+    <sys:String x:Key="Loc.TwoWay.TopologyOnlineDual">Rapat Online (Speaker + Mic)</sys:String>
+    <sys:String x:Key="Loc.TwoWay.Microphone">Mikrofon</sys:String>
+    <sys:String x:Key="Loc.TwoWay.DefaultDevice">Default Sistem</sys:String>
+    <sys:String x:Key="Loc.TwoWay.TvLayout">Layout TV 2-Arah</sys:String>
+    <sys:String x:Key="Loc.TwoWay.TvUnified">Terpadu (Aksen 2 Warna)</sys:String>
+    <sys:String x:Key="Loc.TwoWay.TvSplit5050">Split 50/50 (Dwibahasa)</sys:String>
+    <sys:String x:Key="Loc.TwoWay.PowerSection">Engine 2-Arah, BYOK &amp; VAD</sys:String>
+    <sys:String x:Key="Loc.TwoWay.EngineProvider">Engine 2-Arah</sys:String>
+    <sys:String x:Key="Loc.TwoWay.EngineLocalWhisper">Local Whisper (Gratis, Unduh Opsional)</sys:String>
+    <sys:String x:Key="Loc.TwoWay.EngineGemini">Gemini Multimodal Audio (BYOK)</sys:String>
+    <sys:String x:Key="Loc.TwoWay.EngineOpenAiCompat">OpenAI-Compatible STT (Groq / OpenAI / Kustom)</sys:String>
+    <sys:String x:Key="Loc.TwoWay.DownloadWhisper">Unduh</sys:String>
+    <sys:String x:Key="Loc.TwoWay.DeleteWhisper">Hapus</sys:String>
+    <sys:String x:Key="Loc.TwoWay.WhisperInstalled">Terpasang</sys:String>
+    <sys:String x:Key="Loc.TwoWay.WhisperNotInstalled">Belum dipasang (unduh opsional bila dibutuhkan)</sys:String>
+    <sys:String x:Key="Loc.TwoWay.WhisperModel">Nama File Model GGML</sys:String>
+    <sys:String x:Key="Loc.TwoWay.WhisperPort">Port (0 = Otomatis)</sys:String>
+    <sys:String x:Key="Loc.TwoWay.WhisperServerUrl">URL ZIP Server Whisper</sys:String>
+    <sys:String x:Key="Loc.TwoWay.WhisperModelBaseUrl">URL Dasar Unduh Model</sys:String>
+    <sys:String x:Key="Loc.TwoWay.WhisperDir">Folder Local Whisper (Kosong = Default)</sys:String>
+    <sys:String x:Key="Loc.TwoWay.ApiBaseUrl">URL Dasar API</sys:String>
+    <sys:String x:Key="Loc.TwoWay.ApiKey">API Key</sys:String>
+    <sys:String x:Key="Loc.TwoWay.ModelId">ID Model</sys:String>
+    <sys:String x:Key="Loc.TwoWay.FetchModels">Ambil Model</sys:String>
+    <sys:String x:Key="Loc.TwoWay.Prompt">System Prompt</sys:String>
+    <sys:String x:Key="Loc.TwoWay.SttApiUrl">URL Endpoint STT</sys:String>
+    <sys:String x:Key="Loc.TwoWay.SttModelsUrl">URL Daftar Model</sys:String>
+    <sys:String x:Key="Loc.TwoWay.LoopbackDevice">Audio Sistem Loopback (Speaker)</sys:String>
+    <sys:String x:Key="Loc.TwoWay.VadSensitivity">Sensitivitas VAD</sys:String>
+    <sys:String x:Key="Loc.TwoWay.SilencePauseMs">Jeda Hening (ms)</sys:String>
+    <sys:String x:Key="Loc.TwoWay.MaxUtteranceSec">Durasi Maks (detik)</sys:String>
+    <sys:String x:Key="Loc.TwoWay.ContextTurns">Giliran Konteks</sys:String>
+
 </ResourceDictionary>

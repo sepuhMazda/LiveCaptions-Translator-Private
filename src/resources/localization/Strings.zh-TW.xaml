@@ -117,4 +117,49 @@
     <sys:String x:Key="Loc.Error.LiveCaptionsTimeout">Windows 即時字幕回應逾時。請重新啟動應用程式，或先按 Win + Ctrl + L 完成一次即時字幕初始設定。</sys:String>
     <sys:String x:Key="Loc.Error.LogHint">錯誤詳細資訊已儲存至：</sys:String>
 
+    <sys:String x:Key="Loc.TwoWay.ToggleTip">在單向即時字幕與雙向雙說話者模式之間切換</sys:String>
+    <sys:String x:Key="Loc.TwoWay.OffLabel">⇄ 雙向</sys:String>
+    <sys:String x:Key="Loc.TwoWay.NotConfiguredTitle">雙向模式尚未就緒</sys:String>
+    <sys:String x:Key="Loc.TwoWay.NotConfiguredMsg">請進階使用者在「設定 → 進階使用者模式」中設定雙向引擎。</sys:String>
+    <sys:String x:Key="Loc.TwoWay.LayoutBubbles">對話氣泡（左右分佈）</sys:String>
+    <sys:String x:Key="Loc.TwoWay.LayoutCards">訊息流 + 方向標籤</sys:String>
+    <sys:String x:Key="Loc.TwoWay.LayoutDualCol">雙欄分屏 (A | B)</sys:String>
+    <sys:String x:Key="Loc.TwoWay.SectionTitle">雙向對話（雙說話者）</sys:String>
+    <sys:String x:Key="Loc.TwoWay.LanguageA">說話者 A 語言</sys:String>
+    <sys:String x:Key="Loc.TwoWay.LanguageB">說話者 B 語言</sys:String>
+    <sys:String x:Key="Loc.TwoWay.AudioTopology">音訊場景</sys:String>
+    <sys:String x:Key="Loc.TwoWay.TopologySingleMic">面對面（單麥克風自動辨識）</sys:String>
+    <sys:String x:Key="Loc.TwoWay.TopologyOnlineDual">線上會議（揚聲器 + 麥克風）</sys:String>
+    <sys:String x:Key="Loc.TwoWay.Microphone">麥克風</sys:String>
+    <sys:String x:Key="Loc.TwoWay.DefaultDevice">系統預設</sys:String>
+    <sys:String x:Key="Loc.TwoWay.TvLayout">電視雙向版面</sys:String>
+    <sys:String x:Key="Loc.TwoWay.TvUnified">統一檢視（雙色強調）</sys:String>
+    <sys:String x:Key="Loc.TwoWay.TvSplit5050">左右 50/50（雙語分欄）</sys:String>
+    <sys:String x:Key="Loc.TwoWay.PowerSection">雙向引擎、BYOK 與 VAD</sys:String>
+    <sys:String x:Key="Loc.TwoWay.EngineProvider">雙向辨識引擎</sys:String>
+    <sys:String x:Key="Loc.TwoWay.EngineLocalWhisper">本機 Whisper（免費，按需下載）</sys:String>
+    <sys:String x:Key="Loc.TwoWay.EngineGemini">Gemini 多模態音訊 (BYOK)</sys:String>
+    <sys:String x:Key="Loc.TwoWay.EngineOpenAiCompat">OpenAI 相容 STT (Groq / OpenAI / 自訂)</sys:String>
+    <sys:String x:Key="Loc.TwoWay.DownloadWhisper">下載</sys:String>
+    <sys:String x:Key="Loc.TwoWay.DeleteWhisper">刪除</sys:String>
+    <sys:String x:Key="Loc.TwoWay.WhisperInstalled">已安裝</sys:String>
+    <sys:String x:Key="Loc.TwoWay.WhisperNotInstalled">未安裝（按需選用下載）</sys:String>
+    <sys:String x:Key="Loc.TwoWay.WhisperModel">GGML 模型檔名</sys:String>
+    <sys:String x:Key="Loc.TwoWay.WhisperPort">連接埠 (0 = 自動)</sys:String>
+    <sys:String x:Key="Loc.TwoWay.WhisperServerUrl">Whisper 伺服器 ZIP 網址</sys:String>
+    <sys:String x:Key="Loc.TwoWay.WhisperModelBaseUrl">模型下載基礎網址</sys:String>
+    <sys:String x:Key="Loc.TwoWay.WhisperDir">本機 Whisper 資料夾（空白為預設）</sys:String>
+    <sys:String x:Key="Loc.TwoWay.ApiBaseUrl">API 基礎網址</sys:String>
+    <sys:String x:Key="Loc.TwoWay.ApiKey">API Key</sys:String>
+    <sys:String x:Key="Loc.TwoWay.ModelId">模型 ID</sys:String>
+    <sys:String x:Key="Loc.TwoWay.FetchModels">取得模型</sys:String>
+    <sys:String x:Key="Loc.TwoWay.Prompt">系統提示詞</sys:String>
+    <sys:String x:Key="Loc.TwoWay.SttApiUrl">STT 端點網址</sys:String>
+    <sys:String x:Key="Loc.TwoWay.SttModelsUrl">模型清單網址</sys:String>
+    <sys:String x:Key="Loc.TwoWay.LoopbackDevice">系統迴路音訊（揚聲器）</sys:String>
+    <sys:String x:Key="Loc.TwoWay.VadSensitivity">VAD 靈敏度</sys:String>
+    <sys:String x:Key="Loc.TwoWay.SilencePauseMs">靜音停頓 (ms)</sys:String>
+    <sys:String x:Key="Loc.TwoWay.MaxUtteranceSec">單句最長 (秒)</sys:String>
+    <sys:String x:Key="Loc.TwoWay.ContextTurns">上下文輪數</sys:String>
+
 </ResourceDictionary>

@@ -117,4 +117,49 @@
     <sys:String x:Key="Loc.Error.LiveCaptionsTimeout">Windows LiveCaptions did not respond in time. Please try restarting the app or opening Windows Live Captions (Win + Ctrl + L) once to finish initial setup.</sys:String>
     <sys:String x:Key="Loc.Error.LogHint">Error details saved to:</sys:String>
 
+    <sys:String x:Key="Loc.TwoWay.ToggleTip">Switch between 1-Way LiveCaptions and 2-Way Dual-Speaker mode</sys:String>
+    <sys:String x:Key="Loc.TwoWay.OffLabel">⇄ 2-Way</sys:String>
+    <sys:String x:Key="Loc.TwoWay.NotConfiguredTitle">Two-Way Mode Not Ready</sys:String>
+    <sys:String x:Key="Loc.TwoWay.NotConfiguredMsg">Ask a Power User to configure the Two-Way engine in Settings → Power User Mode.</sys:String>
+    <sys:String x:Key="Loc.TwoWay.LayoutBubbles">Chat Bubbles (Left/Right)</sys:String>
+    <sys:String x:Key="Loc.TwoWay.LayoutCards">Feed + Direction Badges</sys:String>
+    <sys:String x:Key="Loc.TwoWay.LayoutDualCol">Split 2 Columns (A | B)</sys:String>
+    <sys:String x:Key="Loc.TwoWay.SectionTitle">Two-Way Conversation (Dual-Speaker)</sys:String>
+    <sys:String x:Key="Loc.TwoWay.LanguageA">Speaker A Language</sys:String>
+    <sys:String x:Key="Loc.TwoWay.LanguageB">Speaker B Language</sys:String>
+    <sys:String x:Key="Loc.TwoWay.AudioTopology">Audio Scenario</sys:String>
+    <sys:String x:Key="Loc.TwoWay.TopologySingleMic">Face-to-Face (1 Mic Auto-Detect)</sys:String>
+    <sys:String x:Key="Loc.TwoWay.TopologyOnlineDual">Online Meeting (Speaker + Mic)</sys:String>
+    <sys:String x:Key="Loc.TwoWay.Microphone">Microphone</sys:String>
+    <sys:String x:Key="Loc.TwoWay.DefaultDevice">System Default</sys:String>
+    <sys:String x:Key="Loc.TwoWay.TvLayout">TV Two-Way Layout</sys:String>
+    <sys:String x:Key="Loc.TwoWay.TvUnified">Unified (2-Color Accent)</sys:String>
+    <sys:String x:Key="Loc.TwoWay.TvSplit5050">Split 50/50 (Bilingual)</sys:String>
+    <sys:String x:Key="Loc.TwoWay.PowerSection">Two-Way Engine, BYOK &amp; VAD</sys:String>
+    <sys:String x:Key="Loc.TwoWay.EngineProvider">Two-Way Engine</sys:String>
+    <sys:String x:Key="Loc.TwoWay.EngineLocalWhisper">Local Whisper (Free, On-Demand Download)</sys:String>
+    <sys:String x:Key="Loc.TwoWay.EngineGemini">Gemini Multimodal Audio (BYOK)</sys:String>
+    <sys:String x:Key="Loc.TwoWay.EngineOpenAiCompat">OpenAI-Compatible STT (Groq / OpenAI / Custom)</sys:String>
+    <sys:String x:Key="Loc.TwoWay.DownloadWhisper">Download</sys:String>
+    <sys:String x:Key="Loc.TwoWay.DeleteWhisper">Delete</sys:String>
+    <sys:String x:Key="Loc.TwoWay.WhisperInstalled">Installed</sys:String>
+    <sys:String x:Key="Loc.TwoWay.WhisperNotInstalled">Not installed (optional on-demand download)</sys:String>
+    <sys:String x:Key="Loc.TwoWay.WhisperModel">GGML Model Filename</sys:String>
+    <sys:String x:Key="Loc.TwoWay.WhisperPort">Port (0 = Auto)</sys:String>
+    <sys:String x:Key="Loc.TwoWay.WhisperServerUrl">Whisper Server ZIP URL</sys:String>
+    <sys:String x:Key="Loc.TwoWay.WhisperModelBaseUrl">Model Download Base URL</sys:String>
+    <sys:String x:Key="Loc.TwoWay.WhisperDir">Local Whisper Folder (Empty = Default)</sys:String>
+    <sys:String x:Key="Loc.TwoWay.ApiBaseUrl">API Base URL</sys:String>
+    <sys:String x:Key="Loc.TwoWay.ApiKey">API Key</sys:String>
+    <sys:String x:Key="Loc.TwoWay.ModelId">Model ID</sys:String>
+    <sys:String x:Key="Loc.TwoWay.FetchModels">Fetch Models</sys:String>
+    <sys:String x:Key="Loc.TwoWay.Prompt">System Prompt</sys:String>
+    <sys:String x:Key="Loc.TwoWay.SttApiUrl">STT Endpoint URL</sys:String>
+    <sys:String x:Key="Loc.TwoWay.SttModelsUrl">Models List URL</sys:String>
+    <sys:String x:Key="Loc.TwoWay.LoopbackDevice">System Audio Loopback (Speaker)</sys:String>
+    <sys:String x:Key="Loc.TwoWay.VadSensitivity">VAD Sensitivity</sys:String>
+    <sys:String x:Key="Loc.TwoWay.SilencePauseMs">Silence Pause (ms)</sys:String>
+    <sys:String x:Key="Loc.TwoWay.MaxUtteranceSec">Max Utterance (s)</sys:String>
+    <sys:String x:Key="Loc.TwoWay.ContextTurns">Context Turns</sys:String>
+
 </ResourceDictionary>
