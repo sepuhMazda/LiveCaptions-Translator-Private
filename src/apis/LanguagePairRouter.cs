@@ -1,0 +1,182 @@
+using System.Text.RegularExpressions;
+using LiveCaptionsTranslator.models;
+using LiveCaptionsTranslator.Utils;
+
+namespace LiveCaptionsTranslator.apis
+{
+    public readonly record struct LanguageRouteResult(
+        SpeakerSide SpeakerSide,
+        string SourceLanguage,
+        string TargetLanguage);
+
+    public static class LanguagePairRouter
+    {
+        private static readonly Regex HallucinationArtifactRegex = new(
+            @"^[\s\.\,\!\?\-\—\…\(\)\[\]\{\}♪♫\*]+$|^(\[|\()?(blank[_\s]?audio|silence|music|applause|laughter|inaudible|no speech)(\]|\))?\.?$",
+            RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+        private static readonly HashSet<string> IndonesianAffinity = new(StringComparer.OrdinalIgnoreCase)
+        {
+            "id", "ind", "indonesian", "ms", "msa", "malay", "jv", "su", "tl", "fil"
+        };
+
+        private static readonly HashSet<string> ChineseAffinity = new(StringComparer.OrdinalIgnoreCase)
+        {
+            "zh", "zho", "cmn", "yue", "wuu", "chinese", "mandarin", "cantonese"
+        };
+
+        public static bool IsIgnorableTranscript(string? text)
+        {
+            if (string.IsNullOrWhiteSpace(text))
+                return true;
+
+            string trimmed = text.Trim();
+            if (trimmed.Length == 0)
+                return true;
+
+            return HallucinationArtifactRegex.IsMatch(trimmed);
+        }
+
+        public static string? GetForcedSttLanguage(SpeakerSide channelHint, TwoWaySetting setting)
+        {
+            string? tag = channelHint switch
+            {
+                SpeakerSide.SpeakerA => setting.LanguageA,
+                SpeakerSide.SpeakerB => setting.LanguageB,
+                _ => null
+            };
+            return ExtractPrimarySubtag(tag);
+        }
+
+        public static LanguageRouteResult Resolve(
+            string transcript,
+            string? detectedLanguage,
+            SpeakerSide channelHint,
+            TwoWaySetting setting,
+            SpeakerSide lastSpeakerSide = SpeakerSide.None)
+        {
+            string langA = string.IsNullOrWhiteSpace(setting.LanguageA)
+                ? TwoWaySetting.DefaultLanguageA
+                : setting.LanguageA.Trim();
+            string langB = string.IsNullOrWhiteSpace(setting.LanguageB)
+                ? TwoWaySetting.DefaultLanguageB
+                : setting.LanguageB.Trim();
+
+            // Online meeting topology locks direction deterministically by audio channel.
+            if (channelHint == SpeakerSide.SpeakerA)
+                return new LanguageRouteResult(SpeakerSide.SpeakerA, langA, langB);
+            if (channelHint == SpeakerSide.SpeakerB)
+                return new LanguageRouteResult(SpeakerSide.SpeakerB, langB, langA);
+
+            int scoreA = ScoreLanguageMatch(transcript, detectedLanguage, langA);
+            int scoreB = ScoreLanguageMatch(transcript, detectedLanguage, langB);
+
+            if (scoreA > scoreB)
+                return new LanguageRouteResult(SpeakerSide.SpeakerA, langA, langB);
+            if (scoreB > scoreA)
+                return new LanguageRouteResult(SpeakerSide.SpeakerB, langB, langA);
+
+            // Tie-breaker for ambiguous short replies (e.g. a proper name like "Hanif"):
+            // alternate from the previous speaker so back-and-forth dialogue stays natural.
+            if (lastSpeakerSide == SpeakerSide.SpeakerA)
+                return new LanguageRouteResult(SpeakerSide.SpeakerB, langB, langA);
+            if (lastSpeakerSide == SpeakerSide.SpeakerB)
+                return new LanguageRouteResult(SpeakerSide.SpeakerA, langA, langB);
+
+            return new LanguageRouteResult(SpeakerSide.SpeakerA, langA, langB);
+        }
+
+        public static string? ExtractPrimarySubtag(string? bcp47Tag)
+        {
+            if (string.IsNullOrWhiteSpace(bcp47Tag))
+                return null;
+
+            string trimmed = bcp47Tag.Trim();
+            int sep = trimmed.IndexOfAny(['-', '_']);
+            return (sep > 0 ? trimmed.Substring(0, sep) : trimmed).ToLowerInvariant();
+        }
+
+        private static int ScoreLanguageMatch(string transcript, string? detectedLanguage, string candidateTag)
+        {
+            int score = 0;
+            string candidatePrimary = ExtractPrimarySubtag(candidateTag) ?? string.Empty;
+            string detectedTrim = (detectedLanguage ?? string.Empty).Trim();
+            string detectedPrimary = ExtractPrimarySubtag(detectedTrim) ?? string.Empty;
+
+            if (!string.IsNullOrEmpty(detectedTrim))
+            {
+                if (detectedTrim.Equals(candidateTag, StringComparison.OrdinalIgnoreCase))
+                    score += 100;
+                else if (detectedPrimary.Equals(candidatePrimary, StringComparison.OrdinalIgnoreCase))
+                    score += 80;
+                else if (candidatePrimary == "zh" && ChineseAffinity.Contains(detectedPrimary))
+                    score += 75;
+                else if (candidatePrimary == "id" && IndonesianAffinity.Contains(detectedPrimary))
+                    score += 65;
+            }
+
+            // Script-based evidence strongly disambiguates pairs like zh-CN <-> id-ID / en-US.
+            var (cjkCount, kanaCount, hangulCount, arabicCount, cyrillicCount, latinCount) = CountScripts(transcript);
+            int totalLetters = cjkCount + kanaCount + hangulCount + arabicCount + cyrillicCount + latinCount;
+            if (totalLetters > 0)
+            {
+                double cjkRatio = (double)cjkCount / totalLetters;
+                double latinRatio = (double)latinCount / totalLetters;
+
+                if (candidatePrimary == "zh")
+                {
+                    if (cjkCount > 0 && kanaCount == 0)
+                        score += cjkRatio >= 0.3 ? 120 : 60;
+                    else if (latinRatio >= 0.85)
+                        score -= 40;
+                }
+                else if (candidatePrimary == "ja")
+                {
+                    if (kanaCount > 0)
+                        score += 120;
+                    else if (cjkCount > 0)
+                        score += 40;
+                }
+                else if (candidatePrimary == "ko" && hangulCount > 0)
+                    score += 120;
+                else if (candidatePrimary == "ar" && arabicCount > 0)
+                    score += 120;
+                else if (candidatePrimary == "ru" && cyrillicCount > 0)
+                    score += 120;
+                else if (IsLatinScriptLanguage(candidatePrimary))
+                {
+                    if (latinRatio >= 0.6)
+                        score += 55;
+                    else if (cjkRatio >= 0.5)
+                        score -= 40;
+                }
+            }
+
+            return score;
+        }
+
+        private static bool IsLatinScriptLanguage(string primary) =>
+            primary is "id" or "en" or "es" or "fr" or "de" or "pt" or "tr" or "ms" or "vi" or "nl" or "it";
+
+        private static (int Cjk, int Kana, int Hangul, int Arabic, int Cyrillic, int Latin) CountScripts(string text)
+        {
+            int cjk = 0, kana = 0, hangul = 0, arabic = 0, cyrillic = 0, latin = 0;
+            foreach (char ch in text)
+            {
+                if (ch is >= '\u4E00' and <= '\u9FFF' or >= '\u3400' and <= '\u4DBF')
+                    cjk++;
+                else if (ch is >= '\u3040' and <= '\u30FF')
+                    kana++;
+                else if (ch is >= '\uAC00' and <= '\uD7AF')
+                    hangul++;
+                else if (ch is >= '\u0600' and <= '\u06FF')
+                    arabic++;
+                else if (ch is >= '\u0400' and <= '\u04FF')
+                    cyrillic++;
+                else if (ch is >= 'A' and <= 'Z' or >= 'a' and <= 'z' or >= '\u00C0' and <= '\u024F')
+                    latin++;
+            }
+            return (cjk, kana, hangul, arabic, cyrillic, latin);
+        }
+    }
+}

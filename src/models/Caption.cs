@@ -36,6 +36,15 @@ namespace LiveCaptionsTranslator.models
         private readonly object _dialogueLock = new();
         private readonly List<(SpeakerSide Side, string SourceLang, string TargetLang, string SourceText, string TranslatedText)> _recentDialogue = new();
 
+        public SpeakerSide LastSpeakerSide
+        {
+            get
+            {
+                lock (_dialogueLock)
+                    return _recentDialogue.Count > 0 ? _recentDialogue[^1].Side : SpeakerSide.None;
+            }
+        }
+
         public IEnumerable<TranslationHistoryEntry> AwareContexts => GetPreviousContexts(Translator.Setting.NumContexts);
         public string AwareContextsCaption => GetPreviousText(Translator.Setting.NumContexts, TextType.Caption);
 

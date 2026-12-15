@@ -19,8 +19,8 @@
 | **M5** | PIN Lock Power User *(Quick Profiles Dihapus)* | `VERIFIED_DONE` | M4 = `VERIFIED_DONE` + Instruksi Fase 2 |
 | **M6** | Fondasi 2-Arah, Zero-Hardcode Config & Migrasi Data (`v0.6.0`) | `VERIFIED_DONE` | Persetujuan Plan `v0.9.0` (*Proceed*) |
 | **M7** | Pipa Audio WASAPI & Segmenter VAD (`v0.7.0`) | `VERIFIED_DONE` | M6 = `VERIFIED_DONE` |
-| **M8** | Engine Auto-Switch Bahasa, Local Whisper On-Demand & BYOK (`v0.8.0`) | `NEXT_UP` | M7 = `VERIFIED_DONE` |
-| **M9** | UI Multi-Layout 2-Arah (Main + TV 75"+), Isolasi Power User & Rilis `0.9.0` | `PENDING` | M8 = `VERIFIED_DONE` |
+| **M8** | Engine Auto-Switch Bahasa, Local Whisper On-Demand & BYOK (`v0.8.0`) | `VERIFIED_DONE` | M7 = `VERIFIED_DONE` |
+| **M9** | UI Multi-Layout 2-Arah (Main + TV 75"+), Isolasi Power User & Rilis `0.9.0` | `NEXT_UP` | M8 = `VERIFIED_DONE` |
 
 ---
 
@@ -76,11 +76,11 @@
 - [x] Tambah NuGet `NAudio.Wasapi` + buat `AudioDeviceManager`, `VadUtteranceSegmenter`, `TwoWayAudioPipeline`
 - [x] **Verifikasi Gate M7 (`docs/VERIFICATION_GATES.md` G7.1 – G7.3)** lulus 100%
 
-### Milestone 8 (M8, `v0.8.0`) — Status: `NEXT_UP`
-- [ ] Buat `LanguagePairRouter`, `LocalWhisperManager` (on-demand), `TwoWayCloudClient` (Gemini + OpenAI-Compat) & integrasi `Translator.cs`
-- [ ] **Verifikasi Gate M8 (`docs/VERIFICATION_GATES.md` G8.1 – G8.3)** lulus 100%
+### Milestone 8 (M8, `v0.8.0`) — Status: `VERIFIED_DONE`
+- [x] Buat `LanguagePairRouter`, `LocalWhisperManager` (on-demand), `TwoWayCloudClient` (Gemini + OpenAI-Compat) & integrasi `Translator.cs`
+- [x] **Verifikasi Gate M8 (`docs/VERIFICATION_GATES.md` G8.1 – G8.3)** lulus 100%
 
-### Milestone 9 (M9, `v0.9.0`) — Status: `PENDING`
+### Milestone 9 (M9, `v0.9.0`) — Status: `NEXT_UP`
 - [ ] UI Multi-Layout Dropdown (`MainWindow` + `PresentationWindow` 75"+), Isolasi Ketat Simple vs Power User di `SettingPage`, Lokalisasi 4 bahasa, Ekspor 2-arah & rilis `0.9.0`
 - [ ] **Verifikasi Gate M9 (`docs/VERIFICATION_GATES.md` G9.1 – G9.4)** lulus 100%
 
@@ -171,3 +171,10 @@
   - Integrasi Lifecycle: Menghubungkan `SyncTwoWayPipeline()` / `ShutdownTwoWayPipeline()` di [Translator.cs](file:///d:/realtime%20translator/src/Translator.cs) & [App.xaml.cs](file:///d:/realtime%20translator/src/App.xaml.cs), menambah `AudioInputLevel` di [Caption.cs](file:///d:/realtime%20translator/src/models/Caption.cs), serta menambah status `Loc.Status.Speaking` sinkron di 4 kamus bahasa & [CaptionPage.xaml.cs](file:///d:/realtime%20translator/src/pages/CaptionPage.xaml.cs).
   - Verifikasi Gate M7 (G7.1–G7.3): `dotnet format --verify-no-changes` lulus, `dotnet build -c Release` `0 Error`, single-file publish `win-x64` (`9,447,941` bytes — tetap ramping), dan seluruh 15+ asersi `VerifyM7` lulus 100%.
   - **Langkah Berikutnya**: **Milestone 8 (M8 — Engine Auto-Switch Bahasa, Local Whisper On-Demand & BYOK Cloud)** kini berstatus `NEXT_UP`.
+
+- **2026-12-15 (Milestone 8 Selesai & Terverifikasi — `VERIFIED_DONE`)**:
+  - Git commit checkpoint M6+M7 tercatat di `0abca9e`.
+  - Router & Engine 2-Arah (Zero Hardcode): Membuat [LanguagePairRouter.cs](file:///d:/realtime%20translator/src/apis/LanguagePairRouter.cs) (kunci kanal `Loopback`/`Mic`, skrip Hanzi/Latin + afinitas `ms`→`id`, tie-breaker bergantian untuk nama diri singkat, serta filter artefak `[BLANK_AUDIO]`/`(music)`), [LocalWhisperManager.cs](file:///d:/realtime%20translator/src/apis/LocalWhisperManager.cs) (unduh/hapus on-demand dari URL terkonfigurasi dengan proteksi Zip-Slip & file `.part` atomik, manajemen proses `whisper-server.exe` hangat di `127.0.0.1` + `/health`), dan [TwoWayCloudClient.cs](file:///d:/realtime%20translator/src/apis/TwoWayCloudClient.cs) (Gemini Multimodal Audio + *fetch models*, serta OpenAI-Compatible STT dengan fallback otomatis `verbose_json`→`json` + *fetch models*).
+  - Integrasi & Bug Fix: Menghubungkan loop pemrosesan 2-arah di [Translator.cs](file:///d:/realtime%20translator/src/Translator.cs) (`ProcessTwoWayUtteranceAsync`, `IsTwoWayEngineReady`, stop server saat shutdown), menambah `LastSpeakerSide` di [Caption.cs](file:///d:/realtime%20translator/src/models/Caption.cs), dan mengganti `string.Format` prompt menjadi substitusi token `{0}`/`{1}`/`{2}` agar kurung kurawal JSON pada prompt kustom Power User tidak memicu `FormatException`.
+  - Verifikasi Gate M8 (G8.1–G8.3): `dotnet format --verify-no-changes` lulus, `dotnet build -c Release` `0 Error`, single-file publish `win-x64` (`9,492,997` bytes) lulus, dan seluruh 22 asersi `VerifyM8` lulus 100%.
+  - **Langkah Berikutnya**: **Milestone 9 (M9 — UI Multi-Layout 2-Arah MainWindow & TV 75"+, Isolasi Power User & Rilis `0.9.0`)** kini berstatus `NEXT_UP`.

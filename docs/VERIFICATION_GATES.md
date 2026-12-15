@@ -131,9 +131,9 @@ Jalankan perintah berikut secara berurutan di PowerShell dari root repositori (`
 
 ## Gate Verifikasi M8 (`v0.8.0`) — Engine Pengenal Bahasa Otomatis, Local Whisper & BYOK Cloud
 
-- [ ] **G8.1 — Gate Umum Lulus**: Format CI, Build Release, Single-File Publish `win-x64`, dan `ponytail-review` bersih.
-- [ ] **G8.2 — Uji Deteksi Bahasa & Konteks 2-Arah**: Skenario `zh-CN` (*"你好，你叫什么名字？"*) diikuti `id-ID` (*"Namaku Hanif"*) terdeteksi tepat ke pasangan bahasa aktif dan diterjemahkan berkonteks.
-- [ ] **G8.3 — On-Demand Local Whisper & Isolasi Error**: Unduh/hapus Local Whisper bekerja dari URL terkonfigurasi, proses `whisper-server` tertutup bersih saat keluar, dan error tidak bocor ke `SessionFeed`/TV.
+- [x] **G8.1 — Gate Umum Lulus**: Format CI (`--verify-no-changes`), Build Release (`0 Error`), Single-File Publish `win-x64` (`9,492,997` bytes — tetap ramping), dan `ponytail-review` bersih (termasuk perbaikan substitusi token `{0}`/`{1}`/`{2}` aman terhadap kurung kurawal JSON & probe `/health` + bounded `ServerGate.Wait`).
+- [x] **G8.2 — Uji Deteksi Bahasa & Konteks 2-Arah**: Skenario `zh-CN` (*"你好，你叫什么名字？"*) diikuti `id-ID` (*"Namaku Hanif"*) terdeteksi tepat ke pasangan bahasa aktif (`SpeakerA`/`SpeakerB`), konteks giliran 1 terkirim ke giliran 2 (Gemini Audio mock), serta retry otomatis `verbose_json` → `json` + terjemahan live Google lulus 100%.
+- [x] **G8.3 — On-Demand Local Whisper & Isolasi Error**: Unduh/hapus Local Whisper bekerja dari URL terkonfigurasi (`setting.json`), proteksi Zip-Slip menolak path traversal, proses `whisper-server` tertutup bersih saat keluar, dan error HTTP 500 terisolasi di `OperatorAlertMessage` (0 entri error di `SessionFeed`).
 
 ---
 

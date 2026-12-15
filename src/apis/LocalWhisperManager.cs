@@ -1,0 +1,427 @@
+using System.Diagnostics;
+using System.IO;
+using System.IO.Compression;
+using System.Net;
+using System.Net.Http;
+using System.Net.Http.Headers;
+using System.Net.Sockets;
+using System.Text.Json;
+using LiveCaptionsTranslator.models;
+using LiveCaptionsTranslator.utils;
+
+namespace LiveCaptionsTranslator.apis
+{
+    public sealed record LocalWhisperStatus(
+        bool ServerInstalled,
+        bool ModelInstalled,
+        string ServerExecutablePath,
+        string ModelFilePath,
+        long TotalBytes)
+    {
+        public bool IsReady => ServerInstalled && ModelInstalled;
+    }
+
+    public sealed record LocalWhisperDownloadProgress(
+        string Stage,
+        long BytesReceived,
+        long? TotalBytes)
+    {
+        public double Percent => TotalBytes is > 0
+            ? Math.Clamp((double)BytesReceived * 100.0 / TotalBytes.Value, 0.0, 100.0)
+            : 0.0;
+    }
+
+    public sealed record SttTranscriptionResult(string Text, string DetectedLanguage);
+
+    public static class LocalWhisperManager
+    {
+        private static readonly HttpClient DownloadClient = new()
+        {
+            Timeout = TimeSpan.FromMinutes(30)
+        };
+
+        private static readonly HttpClient InferenceClient = new()
+        {
+            Timeout = TimeSpan.FromSeconds(30)
+        };
+
+        private static readonly SemaphoreSlim ServerGate = new(1, 1);
+        private static Process? _serverProcess;
+        private static string? _runningModelPath;
+        private static int _runningPort;
+
+        public static LocalWhisperStatus GetStatus(TwoWaySetting setting)
+        {
+            string rootDir = setting.ResolveLocalWhisperDirectory();
+            string serverExe = FindServerExecutable(rootDir);
+            string modelPath = ResolveModelFilePath(setting, rootDir);
+
+            bool serverOk = !string.IsNullOrEmpty(serverExe) && File.Exists(serverExe);
+            bool modelOk = File.Exists(modelPath) && new FileInfo(modelPath).Length > 0;
+            long totalBytes = 0;
+
+            if (Directory.Exists(rootDir))
+            {
+                try
+                {
+                    foreach (string file in Directory.EnumerateFiles(rootDir, "*", SearchOption.AllDirectories))
+                    {
+                        try { totalBytes += new FileInfo(file).Length; } catch { }
+                    }
+                }
+                catch
+                {
+                }
+            }
+
+            return new LocalWhisperStatus(serverOk, modelOk, serverExe, modelPath, totalBytes);
+        }
+
+        public static async Task DownloadAsync(
+            TwoWaySetting setting,
+            IProgress<LocalWhisperDownloadProgress>? progress = null,
+            CancellationToken token = default)
+        {
+            string rootDir = setting.ResolveLocalWhisperDirectory();
+            Directory.CreateDirectory(rootDir);
+
+            string binDir = Path.Combine(rootDir, "bin");
+            string modelsDir = Path.Combine(rootDir, "models");
+            Directory.CreateDirectory(binDir);
+            Directory.CreateDirectory(modelsDir);
+
+            var status = GetStatus(setting);
+
+            if (!status.ServerInstalled)
+            {
+                string serverUrl = ValidateHttpUrl(setting.LocalWhisperServerUrl, nameof(setting.LocalWhisperServerUrl));
+                string zipPath = Path.Combine(rootDir, "whisper-server.zip.part");
+                try
+                {
+                    await DownloadFileAsync(serverUrl, zipPath, "server", progress, token);
+                    ExtractZipSafely(zipPath, binDir);
+                }
+                finally
+                {
+                    TryDeleteFile(zipPath);
+                }
+
+                if (string.IsNullOrEmpty(FindServerExecutable(rootDir)))
+                    throw new InvalidOperationException("Downloaded archive did not contain whisper-server.exe.");
+            }
+
+            string modelPath = ResolveModelFilePath(setting, rootDir);
+            if (!File.Exists(modelPath) || new FileInfo(modelPath).Length == 0)
+            {
+                string modelFileName = SanitizeFileName(setting.LocalWhisperModel);
+                string baseUrl = ValidateHttpUrl(setting.LocalWhisperModelBaseUrl, nameof(setting.LocalWhisperModelBaseUrl)).TrimEnd('/');
+                string modelUrl = $"{baseUrl}/{Uri.EscapeDataString(modelFileName)}";
+                string partPath = modelPath + ".part";
+
+                try
+                {
+                    await DownloadFileAsync(modelUrl, partPath, "model", progress, token);
+                    File.Move(partPath, modelPath, overwrite: true);
+                }
+                catch
+                {
+                    TryDeleteFile(partPath);
+                    throw;
+                }
+            }
+        }
+
+        public static void DeleteLocalEngine(TwoWaySetting setting)
+        {
+            StopServer();
+
+            string rootDir = setting.ResolveLocalWhisperDirectory();
+            if (Directory.Exists(rootDir))
+                Directory.Delete(rootDir, recursive: true);
+        }
+
+        public static async Task<SttTranscriptionResult> TranscribeAsync(
+            byte[] wavBytes,
+            TwoWaySetting setting,
+            string? forcedLanguage,
+            string? initialPrompt,
+            CancellationToken token = default)
+        {
+            int port = await EnsureServerRunningAsync(setting, token);
+            string url = $"http://127.0.0.1:{port}/inference";
+
+            using var form = new MultipartFormDataContent();
+            using var fileContent = new ByteArrayContent(wavBytes);
+            fileContent.Headers.ContentType = new MediaTypeHeaderValue("audio/wav");
+            form.Add(fileContent, "file", "utterance.wav");
+            form.Add(new StringContent("verbose_json"), "response_format");
+            form.Add(new StringContent("0.0"), "temperature");
+            form.Add(new StringContent(string.IsNullOrWhiteSpace(forcedLanguage) ? "auto" : forcedLanguage), "language");
+
+            if (!string.IsNullOrWhiteSpace(initialPrompt))
+                form.Add(new StringContent(initialPrompt), "prompt");
+
+            using var request = new HttpRequestMessage(HttpMethod.Post, url) { Content = form };
+            using var response = await InferenceClient.SendAsync(request, token);
+            string body = await response.Content.ReadAsStringAsync(token);
+
+            if (!response.IsSuccessStatusCode)
+                throw new HttpRequestException($"Local Whisper HTTP {(int)response.StatusCode}: {body}");
+
+            return ParseWhisperJson(body);
+        }
+
+        public static void StopServer()
+        {
+            bool acquired = ServerGate.Wait(TimeSpan.FromSeconds(2));
+            try
+            {
+                StopServerUnlocked();
+            }
+            finally
+            {
+                if (acquired)
+                    ServerGate.Release();
+            }
+        }
+
+        internal static SttTranscriptionResult ParseWhisperJson(string json)
+        {
+            using var doc = JsonDocument.Parse(json);
+            var root = doc.RootElement;
+            string text = root.TryGetProperty("text", out var tProp) && tProp.ValueKind == JsonValueKind.String
+                ? (tProp.GetString() ?? string.Empty).Trim()
+                : string.Empty;
+            string lang = root.TryGetProperty("language", out var lProp) && lProp.ValueKind == JsonValueKind.String
+                ? (lProp.GetString() ?? string.Empty).Trim()
+                : string.Empty;
+            return new SttTranscriptionResult(text, lang);
+        }
+
+        private static async Task<int> EnsureServerRunningAsync(TwoWaySetting setting, CancellationToken token)
+        {
+            var status = GetStatus(setting);
+            if (!status.IsReady)
+            {
+                throw new InvalidOperationException(
+                    "Local Whisper engine or model is not installed. Download it in Settings (Power User Mode) or choose a cloud engine.");
+            }
+
+            await ServerGate.WaitAsync(token);
+            try
+            {
+                if (_serverProcess != null && !_serverProcess.HasExited &&
+                    string.Equals(_runningModelPath, status.ModelFilePath, StringComparison.OrdinalIgnoreCase) &&
+                    (setting.LocalWhisperPort == 0 || setting.LocalWhisperPort == _runningPort))
+                {
+                    return _runningPort;
+                }
+
+                StopServerUnlocked();
+
+                int port = setting.LocalWhisperPort > 0 ? setting.LocalWhisperPort : AllocateLoopbackPort();
+                var startInfo = new ProcessStartInfo
+                {
+                    FileName = status.ServerExecutablePath,
+                    WorkingDirectory = Path.GetDirectoryName(status.ServerExecutablePath) ?? string.Empty,
+                    UseShellExecute = false,
+                    CreateNoWindow = true,
+                    RedirectStandardError = true,
+                    RedirectStandardOutput = true
+                };
+                startInfo.ArgumentList.Add("--host");
+                startInfo.ArgumentList.Add("127.0.0.1");
+                startInfo.ArgumentList.Add("--port");
+                startInfo.ArgumentList.Add(port.ToString());
+                startInfo.ArgumentList.Add("--model");
+                startInfo.ArgumentList.Add(status.ModelFilePath);
+
+                var proc = Process.Start(startInfo)
+                    ?? throw new InvalidOperationException("Failed to start whisper-server.exe.");
+
+                // Drain stdout/stderr asynchronously so pipe buffers never deadlock the server.
+                proc.BeginOutputReadLine();
+                proc.BeginErrorReadLine();
+
+                _serverProcess = proc;
+                _runningModelPath = status.ModelFilePath;
+                _runningPort = port;
+
+                await WaitForServerReadyAsync(proc, port, token);
+                return port;
+            }
+            catch
+            {
+                StopServerUnlocked();
+                throw;
+            }
+            finally
+            {
+                ServerGate.Release();
+            }
+        }
+
+        private static async Task WaitForServerReadyAsync(Process proc, int port, CancellationToken token)
+        {
+            // /health returns 503 while loading the GGML model and 200 once ready (404 on older builds).
+            string healthUrl = $"http://127.0.0.1:{port}/health";
+            var deadline = DateTime.UtcNow.AddSeconds(15);
+
+            while (DateTime.UtcNow < deadline)
+            {
+                token.ThrowIfCancellationRequested();
+                if (proc.HasExited)
+                    throw new InvalidOperationException($"Local Whisper server exited unexpectedly (code {proc.ExitCode}).");
+
+                try
+                {
+                    using var req = new HttpRequestMessage(HttpMethod.Get, healthUrl);
+                    using var resp = await InferenceClient.SendAsync(req, token);
+                    if ((int)resp.StatusCode < 500)
+                        return;
+                }
+                catch (HttpRequestException)
+                {
+                }
+
+                await Task.Delay(200, token);
+            }
+
+            throw new TimeoutException("Local Whisper server did not become ready within 15 seconds.");
+        }
+
+        private static void StopServerUnlocked()
+        {
+            if (_serverProcess != null)
+            {
+                try
+                {
+                    if (!_serverProcess.HasExited)
+                    {
+                        _serverProcess.Kill(entireProcessTree: true);
+                        _serverProcess.WaitForExit(2000);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    AppError.Log("LocalWhisperManager.StopServer", ex);
+                }
+                finally
+                {
+                    _serverProcess.Dispose();
+                    _serverProcess = null;
+                }
+            }
+
+            _runningModelPath = null;
+            _runningPort = 0;
+        }
+
+        private static async Task DownloadFileAsync(
+            string url,
+            string destinationPath,
+            string stage,
+            IProgress<LocalWhisperDownloadProgress>? progress,
+            CancellationToken token)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, url);
+            request.Headers.UserAgent.ParseAdd("LiveCaptionsTranslator/0.9.0");
+
+            using var response = await DownloadClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token);
+            response.EnsureSuccessStatusCode();
+
+            long? totalBytes = response.Content.Headers.ContentLength;
+            await using var src = await response.Content.ReadAsStreamAsync(token);
+            await using var dst = File.Create(destinationPath);
+
+            var buffer = new byte[81920];
+            long received = 0;
+            int read;
+            while ((read = await src.ReadAsync(buffer, token)) > 0)
+            {
+                await dst.WriteAsync(buffer.AsMemory(0, read), token);
+                received += read;
+                progress?.Report(new LocalWhisperDownloadProgress(stage, received, totalBytes));
+            }
+        }
+
+        internal static void ExtractZipSafely(string zipPath, string destinationDir)
+        {
+            string fullRoot = Path.GetFullPath(destinationDir);
+            if (!fullRoot.EndsWith(Path.DirectorySeparatorChar))
+                fullRoot += Path.DirectorySeparatorChar;
+
+            using var archive = ZipFile.OpenRead(zipPath);
+            foreach (var entry in archive.Entries)
+            {
+                if (string.IsNullOrEmpty(entry.Name))
+                    continue;
+
+                string destPath = Path.GetFullPath(Path.Combine(fullRoot, entry.FullName));
+                if (!destPath.StartsWith(fullRoot, StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidOperationException($"Unsafe archive entry path rejected: {entry.FullName}");
+
+                string? entryDir = Path.GetDirectoryName(destPath);
+                if (!string.IsNullOrEmpty(entryDir))
+                    Directory.CreateDirectory(entryDir);
+
+                entry.ExtractToFile(destPath, overwrite: true);
+            }
+        }
+
+        private static string FindServerExecutable(string rootDir)
+        {
+            string binDir = Path.Combine(rootDir, "bin");
+            if (!Directory.Exists(binDir))
+                return string.Empty;
+
+            return Directory.EnumerateFiles(binDir, "whisper-server.exe", SearchOption.AllDirectories)
+                .FirstOrDefault() ?? string.Empty;
+        }
+
+        private static string ResolveModelFilePath(TwoWaySetting setting, string rootDir)
+        {
+            string fileName = SanitizeFileName(setting.LocalWhisperModel);
+            return Path.Combine(rootDir, "models", fileName);
+        }
+
+        private static string SanitizeFileName(string? name)
+        {
+            string candidate = string.IsNullOrWhiteSpace(name) ? TwoWaySetting.DefaultLocalWhisperModel : name.Trim();
+            string clean = Path.GetFileName(candidate);
+            if (string.IsNullOrWhiteSpace(clean) || clean is "." or "..")
+                throw new ArgumentException($"Invalid model file name: '{name}'.", nameof(name));
+            return clean;
+        }
+
+        private static string ValidateHttpUrl(string? url, string paramName)
+        {
+            if (string.IsNullOrWhiteSpace(url) ||
+                !Uri.TryCreate(url.Trim(), UriKind.Absolute, out var uri) ||
+                (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
+            {
+                throw new ArgumentException($"Invalid HTTP/HTTPS URL in {paramName}.", paramName);
+            }
+            return uri.ToString();
+        }
+
+        private static int AllocateLoopbackPort()
+        {
+            using var listener = new TcpListener(IPAddress.Loopback, 0);
+            listener.Start();
+            return ((IPEndPoint)listener.LocalEndpoint).Port;
+        }
+
+        private static void TryDeleteFile(string path)
+        {
+            try
+            {
+                if (File.Exists(path))
+                    File.Delete(path);
+            }
+            catch
+            {
+            }
+        }
+    }
+}

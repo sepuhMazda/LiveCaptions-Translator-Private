@@ -114,14 +114,10 @@ namespace LiveCaptionsTranslator.apis
 
                 string src = string.IsNullOrWhiteSpace(ov.SourceLanguage) ? "the speaker's language" : ov.SourceLanguage;
                 string ctx = string.IsNullOrWhiteSpace(ov.DialogueContext) ? "(none)" : ov.DialogueContext;
-                try
-                {
-                    return string.Format(template, resolvedTargetLanguage, src, ctx);
-                }
-                catch (FormatException)
-                {
-                    return template;
-                }
+                return template
+                    .Replace("{0}", resolvedTargetLanguage, StringComparison.Ordinal)
+                    .Replace("{1}", src, StringComparison.Ordinal)
+                    .Replace("{2}", ctx, StringComparison.Ordinal);
             }
 
             try
