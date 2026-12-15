@@ -161,5 +161,9 @@
     <sys:String x:Key="Loc.TwoWay.SilencePauseMs">Jeda Hening (ms)</sys:String>
     <sys:String x:Key="Loc.TwoWay.MaxUtteranceSec">Durasi Maks (detik)</sys:String>
     <sys:String x:Key="Loc.TwoWay.ContextTurns">Giliran Konteks</sys:String>
+    <sys:String x:Key="Loc.TwoWay.AutoSetupTitle">Menyiapkan Percakapan 2-Arah</sys:String>
+    <sys:String x:Key="Loc.TwoWay.AutoSetupDesc">Mengunduh paket pengenalan suara gratis (cukup sekali saja). Mode 2-Arah akan langsung aktif setelah selesai.</sys:String>
+    <sys:String x:Key="Loc.TwoWay.AutoSetupDone">Mode Percakapan 2-Arah siap digunakan.</sys:String>
+    <sys:String x:Key="Loc.TwoWay.AdvancedOptions">Pengaturan Lanjutan (URL, Prompt &amp; Port)</sys:String>
 
 </ResourceDictionary>

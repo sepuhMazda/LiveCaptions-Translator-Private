@@ -6,6 +6,7 @@ using System.Windows.Media;
 using Wpf.Ui.Appearance;
 using Wpf.Ui.Controls;
 
+using LiveCaptionsTranslator.apis;
 using LiveCaptionsTranslator.utils;
 using LiveCaptionsTranslator.Utils;
 using Button = Wpf.Ui.Controls.Button;
@@ -18,6 +19,7 @@ namespace LiveCaptionsTranslator
         public PresentationWindow? PresentationWindow { get; set; } = null;
         public bool IsAutoHeight { get; set; } = true;
         public bool IsPresentationActive => PresentationWindow != null && PresentationWindow.IsLoaded;
+        private bool _isAutoSettingUpTwoWay;
 
         public MainWindow()
         {
@@ -349,6 +351,153 @@ namespace LiveCaptionsTranslator
                 }
                 else
                     Translator.Setting.IgnoredUpdateVersion = latestVersion;
+            }
+        }
+
+        public async Task<bool> EnableTwoWayWithAutoSetupAsync()
+        {
+            var setting = Translator.Setting;
+            if (setting == null || _isAutoSettingUpTwoWay)
+                return false;
+
+            var twoWay = setting.TwoWay;
+
+            // Out-of-the-box guarantee: in Simple Mode, if a cloud engine has no key, fall back to the free local engine.
+            if (!Translator.IsTwoWayEngineReady(twoWay))
+            {
+                if (twoWay.EngineProvider != TwoWayEngineProvider.LocalWhisper)
+                {
+                    if (setting.IsPowerUserMode)
+                    {
+                        string title = Application.Current?.TryFindResource("Loc.TwoWay.NotConfiguredTitle") as string
+                                       ?? "Two-Way Mode Not Ready";
+                        string msg = Application.Current?.TryFindResource("Loc.TwoWay.NotConfiguredMsg") as string
+                                     ?? "Enter an API key for the selected engine or switch to Local Whisper.";
+                        SnackbarHost.Show(title, msg, SnackbarType.Info, timeout: 4, closeButton: true);
+                        return false;
+                    }
+
+                    twoWay.EngineProvider = TwoWayEngineProvider.LocalWhisper;
+                }
+
+                if (!LocalWhisperManager.GetStatus(twoWay).IsReady)
+                {
+                    bool downloaded = await RunFriendlyTwoWaySetupDialogAsync(twoWay);
+                    if (!downloaded)
+                        return false;
+                }
+            }
+
+            twoWay.Enabled = true;
+            Translator.SyncTwoWayPipeline();
+            return true;
+        }
+
+        private async Task<bool> RunFriendlyTwoWaySetupDialogAsync(models.TwoWaySetting twoWay)
+        {
+            _isAutoSettingUpTwoWay = true;
+            using var cts = new CancellationTokenSource();
+            bool succeeded = false;
+
+            try
+            {
+                string title = Application.Current?.TryFindResource("Loc.TwoWay.AutoSetupTitle") as string
+                               ?? "Preparing Two-Way Conversation";
+                string desc = Application.Current?.TryFindResource("Loc.TwoWay.AutoSetupDesc") as string
+                              ?? "Downloading the free offline speech pack once. Two-Way mode will start automatically when ready.";
+                string cancelText = Application.Current?.TryFindResource("Loc.Common.No") as string ?? "Cancel";
+
+                var statusLabel = new System.Windows.Controls.TextBlock
+                {
+                    Margin = new Thickness(0, 8, 0, 6),
+                    FontSize = 12,
+                    Opacity = 0.78,
+                    Text = "1/2 — 0%"
+                };
+                var progressBar = new System.Windows.Controls.ProgressBar
+                {
+                    Height = 6,
+                    Minimum = 0,
+                    Maximum = 100,
+                    IsIndeterminate = true
+                };
+
+                var panel = new StackPanel();
+                panel.Children.Add(new System.Windows.Controls.TextBlock { Text = desc, TextWrapping = TextWrapping.Wrap });
+                panel.Children.Add(statusLabel);
+                panel.Children.Add(progressBar);
+
+                var dialog = new ContentDialog
+                {
+                    Title = title,
+                    Content = panel,
+                    CloseButtonText = cancelText,
+                    DialogHost = DialogHostContainer,
+                    Padding = new Thickness(8, 4, 8, 8)
+                };
+
+                var progress = new Progress<LocalWhisperDownloadProgress>(p =>
+                {
+                    string step = string.Equals(p.Stage, "server", StringComparison.OrdinalIgnoreCase) ? "1/2" : "2/2";
+                    progressBar.IsIndeterminate = !p.TotalBytes.HasValue;
+                    progressBar.Value = p.Percent;
+                    statusLabel.Text = p.TotalBytes.HasValue
+                        ? $"{step} — {p.Percent:F0}%"
+                        : $"{step} — {p.BytesReceived / (1024.0 * 1024.0):F1} MB";
+                });
+
+                DialogHostContainer.Visibility = Visibility.Visible;
+                var dialogTask = dialog.ShowAsync();
+                Exception? downloadError = null;
+
+                var downloadTask = Task.Run(async () =>
+                {
+                    try
+                    {
+                        await LocalWhisperManager.DownloadAsync(twoWay, progress, cts.Token);
+                        succeeded = true;
+                    }
+                    catch (OperationCanceledException)
+                    {
+                    }
+                    catch (Exception ex)
+                    {
+                        downloadError = ex;
+                    }
+                    finally
+                    {
+                        await Dispatcher.InvokeAsync(() =>
+                        {
+                            try { dialog.Hide(); } catch { }
+                        });
+                    }
+                });
+
+                await dialogTask;
+                if (!succeeded && downloadError == null)
+                    cts.Cancel();
+
+                await downloadTask;
+                DialogHostContainer.Visibility = Visibility.Collapsed;
+
+                if (downloadError != null)
+                {
+                    AppError.NotifyOperator("TwoWay.AutoSetup", downloadError, showSnackbar: true);
+                    return false;
+                }
+
+                if (succeeded)
+                {
+                    string doneMsg = Application.Current?.TryFindResource("Loc.TwoWay.AutoSetupDone") as string
+                                     ?? "Two-Way mode is ready.";
+                    SnackbarHost.Show("OK", doneMsg, SnackbarType.Success);
+                }
+                return succeeded;
+            }
+            finally
+            {
+                DialogHostContainer.Visibility = Visibility.Collapsed;
+                _isAutoSettingUpTwoWay = false;
             }
         }
 

@@ -161,5 +161,9 @@
     <sys:String x:Key="Loc.TwoWay.SilencePauseMs">静音停顿 (ms)</sys:String>
     <sys:String x:Key="Loc.TwoWay.MaxUtteranceSec">单句最长 (秒)</sys:String>
     <sys:String x:Key="Loc.TwoWay.ContextTurns">上下文轮数</sys:String>
+    <sys:String x:Key="Loc.TwoWay.AutoSetupTitle">正在准备双向对话</sys:String>
+    <sys:String x:Key="Loc.TwoWay.AutoSetupDesc">正在首次下载免费离线语音包（仅需一次）。完成后将自动开启双向模式。</sys:String>
+    <sys:String x:Key="Loc.TwoWay.AutoSetupDone">双向对话模式已就绪。</sys:String>
+    <sys:String x:Key="Loc.TwoWay.AdvancedOptions">高级选项（URL、提示词与端口）</sys:String>
 
 </ResourceDictionary>

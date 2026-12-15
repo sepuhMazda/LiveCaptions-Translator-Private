@@ -161,5 +161,9 @@
     <sys:String x:Key="Loc.TwoWay.SilencePauseMs">Silence Pause (ms)</sys:String>
     <sys:String x:Key="Loc.TwoWay.MaxUtteranceSec">Max Utterance (s)</sys:String>
     <sys:String x:Key="Loc.TwoWay.ContextTurns">Context Turns</sys:String>
+    <sys:String x:Key="Loc.TwoWay.AutoSetupTitle">Preparing Two-Way Conversation</sys:String>
+    <sys:String x:Key="Loc.TwoWay.AutoSetupDesc">Downloading the free offline speech pack (one-time setup). Two-Way mode will start automatically when ready.</sys:String>
+    <sys:String x:Key="Loc.TwoWay.AutoSetupDone">Two-Way Conversation is ready.</sys:String>
+    <sys:String x:Key="Loc.TwoWay.AdvancedOptions">Advanced Options (URLs, Prompt &amp; Port)</sys:String>
 
 </ResourceDictionary>

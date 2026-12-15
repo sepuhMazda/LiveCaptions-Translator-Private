@@ -149,24 +149,34 @@ namespace LiveCaptionsTranslator
             }
         }
 
-        private void TwoWayToggleButton_Click(object sender, RoutedEventArgs e)
+        private async void TwoWayToggleButton_Click(object sender, RoutedEventArgs e)
         {
             var twoWay = Translator.Setting?.TwoWay;
             if (twoWay == null)
                 return;
 
-            if (!twoWay.Enabled && !Translator.IsTwoWayEngineReady(twoWay))
+            if (twoWay.Enabled)
             {
-                string title = Application.Current?.TryFindResource("Loc.TwoWay.NotConfiguredTitle") as string
-                               ?? "Two-Way Mode Not Ready";
-                string msg = Application.Current?.TryFindResource("Loc.TwoWay.NotConfiguredMsg") as string
-                             ?? "Ask a Power User to configure the Two-Way engine in Settings -> Power User Mode.";
-                SnackbarHost.Show(title, msg, SnackbarType.Info, timeout: 4, closeButton: true);
+                twoWay.Enabled = false;
+                Translator.SyncTwoWayPipeline();
+                UpdateTwoWayPill();
+                ApplyActiveLayout();
                 return;
             }
 
-            twoWay.Enabled = !twoWay.Enabled;
-            Translator.SyncTwoWayPipeline();
+            if (Application.Current.MainWindow is MainWindow mw)
+            {
+                TwoWayToggleButton.IsEnabled = false;
+                try
+                {
+                    await mw.EnableTwoWayWithAutoSetupAsync();
+                }
+                finally
+                {
+                    TwoWayToggleButton.IsEnabled = true;
+                }
+            }
+
             UpdateTwoWayPill();
             ApplyActiveLayout();
         }

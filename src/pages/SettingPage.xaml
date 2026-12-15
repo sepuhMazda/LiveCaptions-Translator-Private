@@ -747,64 +747,62 @@
                                 Minimum="0"
                                 Visibility="Collapsed" />
 
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="12" />
-                                    <ColumnDefinition Width="110" />
-                                </Grid.ColumnDefinitions>
-                                <StackPanel Grid.Column="0">
-                                    <TextBlock Margin="0,0,0,4" FontSize="12" Opacity="0.72" Text="{DynamicResource Loc.TwoWay.WhisperModel}" />
-                                    <ComboBox
-                                        x:Name="WhisperModelBox"
-                                        HorizontalAlignment="Stretch"
-                                        IsEditable="True"
-                                        Text="{Binding TwoWay.LocalWhisperModel, Mode=TwoWay, UpdateSourceTrigger=LostFocus}">
-                                        <ComboBoxItem Content="ggml-small-q5_1.bin" />
-                                        <ComboBoxItem Content="ggml-base-q5_1.bin" />
-                                        <ComboBoxItem Content="ggml-large-v3-turbo-q5_0.bin" />
-                                    </ComboBox>
+                            <TextBlock Margin="0,0,0,4" FontSize="12" Opacity="0.72" Text="{DynamicResource Loc.TwoWay.WhisperModel}" />
+                            <ComboBox
+                                x:Name="WhisperModelBox"
+                                HorizontalAlignment="Stretch"
+                                IsEditable="True"
+                                Text="{Binding TwoWay.LocalWhisperModel, Mode=TwoWay, UpdateSourceTrigger=LostFocus}">
+                                <ComboBoxItem Content="ggml-small-q5_1.bin" />
+                                <ComboBoxItem Content="ggml-base-q5_1.bin" />
+                                <ComboBoxItem Content="ggml-large-v3-turbo-q5_0.bin" />
+                            </ComboBox>
+
+                            <Expander
+                                Margin="0,8,0,0"
+                                Header="{DynamicResource Loc.TwoWay.AdvancedOptions}"
+                                IsExpanded="False">
+                                <StackPanel Margin="0,6,0,0">
+                                    <TextBlock Margin="0,0,0,4" FontSize="12" Opacity="0.72" Text="{DynamicResource Loc.TwoWay.WhisperServerUrl}" />
+                                    <ui:TextBox Text="{Binding TwoWay.LocalWhisperServerUrl, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" />
+
+                                    <TextBlock Margin="0,8,0,4" FontSize="12" Opacity="0.72" Text="{DynamicResource Loc.TwoWay.WhisperModelBaseUrl}" />
+                                    <ui:TextBox Text="{Binding TwoWay.LocalWhisperModelBaseUrl, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" />
+
+                                    <Grid Margin="0,8,0,0">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="12" />
+                                            <ColumnDefinition Width="110" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0">
+                                            <TextBlock Margin="0,0,0,4" FontSize="12" Opacity="0.72" Text="{DynamicResource Loc.TwoWay.WhisperDir}" />
+                                            <ui:TextBox Text="{Binding TwoWay.LocalWhisperDirectory, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" />
+                                        </StackPanel>
+                                        <ui:Button
+                                            Grid.Column="1"
+                                            Margin="6,20,0,0"
+                                            VerticalAlignment="Top"
+                                            Click="BrowseWhisperDir_Click"
+                                            Content="{DynamicResource Loc.Setting.Browse}" />
+                                        <StackPanel Grid.Column="3">
+                                            <TextBlock Margin="0,0,0,4" FontSize="12" Opacity="0.72" Text="{DynamicResource Loc.TwoWay.WhisperPort}" />
+                                            <ui:NumberBox
+                                                ClearButtonEnabled="False"
+                                                Maximum="65535"
+                                                Minimum="0"
+                                                SmallChange="1"
+                                                Value="{Binding TwoWay.LocalWhisperPort, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                        </StackPanel>
+                                    </Grid>
                                 </StackPanel>
-                                <StackPanel Grid.Column="2">
-                                    <TextBlock Margin="0,0,0,4" FontSize="12" Opacity="0.72" Text="{DynamicResource Loc.TwoWay.WhisperPort}" />
-                                    <ui:NumberBox
-                                        ClearButtonEnabled="False"
-                                        Maximum="65535"
-                                        Minimum="0"
-                                        SmallChange="1"
-                                        Value="{Binding TwoWay.LocalWhisperPort, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                                </StackPanel>
-                            </Grid>
-
-                            <TextBlock Margin="0,8,0,4" FontSize="12" Opacity="0.72" Text="{DynamicResource Loc.TwoWay.WhisperServerUrl}" />
-                            <ui:TextBox Text="{Binding TwoWay.LocalWhisperServerUrl, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" />
-
-                            <TextBlock Margin="0,8,0,4" FontSize="12" Opacity="0.72" Text="{DynamicResource Loc.TwoWay.WhisperModelBaseUrl}" />
-                            <ui:TextBox Text="{Binding TwoWay.LocalWhisperModelBaseUrl, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" />
-
-                            <TextBlock Margin="0,8,0,4" FontSize="12" Opacity="0.72" Text="{DynamicResource Loc.TwoWay.WhisperDir}" />
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <ui:TextBox
-                                    Grid.Column="0"
-                                    Text="{Binding TwoWay.LocalWhisperDirectory, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" />
-                                <ui:Button
-                                    Grid.Column="1"
-                                    Margin="6,0,0,0"
-                                    Click="BrowseWhisperDir_Click"
-                                    Content="{DynamicResource Loc.Setting.Browse}" />
-                            </Grid>
+                            </Expander>
                         </StackPanel>
 
                         <!-- Gemini Multimodal Audio Panel -->
                         <StackPanel x:Name="GeminiPanel" Margin="0,10,0,0" Visibility="Collapsed">
-                            <TextBlock Margin="0,0,0,4" FontSize="12" Opacity="0.72" Text="{DynamicResource Loc.TwoWay.ApiBaseUrl}" />
-                            <ui:TextBox Text="{Binding TwoWay.GeminiApiBaseUrl, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" />
-
-                            <TextBlock Margin="0,8,0,4" FontSize="12" Opacity="0.72" Text="{DynamicResource Loc.TwoWay.ApiKey}" />
+                            <TextBlock Margin="0,0,0,4" FontSize="12" Opacity="0.72" Text="{DynamicResource Loc.TwoWay.ApiKey}" />
                             <ui:PasswordBox x:Name="GeminiApiKeyBox" PasswordChanged="GeminiApiKeyBox_PasswordChanged" />
 
                             <TextBlock Margin="0,8,0,4" FontSize="12" Opacity="0.72" Text="{DynamicResource Loc.TwoWay.ModelId}" />
@@ -828,24 +826,28 @@
                                     Icon="{ui:SymbolIcon ArrowClockwise16}" />
                             </Grid>
 
-                            <TextBlock Margin="0,8,0,4" FontSize="12" Opacity="0.72" Text="{DynamicResource Loc.TwoWay.Prompt}" />
-                            <ui:TextBox
-                                MaxHeight="96"
-                                AcceptsReturn="True"
-                                Text="{Binding TwoWay.GeminiPrompt, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
-                                TextWrapping="Wrap"
-                                VerticalScrollBarVisibility="Auto" />
+                            <Expander
+                                Margin="0,8,0,0"
+                                Header="{DynamicResource Loc.TwoWay.AdvancedOptions}"
+                                IsExpanded="False">
+                                <StackPanel Margin="0,6,0,0">
+                                    <TextBlock Margin="0,0,0,4" FontSize="12" Opacity="0.72" Text="{DynamicResource Loc.TwoWay.ApiBaseUrl}" />
+                                    <ui:TextBox Text="{Binding TwoWay.GeminiApiBaseUrl, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" />
+
+                                    <TextBlock Margin="0,8,0,4" FontSize="12" Opacity="0.72" Text="{DynamicResource Loc.TwoWay.Prompt}" />
+                                    <ui:TextBox
+                                        MaxHeight="96"
+                                        AcceptsReturn="True"
+                                        Text="{Binding TwoWay.GeminiPrompt, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                                        TextWrapping="Wrap"
+                                        VerticalScrollBarVisibility="Auto" />
+                                </StackPanel>
+                            </Expander>
                         </StackPanel>
 
                         <!-- OpenAI-Compatible STT Panel -->
                         <StackPanel x:Name="SttPanel" Margin="0,10,0,0" Visibility="Collapsed">
-                            <TextBlock Margin="0,0,0,4" FontSize="12" Opacity="0.72" Text="{DynamicResource Loc.TwoWay.SttApiUrl}" />
-                            <ui:TextBox Text="{Binding TwoWay.SttApiUrl, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" />
-
-                            <TextBlock Margin="0,8,0,4" FontSize="12" Opacity="0.72" Text="{DynamicResource Loc.TwoWay.SttModelsUrl}" />
-                            <ui:TextBox Text="{Binding TwoWay.SttModelsUrl, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" />
-
-                            <TextBlock Margin="0,8,0,4" FontSize="12" Opacity="0.72" Text="{DynamicResource Loc.TwoWay.ApiKey}" />
+                            <TextBlock Margin="0,0,0,4" FontSize="12" Opacity="0.72" Text="{DynamicResource Loc.TwoWay.ApiKey}" />
                             <ui:PasswordBox x:Name="SttApiKeyBox" PasswordChanged="SttApiKeyBox_PasswordChanged" />
 
                             <TextBlock Margin="0,8,0,4" FontSize="12" Opacity="0.72" Text="{DynamicResource Loc.TwoWay.ModelId}" />
@@ -869,23 +871,34 @@
                                     Icon="{ui:SymbolIcon ArrowClockwise16}" />
                             </Grid>
 
-                            <TextBlock Margin="0,8,0,4" FontSize="12" Opacity="0.72" Text="{DynamicResource Loc.TwoWay.Prompt}" />
-                            <ui:TextBox
-                                MaxHeight="84"
-                                AcceptsReturn="True"
-                                Text="{Binding TwoWay.BidirectionalPrompt, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
-                                TextWrapping="Wrap"
-                                VerticalScrollBarVisibility="Auto" />
+                            <Expander
+                                Margin="0,8,0,0"
+                                Header="{DynamicResource Loc.TwoWay.AdvancedOptions}"
+                                IsExpanded="False">
+                                <StackPanel Margin="0,6,0,0">
+                                    <TextBlock Margin="0,0,0,4" FontSize="12" Opacity="0.72" Text="{DynamicResource Loc.TwoWay.SttApiUrl}" />
+                                    <ui:TextBox Text="{Binding TwoWay.SttApiUrl, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" />
+
+                                    <TextBlock Margin="0,8,0,4" FontSize="12" Opacity="0.72" Text="{DynamicResource Loc.TwoWay.SttModelsUrl}" />
+                                    <ui:TextBox Text="{Binding TwoWay.SttModelsUrl, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" />
+
+                                    <TextBlock Margin="0,8,0,4" FontSize="12" Opacity="0.72" Text="{DynamicResource Loc.TwoWay.Prompt}" />
+                                    <ui:TextBox
+                                        MaxHeight="84"
+                                        AcceptsReturn="True"
+                                        Text="{Binding TwoWay.BidirectionalPrompt, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                                        TextWrapping="Wrap"
+                                        VerticalScrollBarVisibility="Auto" />
+                                </StackPanel>
+                            </Expander>
                         </StackPanel>
 
-                        <!-- Loopback Device & VAD Tuning (Power User ONLY) -->
-                        <Border
-                            Margin="0,12,0,0"
-                            Padding="0,10,0,0"
-                            BorderBrush="{DynamicResource App.DividerBrush}"
-                            BorderThickness="0,1,0,0">
-                            <StackPanel>
-                                <TextBlock Margin="0,0,0,4" FontSize="12" Opacity="0.72" Text="{DynamicResource Loc.TwoWay.LoopbackDevice}" />
+                        <!-- Loopback Device & VAD Tuning (Folded inside Advanced Expander) -->
+                        <Expander
+                            Margin="0,10,0,0"
+                            Header="{DynamicResource Loc.TwoWay.LoopbackDevice}"
+                            IsExpanded="False">
+                            <StackPanel Margin="0,6,0,0">
                                 <Grid Margin="0,0,0,10">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*" />
@@ -957,7 +970,7 @@
                                     </StackPanel>
                                 </Grid>
                             </StackPanel>
-                        </Border>
+                        </Expander>
                     </StackPanel>
                 </ui:Card>
             </StackPanel>

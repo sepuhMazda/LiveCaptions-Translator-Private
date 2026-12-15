@@ -352,7 +352,7 @@ namespace LiveCaptionsTranslator
             isInitializing = false;
         }
 
-        private void TwoWayEnabledSwitch_Changed(object sender, RoutedEventArgs e)
+        private async void TwoWayEnabledSwitch_Changed(object sender, RoutedEventArgs e)
         {
             if (isInitializing || Translator.Setting == null)
                 return;
@@ -360,22 +360,32 @@ namespace LiveCaptionsTranslator
             bool wantsOn = TwoWayEnabledSwitch.IsChecked == true;
             var twoWay = Translator.Setting.TwoWay;
 
-            if (wantsOn && !Translator.IsTwoWayEngineReady(twoWay))
+            if (!wantsOn)
             {
-                isInitializing = true;
-                TwoWayEnabledSwitch.IsChecked = false;
-                isInitializing = false;
-
-                string title = Application.Current?.TryFindResource("Loc.TwoWay.NotConfiguredTitle") as string
-                               ?? "Two-Way Mode Not Ready";
-                string msg = Application.Current?.TryFindResource("Loc.TwoWay.NotConfiguredMsg") as string
-                             ?? "Ask a Power User to configure the Two-Way engine in Settings -> Power User Mode.";
-                SnackbarHost.Show(title, msg, SnackbarType.Info, timeout: 4, closeButton: true);
+                twoWay.Enabled = false;
+                Translator.SyncTwoWayPipeline();
                 return;
             }
 
-            twoWay.Enabled = wantsOn;
-            Translator.SyncTwoWayPipeline();
+            if (Application.Current.MainWindow is MainWindow mw)
+            {
+                TwoWayEnabledSwitch.IsEnabled = false;
+                try
+                {
+                    bool ok = await mw.EnableTwoWayWithAutoSetupAsync();
+                    if (!ok)
+                    {
+                        isInitializing = true;
+                        TwoWayEnabledSwitch.IsChecked = false;
+                        isInitializing = false;
+                    }
+                    UpdateWhisperStatusDisplay();
+                }
+                finally
+                {
+                    TwoWayEnabledSwitch.IsEnabled = true;
+                }
+            }
         }
 
         private void TwoWayLangBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
