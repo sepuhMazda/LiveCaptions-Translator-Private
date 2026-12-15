@@ -166,5 +166,13 @@
     <sys:String x:Key="Loc.TwoWay.AutoSetupDesc">Mengunduh paket pengenalan suara gratis (cukup sekali saja). Mode 2-Arah akan langsung aktif setelah selesai.</sys:String>
     <sys:String x:Key="Loc.TwoWay.AutoSetupDone">Mode Percakapan 2-Arah siap digunakan.</sys:String>
     <sys:String x:Key="Loc.TwoWay.AdvancedOptions">Pengaturan Lanjutan (URL, Prompt &amp; Port)</sys:String>
+    <sys:String x:Key="Loc.TwoWay.TestEngine">Tes</sys:String>
+    <sys:String x:Key="Loc.TwoWay.AudioAndVad">Audio Loopback &amp; Tuning VAD</sys:String>
+    <sys:String x:Key="Loc.TwoWay.MinUtteranceMs">Suara Minimal (ms)</sys:String>
+    <sys:String x:Key="Loc.TwoWay.PreRollMs">Buffer Awal / Pre-Roll (ms)</sys:String>
+    <sys:String x:Key="Loc.TwoWay.Diagnostics">Konfigurasi &amp; Diagnostik</sys:String>
+    <sys:String x:Key="Loc.TwoWay.OpenConfig">setting.json</sys:String>
+    <sys:String x:Key="Loc.TwoWay.OpenErrorLog">Log Error</sys:String>
+    <sys:String x:Key="Loc.TwoWay.NoErrorLog">Belum ada catatan error.</sys:String>
 
 </ResourceDictionary>

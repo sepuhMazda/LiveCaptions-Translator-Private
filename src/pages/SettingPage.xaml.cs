@@ -694,6 +694,141 @@ namespace LiveCaptionsTranslator
             }
         }
 
+        private async void TestTwoWayEngine_Click(object sender, RoutedEventArgs e)
+        {
+            var twoWay = Translator.Setting?.TwoWay;
+            if (twoWay == null)
+                return;
+
+            TestTwoWayEngineButton.IsEnabled = false;
+            var sw = Stopwatch.StartNew();
+            try
+            {
+                string detail;
+                if (twoWay.EngineProvider == TwoWayEngineProvider.LocalWhisper)
+                {
+                    int port = await LocalWhisperManager.TestServerAsync(twoWay);
+                    detail = $"Whisper Server ready on 127.0.0.1:{port} ({sw.ElapsedMilliseconds} ms)";
+                }
+                else if (twoWay.EngineProvider == TwoWayEngineProvider.GeminiAudio)
+                {
+                    var models = await TwoWayCloudClient.FetchGeminiModelsAsync(twoWay);
+                    GeminiModelBox.ItemsSource = models;
+                    detail = $"Gemini OK ({models.Count} models, {sw.ElapsedMilliseconds} ms)";
+                }
+                else
+                {
+                    var models = await TwoWayCloudClient.FetchOpenAiCompatibleModelsAsync(twoWay);
+                    SttModelBox.ItemsSource = models;
+                    detail = $"STT API OK ({models.Count} models, {sw.ElapsedMilliseconds} ms)";
+                }
+
+                SnackbarHost.Show("OK", detail, SnackbarType.Success, timeout: 4, closeButton: true);
+            }
+            catch (Exception ex)
+            {
+                AppError.NotifyOperator("SettingPage.TestTwoWayEngine", ex, showSnackbar: true);
+            }
+            finally
+            {
+                TestTwoWayEngineButton.IsEnabled = true;
+            }
+        }
+
+        private void FillGroqPreset_Click(object sender, RoutedEventArgs e)
+        {
+            var twoWay = Translator.Setting?.TwoWay;
+            if (twoWay == null)
+                return;
+
+            twoWay.SttApiUrl = "https://api.groq.com/openai/v1/audio/transcriptions";
+            twoWay.SttModelsUrl = "https://api.groq.com/openai/v1/models";
+            twoWay.SttModel = "whisper-large-v3-turbo";
+        }
+
+        private void FillOpenAiSttPreset_Click(object sender, RoutedEventArgs e)
+        {
+            var twoWay = Translator.Setting?.TwoWay;
+            if (twoWay == null)
+                return;
+
+            twoWay.SttApiUrl = "https://api.openai.com/v1/audio/transcriptions";
+            twoWay.SttModelsUrl = "https://api.openai.com/v1/models";
+            twoWay.SttModel = "gpt-4o-mini-transcribe";
+        }
+
+        private void ResetGeminiPrompt_Click(object sender, RoutedEventArgs e)
+        {
+            if (Translator.Setting != null)
+                Translator.Setting.TwoWay.GeminiPrompt = TwoWaySetting.DefaultGeminiPrompt;
+        }
+
+        private void ResetBidirectionalPrompt_Click(object sender, RoutedEventArgs e)
+        {
+            if (Translator.Setting != null)
+                Translator.Setting.TwoWay.BidirectionalPrompt = TwoWaySetting.DefaultBidirectionalPrompt;
+        }
+
+        private void OpenDbFolder_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                string? dir = Path.GetDirectoryName(SQLiteHistoryLogger.GetDatabaseFilePath());
+                if (!string.IsNullOrEmpty(dir))
+                {
+                    Directory.CreateDirectory(dir);
+                    Process.Start(new ProcessStartInfo { FileName = dir, UseShellExecute = true });
+                }
+            }
+            catch (Exception ex)
+            {
+                AppError.NotifyOperator("SettingPage.OpenDbFolder", ex, showSnackbar: true);
+            }
+        }
+
+        private void OpenSettingJson_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                Translator.Setting?.Save();
+                string path = Path.Combine(Directory.GetCurrentDirectory(), Setting.FILENAME);
+                if (File.Exists(path))
+                    Process.Start(new ProcessStartInfo { FileName = path, UseShellExecute = true });
+            }
+            catch (Exception ex)
+            {
+                AppError.NotifyOperator("SettingPage.OpenSettingJson", ex, showSnackbar: true);
+            }
+        }
+
+        private void OpenErrorLog_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                string[] candidates =
+                [
+                    Path.Combine(AppContext.BaseDirectory, "error.log"),
+                    Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                        "LiveCaptionsTranslator", "error.log")
+                ];
+                string? found = candidates.FirstOrDefault(File.Exists);
+                if (found != null)
+                {
+                    Process.Start(new ProcessStartInfo { FileName = found, UseShellExecute = true });
+                }
+                else
+                {
+                    string msg = Application.Current?.TryFindResource("Loc.TwoWay.NoErrorLog") as string
+                                 ?? "No error log recorded yet.";
+                    SnackbarHost.Show("OK", msg, SnackbarType.Info);
+                }
+            }
+            catch (Exception ex)
+            {
+                AppError.NotifyOperator("SettingPage.OpenErrorLog", ex, showSnackbar: true);
+            }
+        }
+
         private void TvMonitorBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             if (isInitializing || Translator.Setting == null || TvMonitorBox.SelectedItem is not MonitorOption opt)

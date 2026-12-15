@@ -236,6 +236,9 @@ namespace LiveCaptionsTranslator.apis
             return ParseWhisperJson(body);
         }
 
+        public static Task<int> TestServerAsync(TwoWaySetting setting, CancellationToken token = default) =>
+            EnsureServerRunningAsync(setting, token);
+
         public static void StopServer()
         {
             bool acquired = ServerGate.Wait(TimeSpan.FromSeconds(2));

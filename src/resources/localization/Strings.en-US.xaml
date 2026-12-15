@@ -166,5 +166,13 @@
     <sys:String x:Key="Loc.TwoWay.AutoSetupDesc">Downloading the free offline speech pack (one-time setup). Two-Way mode will start automatically when ready.</sys:String>
     <sys:String x:Key="Loc.TwoWay.AutoSetupDone">Two-Way Conversation is ready.</sys:String>
     <sys:String x:Key="Loc.TwoWay.AdvancedOptions">Advanced Options (URLs, Prompt &amp; Port)</sys:String>
+    <sys:String x:Key="Loc.TwoWay.TestEngine">Test</sys:String>
+    <sys:String x:Key="Loc.TwoWay.AudioAndVad">Audio Loopback &amp; VAD Tuning</sys:String>
+    <sys:String x:Key="Loc.TwoWay.MinUtteranceMs">Min Speech (ms)</sys:String>
+    <sys:String x:Key="Loc.TwoWay.PreRollMs">Pre-Roll Buffer (ms)</sys:String>
+    <sys:String x:Key="Loc.TwoWay.Diagnostics">Config &amp; Diagnostics</sys:String>
+    <sys:String x:Key="Loc.TwoWay.OpenConfig">setting.json</sys:String>
+    <sys:String x:Key="Loc.TwoWay.OpenErrorLog">Error Log</sys:String>
+    <sys:String x:Key="Loc.TwoWay.NoErrorLog">No error log recorded yet.</sys:String>
 
 </ResourceDictionary>

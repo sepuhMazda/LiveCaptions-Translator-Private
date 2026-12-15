@@ -166,5 +166,13 @@
     <sys:String x:Key="Loc.TwoWay.AutoSetupDesc">正在首次下载免费离线语音包（仅需一次）。完成后将自动开启双向模式。</sys:String>
     <sys:String x:Key="Loc.TwoWay.AutoSetupDone">双向对话模式已就绪。</sys:String>
     <sys:String x:Key="Loc.TwoWay.AdvancedOptions">高级选项（URL、提示词与端口）</sys:String>
+    <sys:String x:Key="Loc.TwoWay.TestEngine">测试</sys:String>
+    <sys:String x:Key="Loc.TwoWay.AudioAndVad">系统回环音频与 VAD 调优</sys:String>
+    <sys:String x:Key="Loc.TwoWay.MinUtteranceMs">最短语音 (ms)</sys:String>
+    <sys:String x:Key="Loc.TwoWay.PreRollMs">前导缓冲 (ms)</sys:String>
+    <sys:String x:Key="Loc.TwoWay.Diagnostics">配置与诊断</sys:String>
+    <sys:String x:Key="Loc.TwoWay.OpenConfig">setting.json</sys:String>
+    <sys:String x:Key="Loc.TwoWay.OpenErrorLog">错误日志</sys:String>
+    <sys:String x:Key="Loc.TwoWay.NoErrorLog">暂无错误日志记录。</sys:String>
 
 </ResourceDictionary>
