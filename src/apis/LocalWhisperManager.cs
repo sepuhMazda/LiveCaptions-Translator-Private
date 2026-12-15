@@ -5,6 +5,7 @@ using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Net.Sockets;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using LiveCaptionsTranslator.models;
 using LiveCaptionsTranslator.utils;
@@ -94,7 +95,8 @@ namespace LiveCaptionsTranslator.apis
 
             if (!status.ServerInstalled)
             {
-                string serverUrl = ValidateHttpUrl(setting.LocalWhisperServerUrl, nameof(setting.LocalWhisperServerUrl));
+                string configuredUrl = ValidateHttpUrl(setting.LocalWhisperServerUrl, nameof(setting.LocalWhisperServerUrl));
+                string serverUrl = await ResolveServerDownloadUrlAsync(configuredUrl, token);
                 string zipPath = Path.Combine(rootDir, "whisper-server.zip.part");
                 try
                 {
@@ -317,6 +319,58 @@ namespace LiveCaptionsTranslator.apis
             _runningPort = 0;
         }
 
+        private static async Task<string> ResolveServerDownloadUrlAsync(string configuredUrl, CancellationToken token)
+        {
+            var uri = new Uri(configuredUrl);
+            bool isReleasesApi = uri.Host.Equals("api.github.com", StringComparison.OrdinalIgnoreCase) ||
+                                 (!uri.AbsolutePath.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) &&
+                                  uri.AbsolutePath.Contains("/releases", StringComparison.OrdinalIgnoreCase));
+
+            if (!isReleasesApi)
+                return configuredUrl;
+
+            using var request = new HttpRequestMessage(HttpMethod.Get, configuredUrl);
+            request.Headers.UserAgent.ParseAdd("LiveCaptionsTranslator/0.9.0");
+            request.Headers.Accept.ParseAdd("application/vnd.github+json");
+
+            using var response = await InferenceClient.SendAsync(request, token);
+            string body = await response.Content.ReadAsStringAsync(token);
+            if (!response.IsSuccessStatusCode)
+                throw new HttpRequestException($"Failed to query Whisper releases (HTTP {(int)response.StatusCode}).");
+
+            string[] preferredAssets = RuntimeInformation.ProcessArchitecture == Architecture.Arm64
+                ? ["whisper-bin-win-cpu-arm64.zip", "whisper-bin-x64.zip"]
+                : ["whisper-bin-x64.zip", "whisper-blas-bin-x64.zip"];
+
+            using var doc = JsonDocument.Parse(body);
+            var releases = doc.RootElement.ValueKind == JsonValueKind.Array
+                ? doc.RootElement.EnumerateArray().ToList()
+                : new List<JsonElement> { doc.RootElement };
+
+            foreach (var release in releases)
+            {
+                if (!release.TryGetProperty("assets", out var assets) || assets.ValueKind != JsonValueKind.Array)
+                    continue;
+
+                foreach (string targetName in preferredAssets)
+                {
+                    foreach (var asset in assets.EnumerateArray())
+                    {
+                        if (asset.TryGetProperty("name", out var nameProp) &&
+                            string.Equals(nameProp.GetString(), targetName, StringComparison.OrdinalIgnoreCase) &&
+                            asset.TryGetProperty("browser_download_url", out var urlProp) &&
+                            !string.IsNullOrWhiteSpace(urlProp.GetString()))
+                        {
+                            return ValidateHttpUrl(urlProp.GetString(), nameof(TwoWaySetting.LocalWhisperServerUrl));
+                        }
+                    }
+                }
+            }
+
+            throw new InvalidOperationException(
+                $"No compatible Windows binary archive ({string.Join(" / ", preferredAssets)}) found at '{configuredUrl}'.");
+        }
+
         private static async Task DownloadFileAsync(
             string url,
             string destinationPath,
@@ -328,7 +382,8 @@ namespace LiveCaptionsTranslator.apis
             request.Headers.UserAgent.ParseAdd("LiveCaptionsTranslator/0.9.0");
 
             using var response = await DownloadClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token);
-            response.EnsureSuccessStatusCode();
+            if (!response.IsSuccessStatusCode)
+                throw new HttpRequestException($"Download failed ({stage}, HTTP {(int)response.StatusCode}): {url}");
 
             long? totalBytes = response.Content.Headers.ContentLength;
             await using var src = await response.Content.ReadAsStreamAsync(token);

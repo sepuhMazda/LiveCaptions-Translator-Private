@@ -10,8 +10,10 @@ namespace LiveCaptionsTranslator.models
         public const string DefaultLanguageA = "zh-CN";
         public const string DefaultLanguageB = "id-ID";
         public const string DefaultLocalWhisperModel = "ggml-small-q5_1.bin";
-        public const string DefaultLocalWhisperServerUrl =
+        private const string LegacyBrokenWhisperServerUrl =
             "https://github.com/ggml-org/whisper.cpp/releases/latest/download/whisper-bin-x64.zip";
+        public const string DefaultLocalWhisperServerUrl =
+            "https://api.github.com/repos/ggml-org/whisper.cpp/releases?per_page=15";
         public const string DefaultLocalWhisperModelBaseUrl =
             "https://huggingface.co/ggerganov/whisper.cpp/resolve/main";
         public const string DefaultGeminiApiBaseUrl = "https://generativelanguage.googleapis.com/v1beta";
@@ -271,7 +273,10 @@ namespace LiveCaptionsTranslator.models
 
             localWhisperDirectory ??= string.Empty;
             localWhisperModel = string.IsNullOrWhiteSpace(localWhisperModel) ? DefaultLocalWhisperModel : localWhisperModel.Trim();
-            localWhisperServerUrl = string.IsNullOrWhiteSpace(localWhisperServerUrl) ? DefaultLocalWhisperServerUrl : localWhisperServerUrl.Trim();
+            localWhisperServerUrl = string.IsNullOrWhiteSpace(localWhisperServerUrl) ||
+                                    string.Equals(localWhisperServerUrl.Trim(), LegacyBrokenWhisperServerUrl, StringComparison.OrdinalIgnoreCase)
+                ? DefaultLocalWhisperServerUrl
+                : localWhisperServerUrl.Trim();
             localWhisperModelBaseUrl = string.IsNullOrWhiteSpace(localWhisperModelBaseUrl) ? DefaultLocalWhisperModelBaseUrl : localWhisperModelBaseUrl.Trim();
             localWhisperPort = Math.Clamp(localWhisperPort, 0, 65535);
 
