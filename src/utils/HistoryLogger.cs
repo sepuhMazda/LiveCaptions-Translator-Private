@@ -14,12 +14,13 @@ namespace LiveCaptionsTranslator.utils
 
         private static SqliteConnection? _sharedConnection;
         private static readonly object _connectionLock = new object();
+        private static readonly SemaphoreSlim _dbGate = new(1, 1);
 
         public static string GetDatabaseFilePath(string? directoryOverride = null)
         {
             string? dir = directoryOverride ?? Translator.Setting?.DatabaseDirectory;
             return string.IsNullOrWhiteSpace(dir)
-                ? Path.Combine(Directory.GetCurrentDirectory(), DATABASE_FILENAME)
+                ? Path.Combine(AppContext.BaseDirectory, DATABASE_FILENAME)
                 : Path.Combine(dir, DATABASE_FILENAME);
         }
 
@@ -103,7 +104,7 @@ namespace LiveCaptionsTranslator.utils
             }
         }
 
-        public static Task SwitchDatabaseDirectoryAsync(string? newDirectory, bool copyExistingDb = true)
+        public static async Task SwitchDatabaseDirectoryAsync(string? newDirectory, bool copyExistingDb = true)
         {
             string targetDir = string.IsNullOrWhiteSpace(newDirectory)
                 ? string.Empty
@@ -116,7 +117,7 @@ namespace LiveCaptionsTranslator.utils
             {
                 if (Translator.Setting != null)
                     Translator.Setting.DatabaseDirectory = targetDir;
-                return Task.CompletedTask;
+                return;
             }
 
             if (!string.IsNullOrEmpty(targetDir))
@@ -129,28 +130,34 @@ namespace LiveCaptionsTranslator.utils
                 }
             }
 
-            lock (_connectionLock)
+            await _dbGate.WaitAsync();
+            try
             {
-                if (_sharedConnection != null)
+                lock (_connectionLock)
                 {
-                    if (_sharedConnection.State != System.Data.ConnectionState.Closed)
-                        _sharedConnection.Close();
-                    SqliteConnection.ClearPool(_sharedConnection);
-                    _sharedConnection.Dispose();
-                    _sharedConnection = null;
+                    if (_sharedConnection != null)
+                    {
+                        if (_sharedConnection.State != System.Data.ConnectionState.Closed)
+                            _sharedConnection.Close();
+                        SqliteConnection.ClearPool(_sharedConnection);
+                        _sharedConnection.Dispose();
+                        _sharedConnection = null;
+                    }
+                    SqliteConnection.ClearAllPools();
+
+                    if (copyExistingDb && File.Exists(oldDbPath) && !File.Exists(newDbPath))
+                        File.Copy(oldDbPath, newDbPath, overwrite: false);
+
+                    if (Translator.Setting != null)
+                        Translator.Setting.DatabaseDirectory = targetDir;
+
+                    InitializeDatabase();
                 }
-                SqliteConnection.ClearAllPools();
-
-                if (copyExistingDb && File.Exists(oldDbPath) && !File.Exists(newDbPath))
-                    File.Copy(oldDbPath, newDbPath, overwrite: false);
-
-                if (Translator.Setting != null)
-                    Translator.Setting.DatabaseDirectory = targetDir;
-
-                InitializeDatabase();
             }
-
-            return Task.CompletedTask;
+            finally
+            {
+                _dbGate.Release();
+            }
         }
 
         public static Task LogTranslation(string sourceText, string translatedText,
@@ -165,8 +172,10 @@ namespace LiveCaptionsTranslator.utils
                 INSERT INTO TranslationHistory (Timestamp, SourceText, TranslatedText, TargetLanguage, ApiUsed, SourceLanguage, SpeakerSide)
                 VALUES (@Timestamp, @SourceText, @TranslatedText, @TargetLanguage, @ApiUsed, @SourceLanguage, @SpeakerSide)";
 
-            using (var command = new SqliteCommand(insertQuery, GetConnection()))
+            await _dbGate.WaitAsync(token);
+            try
             {
+                using var command = new SqliteCommand(insertQuery, GetConnection());
                 command.Parameters.AddWithValue("@Timestamp", DateTimeOffset.UtcNow.ToUnixTimeSeconds());
                 command.Parameters.AddWithValue("@SourceText", sourceText);
                 command.Parameters.AddWithValue("@TranslatedText", translatedText);
@@ -176,6 +185,10 @@ namespace LiveCaptionsTranslator.utils
                 command.Parameters.AddWithValue("@SpeakerSide", speakerSide ?? string.Empty);
                 await command.ExecuteNonQueryAsync(token);
             }
+            finally
+            {
+                _dbGate.Release();
+            }
         }
 
         public static async Task<(List<TranslationHistoryEntry>, int)> LoadHistoryAsync(
@@ -183,36 +196,37 @@ namespace LiveCaptionsTranslator.utils
         {
             var history = new List<TranslationHistoryEntry>();
             int totalCount = 0;
-            using (var command = new SqliteCommand(@"
-                SELECT COUNT(*) 
-                FROM TranslationHistory
-                WHERE SourceText LIKE @search OR TranslatedText LIKE @search", GetConnection()))
+            bool needsTimestampMigration = false;
 
+            await _dbGate.WaitAsync(token);
+            try
             {
-                command.Parameters.AddWithValue("@search", $"%{searchText}%");
-                totalCount = Convert.ToInt32(await command.ExecuteScalarAsync(token));
-            }
-
-            // 计算最大页数，至少为 1
-            int maxPage = Math.Max(1, (int)Math.Ceiling(totalCount / (double)maxRow));
-            int offset = Math.Max(0, (page - 1) * maxRow);
-
-            using (var command = new SqliteCommand(@"
-                SELECT Timestamp, SourceText, TranslatedText, TargetLanguage, ApiUsed,
-                       COALESCE(SourceLanguage, '') AS SourceLanguage,
-                       COALESCE(SpeakerSide, '') AS SpeakerSide
-                FROM TranslationHistory
-                WHERE SourceText LIKE @search OR TranslatedText LIKE @search
-                ORDER BY Timestamp DESC
-                LIMIT @maxRow OFFSET @offset", GetConnection()))
-
-            {
-                command.Parameters.AddWithValue("@search", $"%{searchText}%");
-                command.Parameters.AddWithValue("@maxRow", maxRow);
-                command.Parameters.AddWithValue("@offset", offset);
-
-                using (var reader = await command.ExecuteReaderAsync(token))
+                using (var command = new SqliteCommand(@"
+                    SELECT COUNT(*) 
+                    FROM TranslationHistory
+                    WHERE SourceText LIKE @search OR TranslatedText LIKE @search", GetConnection()))
                 {
+                    command.Parameters.AddWithValue("@search", $"%{searchText}%");
+                    totalCount = Convert.ToInt32(await command.ExecuteScalarAsync(token));
+                }
+
+                int maxPage = Math.Max(1, (int)Math.Ceiling(totalCount / (double)maxRow));
+                int offset = Math.Max(0, (page - 1) * maxRow);
+
+                using (var command = new SqliteCommand(@"
+                    SELECT Timestamp, SourceText, TranslatedText, TargetLanguage, ApiUsed,
+                           COALESCE(SourceLanguage, '') AS SourceLanguage,
+                           COALESCE(SpeakerSide, '') AS SpeakerSide
+                    FROM TranslationHistory
+                    WHERE SourceText LIKE @search OR TranslatedText LIKE @search
+                    ORDER BY Timestamp DESC
+                    LIMIT @maxRow OFFSET @offset", GetConnection()))
+                {
+                    command.Parameters.AddWithValue("@search", $"%{searchText}%");
+                    command.Parameters.AddWithValue("@maxRow", maxRow);
+                    command.Parameters.AddWithValue("@offset", offset);
+
+                    using var reader = await command.ExecuteReaderAsync(token);
                     while (await reader.ReadAsync(token))
                     {
                         string unixTime = reader.GetString(reader.GetOrdinal("Timestamp"));
@@ -223,9 +237,8 @@ namespace LiveCaptionsTranslator.utils
                         }
                         catch (FormatException)
                         {
-                            // DEPRECATED
-                            await MigrateOldTimestampFormat();
-                            return await LoadHistoryAsync(page, maxRow, string.Empty);
+                            needsTimestampMigration = true;
+                            break;
                         }
                         history.Add(new TranslationHistoryEntry
                         {
@@ -240,16 +253,32 @@ namespace LiveCaptionsTranslator.utils
                         });
                     }
                 }
+
+                if (needsTimestampMigration)
+                    await MigrateOldTimestampFormatUnlocked();
+                else
+                    return (history, maxPage);
             }
-            return (history, maxPage);
+            finally
+            {
+                _dbGate.Release();
+            }
+
+            return await LoadHistoryAsync(page, maxRow, string.Empty, token);
         }
 
         public static async Task ClearHistory(CancellationToken token = default)
         {
             string selectQuery = "DELETE FROM TranslationHistory; DELETE FROM sqlite_sequence WHERE NAME='TranslationHistory'";
-            using (var command = new SqliteCommand(selectQuery, GetConnection()))
+            await _dbGate.WaitAsync(token);
+            try
             {
+                using var command = new SqliteCommand(selectQuery, GetConnection());
                 await command.ExecuteNonQueryAsync(token);
+            }
+            finally
+            {
+                _dbGate.Release();
             }
         }
 
@@ -261,13 +290,18 @@ namespace LiveCaptionsTranslator.utils
                 ORDER BY Id DESC
                 LIMIT 1";
 
-            using (var command = new SqliteCommand(selectQuery, GetConnection()))
-            using (var reader = await command.ExecuteReaderAsync(token))
+            await _dbGate.WaitAsync(token);
+            try
             {
+                using var command = new SqliteCommand(selectQuery, GetConnection());
+                using var reader = await command.ExecuteReaderAsync(token);
                 if (await reader.ReadAsync(token))
                     return reader.GetString(reader.GetOrdinal("SourceText"));
-                else
-                    return string.Empty;
+                return string.Empty;
+            }
+            finally
+            {
+                _dbGate.Release();
             }
         }
 
@@ -281,9 +315,11 @@ namespace LiveCaptionsTranslator.utils
                 ORDER BY Id DESC
                 LIMIT 1";
 
-            using (var command = new SqliteCommand(selectQuery, GetConnection()))
-            using (var reader = await command.ExecuteReaderAsync(token))
+            await _dbGate.WaitAsync(token);
+            try
             {
+                using var command = new SqliteCommand(selectQuery, GetConnection());
+                using var reader = await command.ExecuteReaderAsync(token);
                 if (await reader.ReadAsync(token))
                 {
                     string unixTime = reader.GetString(reader.GetOrdinal("Timestamp"));
@@ -302,16 +338,26 @@ namespace LiveCaptionsTranslator.utils
                 }
                 return null;
             }
+            finally
+            {
+                _dbGate.Release();
+            }
         }
 
         public static async Task DeleteLastTranslation(CancellationToken token = default)
         {
-            using (var command = new SqliteCommand(@"
-                DELETE FROM TranslationHistory
-                WHERE Id IN (SELECT Id FROM TranslationHistory ORDER BY Id DESC LIMIT 1)",
-                GetConnection()))
+            await _dbGate.WaitAsync(token);
+            try
             {
+                using var command = new SqliteCommand(@"
+                    DELETE FROM TranslationHistory
+                    WHERE Id IN (SELECT Id FROM TranslationHistory ORDER BY Id DESC LIMIT 1)",
+                    GetConnection());
                 await command.ExecuteNonQueryAsync(token);
+            }
+            finally
+            {
+                _dbGate.Release();
             }
         }
 
@@ -400,31 +446,39 @@ namespace LiveCaptionsTranslator.utils
                 FROM TranslationHistory
                 ORDER BY Id {orderDir}";
 
-            using var command = new SqliteCommand(selectQuery, GetConnection());
-            using var reader = await command.ExecuteReaderAsync(token);
-            while (await reader.ReadAsync(token))
+            await _dbGate.WaitAsync(token);
+            try
             {
-                string unixTime = reader.GetString(reader.GetOrdinal("Timestamp"));
-                long unixSeconds = (long)Convert.ToDouble(unixTime, CultureInfo.InvariantCulture);
-                DateTime localTime = DateTimeOffset.FromUnixTimeSeconds(unixSeconds).LocalDateTime;
-                var entry = new TranslationHistoryEntry
+                using var command = new SqliteCommand(selectQuery, GetConnection());
+                using var reader = await command.ExecuteReaderAsync(token);
+                while (await reader.ReadAsync(token))
                 {
-                    Timestamp = localTime.ToString("yyyy-MM-dd HH:mm:ss"),
-                    TimestampFull = localTime.ToString("yyyy-MM-dd HH:mm:ss"),
-                    SourceText = reader.GetString(reader.GetOrdinal("SourceText")),
-                    TranslatedText = reader.GetString(reader.GetOrdinal("TranslatedText")),
-                    TargetLanguage = reader.GetString(reader.GetOrdinal("TargetLanguage")),
-                    ApiUsed = reader.GetString(reader.GetOrdinal("ApiUsed")),
-                    SourceLanguage = reader.GetString(reader.GetOrdinal("SourceLanguage")),
-                    SpeakerSide = reader.GetString(reader.GetOrdinal("SpeakerSide"))
-                };
-                rows.Add((entry, unixSeconds));
+                    string unixTime = reader.GetString(reader.GetOrdinal("Timestamp"));
+                    long unixSeconds = (long)Convert.ToDouble(unixTime, CultureInfo.InvariantCulture);
+                    DateTime localTime = DateTimeOffset.FromUnixTimeSeconds(unixSeconds).LocalDateTime;
+                    var entry = new TranslationHistoryEntry
+                    {
+                        Timestamp = localTime.ToString("yyyy-MM-dd HH:mm:ss"),
+                        TimestampFull = localTime.ToString("yyyy-MM-dd HH:mm:ss"),
+                        SourceText = reader.GetString(reader.GetOrdinal("SourceText")),
+                        TranslatedText = reader.GetString(reader.GetOrdinal("TranslatedText")),
+                        TargetLanguage = reader.GetString(reader.GetOrdinal("TargetLanguage")),
+                        ApiUsed = reader.GetString(reader.GetOrdinal("ApiUsed")),
+                        SourceLanguage = reader.GetString(reader.GetOrdinal("SourceLanguage")),
+                        SpeakerSide = reader.GetString(reader.GetOrdinal("SpeakerSide"))
+                    };
+                    rows.Add((entry, unixSeconds));
+                }
+                return rows;
             }
-            return rows;
+            finally
+            {
+                _dbGate.Release();
+            }
         }
 
         // DEPRECATED
-        private static async Task MigrateOldTimestampFormat()
+        private static async Task MigrateOldTimestampFormatUnlocked()
         {
             var records = new List<(long id, string timestamp)>();
             using (var command = new SqliteCommand("SELECT Id, Timestamp FROM TranslationHistory", GetConnection()))

@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using System.Text.Json.Serialization;
+using LiveCaptionsTranslator.utils;
 
 namespace LiveCaptionsTranslator.models
 {
@@ -142,6 +143,7 @@ namespace LiveCaptionsTranslator.models
         private string apiKey = "";
         private string apiUrl = "";
 
+        [JsonConverter(typeof(ProtectedSecretConverter))]
         public string ApiKey
         {
             get => apiKey;
@@ -162,15 +164,60 @@ namespace LiveCaptionsTranslator.models
         }
     }
 
-    public class OpenRouterConfig : BaseLLMConfig
+    public class Google2Config : TranslateAPIConfig
     {
-        private string apiKey = "";
+        public const string DefaultApiUrl = "https://dictionaryextension-pa.googleapis.com/v1/dictionaryExtensionData";
+        public const string DefaultApiKey = "AIzaSyA6EEtrDCfBkHV8uU2lgGY-N383ZgAOo7Y";
+
+        private string apiUrl = DefaultApiUrl;
+        private string apiKey = DefaultApiKey;
+
+        public string ApiUrl
+        {
+            get => apiUrl;
+            set
+            {
+                apiUrl = value;
+                OnPropertyChanged();
+            }
+        }
+
+        [JsonConverter(typeof(ProtectedSecretConverter))]
         public string ApiKey
         {
             get => apiKey;
             set
             {
                 apiKey = value;
+                OnPropertyChanged();
+            }
+        }
+    }
+
+    public class OpenRouterConfig : BaseLLMConfig
+    {
+        public const string DefaultApiUrl = "https://openrouter.ai/api/v1/chat/completions";
+
+        private string apiKey = "";
+        private string apiUrl = DefaultApiUrl;
+
+        [JsonConverter(typeof(ProtectedSecretConverter))]
+        public string ApiKey
+        {
+            get => apiKey;
+            set
+            {
+                apiKey = value;
+                OnPropertyChanged();
+            }
+        }
+
+        public string ApiUrl
+        {
+            get => apiUrl;
+            set
+            {
+                apiUrl = value;
                 OnPropertyChanged();
             }
         }
@@ -221,6 +268,7 @@ namespace LiveCaptionsTranslator.models
         private string apiKey = "";
         private string apiUrl = "https://api.deepl.com/v2/translate";
 
+        [JsonConverter(typeof(ProtectedSecretConverter))]
         public string ApiKey
         {
             get => apiKey;
@@ -285,6 +333,7 @@ namespace LiveCaptionsTranslator.models
             }
         }
 
+        [JsonConverter(typeof(ProtectedSecretConverter))]
         public string AppSecret
         {
             get => appSecret;
@@ -331,6 +380,7 @@ namespace LiveCaptionsTranslator.models
         private string apiUrl = "http://localhost:8989/translate";
         private string sourceLanguage = "en";
 
+        [JsonConverter(typeof(ProtectedSecretConverter))]
         public string ApiKey
         {
             get => apiKey;
@@ -415,6 +465,7 @@ namespace LiveCaptionsTranslator.models
             }
         }
 
+        [JsonConverter(typeof(ProtectedSecretConverter))]
         public string AppSecret
         {
             get => appSecret;
@@ -460,6 +511,7 @@ namespace LiveCaptionsTranslator.models
         private string apiKey = "";
         private string apiUrl = "http://localhost:5000/translate";
 
+        [JsonConverter(typeof(ProtectedSecretConverter))]
         public string ApiKey
         {
             get => apiKey;

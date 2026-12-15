@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
@@ -18,7 +19,7 @@ namespace LiveCaptionsTranslator
         private static Caption? caption = null;
         private static Setting? setting = null;
 
-        private static readonly Queue<string> pendingTextQueue = new();
+        private static readonly ConcurrentQueue<string> pendingTextQueue = new();
         private static readonly TranslationTaskQueue translationTaskQueue = new();
         private static readonly object twoWayPipelineLock = new();
         private static TwoWayAudioPipeline? twoWayPipeline = null;
@@ -41,7 +42,7 @@ namespace LiveCaptionsTranslator
 
         static Translator()
         {
-            if (!File.Exists(Path.Combine(Directory.GetCurrentDirectory(), models.Setting.FILENAME)))
+            if (!File.Exists(models.Setting.DefaultFilePath))
                 FirstUseFlag = true;
 
             caption = Caption.GetInstance();
@@ -484,10 +485,8 @@ namespace LiveCaptionsTranslator
                     }
 
                     // Translate
-                    if (pendingTextQueue.Count > 0)
+                    if (pendingTextQueue.TryDequeue(out var originalSnapshot))
                     {
-                        var originalSnapshot = pendingTextQueue.Dequeue();
-
                         if (LogOnlyFlag)
                         {
                             Caption.CurrentStatus = TranslatorStatus.Paused;

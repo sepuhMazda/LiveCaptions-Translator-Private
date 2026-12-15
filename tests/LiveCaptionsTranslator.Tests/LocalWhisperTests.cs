@@ -1,0 +1,119 @@
+using System.IO;
+using System.IO.Compression;
+using LiveCaptionsTranslator.apis;
+using LiveCaptionsTranslator.models;
+using Xunit;
+
+namespace LiveCaptionsTranslator.Tests
+{
+    public sealed class LocalWhisperTests
+    {
+        [Fact]
+        public void ExtractZipSafely_RejectsZipSlipTraversal()
+        {
+            string tempDir = Path.Combine(Path.GetTempPath(), $"lct_zipslip_{Guid.NewGuid():N}");
+            Directory.CreateDirectory(tempDir);
+            try
+            {
+                string zipPath = Path.Combine(tempDir, "evil.zip");
+                string extractDir = Path.Combine(tempDir, "out");
+                Directory.CreateDirectory(extractDir);
+
+                using (var archive = ZipFile.Open(zipPath, ZipArchiveMode.Create))
+                {
+                    var entry = archive.CreateEntry("../../escaped.exe");
+                    using var writer = new StreamWriter(entry.Open());
+                    writer.Write("evil");
+                }
+
+                Assert.Throws<InvalidOperationException>(() => LocalWhisperManager.ExtractZipSafely(zipPath, extractDir));
+                Assert.False(File.Exists(Path.Combine(tempDir, "escaped.exe")));
+            }
+            finally
+            {
+                if (Directory.Exists(tempDir))
+                    Directory.Delete(tempDir, recursive: true);
+            }
+        }
+
+        [Fact]
+        public void ExtractZipSafely_ExtractsOnlyWhisperServerAndRequiredDlls()
+        {
+            string tempDir = Path.Combine(Path.GetTempPath(), $"lct_zipfilter_{Guid.NewGuid():N}");
+            Directory.CreateDirectory(tempDir);
+            try
+            {
+                string zipPath = Path.Combine(tempDir, "release.zip");
+                string extractDir = Path.Combine(tempDir, "bin");
+                Directory.CreateDirectory(extractDir);
+
+                using (var archive = ZipFile.Open(zipPath, ZipArchiveMode.Create))
+                {
+                    AddEntry(archive, "Release/whisper-server.exe", "server");
+                    AddEntry(archive, "Release/whisper.dll", "dll");
+                    AddEntry(archive, "Release/ggml-cpu.dll", "dll");
+                    AddEntry(archive, "Release/vcruntime140.dll", "dll");
+                    AddEntry(archive, "Release/wchess.exe", "bloat");
+                    AddEntry(archive, "Release/whisper-cli.exe", "bloat");
+                    AddEntry(archive, "Release/test-vad.exe", "bloat");
+                    AddEntry(archive, "Release/SDL2.dll", "bloat");
+                }
+
+                LocalWhisperManager.ExtractZipSafely(zipPath, extractDir);
+
+                Assert.True(File.Exists(Path.Combine(extractDir, "Release", "whisper-server.exe")));
+                Assert.True(File.Exists(Path.Combine(extractDir, "Release", "whisper.dll")));
+                Assert.True(File.Exists(Path.Combine(extractDir, "Release", "ggml-cpu.dll")));
+                Assert.True(File.Exists(Path.Combine(extractDir, "Release", "vcruntime140.dll")));
+
+                Assert.False(File.Exists(Path.Combine(extractDir, "Release", "wchess.exe")));
+                Assert.False(File.Exists(Path.Combine(extractDir, "Release", "whisper-cli.exe")));
+                Assert.False(File.Exists(Path.Combine(extractDir, "Release", "test-vad.exe")));
+                Assert.False(File.Exists(Path.Combine(extractDir, "Release", "SDL2.dll")));
+            }
+            finally
+            {
+                if (Directory.Exists(tempDir))
+                    Directory.Delete(tempDir, recursive: true);
+            }
+        }
+
+        [Fact]
+        public void SwitchDirectory_MovesFilesAndRejectsNestedPaths()
+        {
+            string tempRoot = Path.Combine(Path.GetTempPath(), $"lct_switch_{Guid.NewGuid():N}");
+            string dirA = Path.Combine(tempRoot, "dirA");
+            string dirB = Path.Combine(tempRoot, "dirB");
+            Directory.CreateDirectory(Path.Combine(dirA, "bin"));
+            Directory.CreateDirectory(Path.Combine(dirA, "models"));
+            try
+            {
+                File.WriteAllText(Path.Combine(dirA, "bin", "whisper-server.exe"), "bin");
+                File.WriteAllText(Path.Combine(dirA, "models", "ggml-small-q5_1.bin"), "model");
+
+                var setting = new TwoWaySetting { LocalWhisperDirectory = dirA };
+
+                // Parent/child paths must be rejected.
+                Assert.Throws<ArgumentException>(() => LocalWhisperManager.SwitchDirectory(setting, Path.Combine(dirA, "nested")));
+                Assert.Throws<ArgumentException>(() => LocalWhisperManager.SwitchDirectory(setting, tempRoot));
+
+                LocalWhisperManager.SwitchDirectory(setting, dirB, moveExisting: true);
+                Assert.Equal(Path.GetFullPath(dirB), setting.LocalWhisperDirectory);
+                Assert.True(LocalWhisperManager.GetStatus(setting).IsReady);
+                Assert.False(Directory.Exists(dirA));
+            }
+            finally
+            {
+                if (Directory.Exists(tempRoot))
+                    Directory.Delete(tempRoot, recursive: true);
+            }
+        }
+
+        private static void AddEntry(ZipArchive archive, string path, string content)
+        {
+            var entry = archive.CreateEntry(path);
+            using var writer = new StreamWriter(entry.Open());
+            writer.Write(content);
+        }
+    }
+}

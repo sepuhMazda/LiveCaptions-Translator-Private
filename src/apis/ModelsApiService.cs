@@ -50,7 +50,7 @@ namespace LiveCaptionsTranslator.apis
 
             try
             {
-                var response = await client.GetAsync(endpoint, token);
+                using var response = await client.GetAsync(endpoint, token);
                 if (!response.IsSuccessStatusCode)
                     return new List<ModelInfo>();
 

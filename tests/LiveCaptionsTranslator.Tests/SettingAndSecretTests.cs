@@ -1,0 +1,149 @@
+using System.IO;
+using System.Text.Json;
+using LiveCaptionsTranslator.models;
+using LiveCaptionsTranslator.utils;
+using Xunit;
+
+namespace LiveCaptionsTranslator.Tests
+{
+    public sealed class SettingAndSecretTests
+    {
+        [Fact]
+        public void SecretProtector_RoundTripsPlaintext_AndHandlesCorruptedCiphertext()
+        {
+            const string raw = "sk-test-secret-key-9876543210";
+
+            string encrypted = SecretProtector.Protect(raw);
+            Assert.StartsWith("dpapi:", encrypted, StringComparison.Ordinal);
+            Assert.DoesNotContain(raw, encrypted, StringComparison.Ordinal);
+            Assert.Equal(raw, SecretProtector.Unprotect(encrypted));
+
+            // Already-protected values must remain idempotent.
+            Assert.Equal(encrypted, SecretProtector.Protect(encrypted));
+
+            // Plaintext legacy values read back as-is.
+            Assert.Equal(raw, SecretProtector.Unprotect(raw));
+
+            // Invalid/foreign DPAPI ciphertext degrades safely to empty string without throwing.
+            Assert.Equal(string.Empty, SecretProtector.Unprotect("dpapi:not-valid-base64!!!"));
+            Assert.Equal(string.Empty, SecretProtector.Unprotect("dpapi:" + Convert.ToBase64String([1, 2, 3, 4])));
+            Assert.Equal(string.Empty, SecretProtector.Protect(string.Empty));
+            Assert.Equal(string.Empty, SecretProtector.Unprotect(null));
+        }
+
+        [Fact]
+        public void Setting_EncryptsApiKeysOnDisk_AndMigratesLegacySettingJson()
+        {
+            string tempDir = Path.Combine(Path.GetTempPath(), $"lct_setting_test_{Guid.NewGuid():N}");
+            Directory.CreateDirectory(tempDir);
+            try
+            {
+                string legacyPath = Path.Combine(tempDir, "legacy.json");
+                string legacyJson = """
+                    {
+                      "ApiName": "Google",
+                      "TargetLanguage": "id-ID",
+                      "Configs": {
+                        "Google": [{}],
+                        "Google2": [{}],
+                        "OpenAI": [{ "ApiKey": "sk-legacy-plain-123", "ApiUrl": "https://api.example.test/v1/chat/completions" }],
+                        "OpenRouter": [{ "ApiKey": "sk-or-legacy-456" }]
+                      }
+                    }
+                    """;
+                File.WriteAllText(legacyPath, legacyJson);
+
+                Setting loaded = Setting.Load(legacyPath);
+
+                // Legacy Google2 {} gets safe default ApiUrl & ApiKey; OpenRouter gets default ApiUrl.
+                var google2 = Assert.IsType<Google2Config>(loaded.Configs["Google2"][0]);
+                Assert.Equal(Google2Config.DefaultApiUrl, google2.ApiUrl);
+                Assert.Equal(Google2Config.DefaultApiKey, google2.ApiKey);
+
+                var openRouter = Assert.IsType<OpenRouterConfig>(loaded.Configs["OpenRouter"][0]);
+                Assert.Equal(OpenRouterConfig.DefaultApiUrl, openRouter.ApiUrl);
+                Assert.Equal("sk-or-legacy-456", openRouter.ApiKey);
+
+                var openAi = Assert.IsType<OpenAIConfig>(loaded.Configs["OpenAI"][0]);
+                Assert.Equal("sk-legacy-plain-123", openAi.ApiKey);
+
+                // TwoWay secrets also encrypt on save and decrypt transparently on reload.
+                loaded.TwoWay.GeminiApiKey = "AIza-fake-gemini-key";
+                loaded.TwoWay.SttApiKey = "gsk_fake_groq_key";
+
+                string savedPath = Path.Combine(tempDir, "saved.json");
+                loaded.Save(savedPath);
+
+                Assert.False(File.Exists(savedPath + ".tmp"));
+                string diskJson = File.ReadAllText(savedPath);
+                Assert.DoesNotContain("sk-legacy-plain-123", diskJson, StringComparison.Ordinal);
+                Assert.DoesNotContain("AIza-fake-gemini-key", diskJson, StringComparison.Ordinal);
+                Assert.DoesNotContain("gsk_fake_groq_key", diskJson, StringComparison.Ordinal);
+                Assert.Contains("dpapi:", diskJson, StringComparison.Ordinal);
+
+                Setting reloaded = Setting.Load(savedPath);
+                Assert.Equal("sk-legacy-plain-123", Assert.IsType<OpenAIConfig>(reloaded.Configs["OpenAI"][0]).ApiKey);
+                Assert.Equal("AIza-fake-gemini-key", reloaded.TwoWay.GeminiApiKey);
+                Assert.Equal("gsk_fake_groq_key", reloaded.TwoWay.SttApiKey);
+            }
+            finally
+            {
+                if (Directory.Exists(tempDir))
+                    Directory.Delete(tempDir, recursive: true);
+            }
+        }
+
+        [Fact]
+        public void TwoWaySetting_ClampsParameters_AndMigratesLegacyWhisperUrl()
+        {
+            var tw = new TwoWaySetting
+            {
+                VadSensitivity = 5.0,
+                SilencePauseMs = 10,
+                MinUtteranceMs = 9999,
+                MaxUtteranceSeconds = 1,
+                PreRollMs = -100,
+                ContextTurns = 99,
+                LocalWhisperServerUrl = "https://github.com/ggml-org/whisper.cpp/releases/latest/download/whisper-bin-x64.zip"
+            };
+            tw.NormalizeDefaults();
+
+            Assert.InRange(tw.VadSensitivity, 0.001, 0.5);
+            Assert.InRange(tw.SilencePauseMs, 200, 3000);
+            Assert.InRange(tw.MinUtteranceMs, 100, 2000);
+            Assert.InRange(tw.MaxUtteranceSeconds, 3, 60);
+            Assert.InRange(tw.PreRollMs, 0, 1000);
+            Assert.InRange(tw.ContextTurns, 0, 20);
+            Assert.Equal(TwoWaySetting.DefaultLocalWhisperServerUrl, tw.LocalWhisperServerUrl);
+        }
+
+        [Fact]
+        public void TranslateAPIConfig_SupportsIndonesianInAllSixDictionaries()
+        {
+            Assert.True(TranslateAPIConfig.SupportedLanguages.ContainsKey("id-ID"));
+            Assert.Equal("ID", DeepLConfig.SupportedLanguages["id-ID"]);
+            Assert.Equal("id", YoudaoConfig.SupportedLanguages["id-ID"]);
+            Assert.Equal("id", MTranServerConfig.SupportedLanguages["id-ID"]);
+            Assert.Equal("id", BaiduConfig.SupportedLanguages["id-ID"]);
+            Assert.Equal("id", LibreTranslateConfig.SupportedLanguages["id-ID"]);
+        }
+
+        [Fact]
+        public void ProtectedSecretConverter_HandlesJsonRoundTrip()
+        {
+            var payload = new SecretHolder { ApiKey = "secret-value-42" };
+            string json = JsonSerializer.Serialize(payload);
+            Assert.DoesNotContain("secret-value-42", json, StringComparison.Ordinal);
+
+            var parsed = JsonSerializer.Deserialize<SecretHolder>(json);
+            Assert.NotNull(parsed);
+            Assert.Equal("secret-value-42", parsed!.ApiKey);
+        }
+
+        private sealed class SecretHolder
+        {
+            [System.Text.Json.Serialization.JsonConverter(typeof(ProtectedSecretConverter))]
+            public string ApiKey { get; set; } = string.Empty;
+        }
+    }
+}

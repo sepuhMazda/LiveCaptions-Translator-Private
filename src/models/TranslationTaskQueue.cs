@@ -25,23 +25,52 @@ namespace LiveCaptionsTranslator.models
             {
                 tasks.Add(newTranslationTask);
             }
-            // Run `OnTaskCompleted` in a new thread.
+            // Run `OnTaskCompleted` when finished, and always release CTS on fault/cancel.
             newTranslationTask.Task.ContinueWith(
-                task => OnTaskCompleted(newTranslationTask),
-                TaskContinuationOptions.OnlyOnRanToCompletion
-            );
+                task =>
+                {
+                    if (task.Status == TaskStatus.RanToCompletion)
+                        return OnTaskCompleted(newTranslationTask);
+
+                    lock (_lock)
+                        tasks.Remove(newTranslationTask);
+                    newTranslationTask.CTS.Dispose();
+                    return Task.CompletedTask;
+                });
         }
 
         private async Task OnTaskCompleted(TranslationTask translationTask)
         {
+            List<CancellationTokenSource>? staleCts = null;
             lock (_lock)
             {
                 var index = tasks.IndexOf(translationTask);
-                for (int i = 0; i < index; i++)
-                    tasks[i].CTS.Cancel();
+                if (index < 0)
+                {
+                    translationTask.CTS.Dispose();
+                    return;
+                }
+
+                if (index > 0)
+                {
+                    staleCts = new List<CancellationTokenSource>(index);
+                    for (int i = 0; i < index; i++)
+                        staleCts.Add(tasks[i].CTS);
+                }
+
                 for (int i = index; i >= 0; i--)
                     tasks.RemoveAt(i);
             }
+
+            if (staleCts != null)
+            {
+                foreach (var cts in staleCts)
+                {
+                    try { cts.Cancel(); } catch (ObjectDisposedException) { }
+                }
+            }
+
+            translationTask.CTS.Dispose();
 
             output = translationTask.Task.Result;
             var translatedText = output.Item1;

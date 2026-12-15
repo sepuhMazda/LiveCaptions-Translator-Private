@@ -16,6 +16,8 @@ namespace LiveCaptionsTranslator.models
     public class Setting : INotifyPropertyChanged
     {
         public static readonly string FILENAME = "setting.json";
+        public static string DefaultFilePath => Path.Combine(AppContext.BaseDirectory, FILENAME);
+        private static readonly object _saveLock = new();
 
         public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -323,7 +325,7 @@ namespace LiveCaptionsTranslator.models
             configs = new Dictionary<string, List<TranslateAPIConfig>>
             {
                 { "Google", [new TranslateAPIConfig()] },
-                { "Google2", [new TranslateAPIConfig()] },
+                { "Google2", [new Google2Config()] },
                 { "Ollama", [new OllamaConfig()] },
                 { "OpenAI", [new OpenAIConfig()] },
                 { "LMStudio", [new LMStudioConfig()] },
@@ -352,7 +354,7 @@ namespace LiveCaptionsTranslator.models
 
         public static Setting Load()
         {
-            string jsonPath = Path.Combine(Directory.GetCurrentDirectory(), FILENAME);
+            string jsonPath = DefaultFilePath;
             try
             {
                 return Load(jsonPath);
@@ -440,7 +442,7 @@ namespace LiveCaptionsTranslator.models
         {
             try
             {
-                Save(FILENAME);
+                Save(DefaultFilePath);
             }
             catch (Exception ex)
             {
@@ -450,14 +452,28 @@ namespace LiveCaptionsTranslator.models
 
         public void Save(string jsonPath)
         {
-            using (FileStream fileStream = File.Open(jsonPath, FileMode.Create, FileAccess.Write, FileShare.Read))
+            lock (_saveLock)
             {
+                string fullPath = Path.GetFullPath(jsonPath);
+                string? dir = Path.GetDirectoryName(fullPath);
+                if (!string.IsNullOrEmpty(dir))
+                    Directory.CreateDirectory(dir);
+
+                // Write to a sibling temp file first so crashes or concurrent saves never truncate setting.json.
+                string tempPath = fullPath + ".tmp";
                 var options = new JsonSerializerOptions
                 {
                     WriteIndented = true,
                     Converters = { new ConfigDictConverter() }
                 };
-                JsonSerializer.Serialize(fileStream, this, options);
+
+                using (FileStream fileStream = File.Open(tempPath, FileMode.Create, FileAccess.Write, FileShare.None))
+                {
+                    JsonSerializer.Serialize(fileStream, this, options);
+                    fileStream.Flush(flushToDisk: true);
+                }
+
+                File.Move(tempPath, fullPath, overwrite: true);
             }
         }
 
@@ -467,10 +483,6 @@ namespace LiveCaptionsTranslator.models
             Translator.Setting?.Save();
         }
 
-        public static bool IsConfigExist()
-        {
-            string jsonPath = Path.Combine(Directory.GetCurrentDirectory(), FILENAME);
-            return File.Exists(jsonPath);
-        }
+        public static bool IsConfigExist() => File.Exists(DefaultFilePath);
     }
 }

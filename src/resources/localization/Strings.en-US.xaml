@@ -174,5 +174,7 @@
     <sys:String x:Key="Loc.TwoWay.OpenConfig">setting.json</sys:String>
     <sys:String x:Key="Loc.TwoWay.OpenErrorLog">Error Log</sys:String>
     <sys:String x:Key="Loc.TwoWay.NoErrorLog">No error log recorded yet.</sys:String>
+    <sys:String x:Key="Loc.History.DeleteConfirmTitle">Delete all translation history?</sys:String>
+    <sys:String x:Key="Loc.History.DeleteConfirmBody">This operation cannot be undone.</sys:String>
 
 </ResourceDictionary>

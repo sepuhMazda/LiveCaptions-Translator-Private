@@ -482,12 +482,28 @@ namespace LiveCaptionsTranslator.apis
                 if (!destPath.StartsWith(fullRoot, StringComparison.OrdinalIgnoreCase))
                     throw new InvalidOperationException($"Unsafe archive entry path rejected: {entry.FullName}");
 
+                if (!IsRequiredWhisperBinary(entry.Name))
+                    continue;
+
                 string? entryDir = Path.GetDirectoryName(destPath);
                 if (!string.IsNullOrEmpty(entryDir))
                     Directory.CreateDirectory(entryDir);
 
                 entry.ExtractToFile(destPath, overwrite: true);
             }
+        }
+
+        private static bool IsRequiredWhisperBinary(string fileName)
+        {
+            if (fileName.Equals("whisper-server.exe", StringComparison.OrdinalIgnoreCase))
+                return true;
+            if (!fileName.EndsWith(".dll", StringComparison.OrdinalIgnoreCase))
+                return false;
+
+            return fileName.StartsWith("whisper", StringComparison.OrdinalIgnoreCase) ||
+                   fileName.StartsWith("ggml", StringComparison.OrdinalIgnoreCase) ||
+                   fileName.StartsWith("vcruntime", StringComparison.OrdinalIgnoreCase) ||
+                   fileName.StartsWith("msvcp", StringComparison.OrdinalIgnoreCase);
         }
 
         private static string FindServerExecutable(string rootDir)

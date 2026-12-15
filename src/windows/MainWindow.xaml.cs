@@ -515,7 +515,10 @@ namespace LiveCaptionsTranslator
 
         public void AutoHeightAdjust(int minHeight = -1, int maxHeight = -1)
         {
-            if (Translator.Setting?.ViewMode != ConversationViewMode.Compact)
+            bool isCompact = Translator.Setting?.TwoWay.Enabled == true
+                ? Translator.Setting.TwoWay.LayoutMode == TwoWayLayoutMode.Compact
+                : Translator.Setting?.ViewMode == ConversationViewMode.Compact;
+            if (!isCompact)
                 return;
 
             if (minHeight > 0 && Height < minHeight)

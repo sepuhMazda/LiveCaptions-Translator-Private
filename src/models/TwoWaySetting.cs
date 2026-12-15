@@ -1,6 +1,8 @@
 using System.ComponentModel;
 using System.IO;
 using System.Runtime.CompilerServices;
+using System.Text.Json.Serialization;
+using LiveCaptionsTranslator.utils;
 using LiveCaptionsTranslator.Utils;
 
 namespace LiveCaptionsTranslator.models
@@ -192,6 +194,7 @@ namespace LiveCaptionsTranslator.models
             set => SetField(ref geminiApiBaseUrl, value);
         }
 
+        [JsonConverter(typeof(ProtectedSecretConverter))]
         public string GeminiApiKey
         {
             get => geminiApiKey;
@@ -222,6 +225,7 @@ namespace LiveCaptionsTranslator.models
             set => SetField(ref sttModelsUrl, value);
         }
 
+        [JsonConverter(typeof(ProtectedSecretConverter))]
         public string SttApiKey
         {
             get => sttApiKey;

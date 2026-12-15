@@ -207,6 +207,7 @@ namespace LiveCaptionsTranslator.apis
                 return $"[ERROR] Translation Failed: {ex.Message}";
             }
 
+            using var _responseGuard = response;
             if (response.IsSuccessStatusCode)
             {
                 string responseString = await response.Content.ReadAsStringAsync();
@@ -268,6 +269,7 @@ namespace LiveCaptionsTranslator.apis
                 return $"[ERROR] Translation Failed: {ex.Message}";
             }
 
+            using var _responseGuard = response;
             if (response.IsSuccessStatusCode)
             {
                 string responseString = await response.Content.ReadAsStringAsync();
@@ -332,6 +334,7 @@ namespace LiveCaptionsTranslator.apis
                 return $"[ERROR] Translation Failed: {ex.Message}";
             }
 
+            using var _responseGuard = response;
             if (response.IsSuccessStatusCode)
             {
                 string responseString = await response.Content.ReadAsStringAsync();
@@ -367,7 +370,9 @@ namespace LiveCaptionsTranslator.apis
         {
             var config = Translator.Setting["OpenRouter"] as OpenRouterConfig;
             string language = ResolveTargetLanguage(OpenRouterConfig.SupportedLanguages);
-            string apiUrl = "https://openrouter.ai/api/v1/chat/completions";
+            string apiUrl = TextUtil.NormalizeUrl(string.IsNullOrWhiteSpace(config?.ApiUrl)
+                ? OpenRouterConfig.DefaultApiUrl
+                : config.ApiUrl);
 
             var messages = new List<BaseLLMConfig.Message>
             {
@@ -413,6 +418,7 @@ namespace LiveCaptionsTranslator.apis
                 return $"[ERROR] Translation Failed: {ex.Message}";
             }
 
+            using var _responseGuard = response;
             if (response.IsSuccessStatusCode)
             {
                 var responseContent = await response.Content.ReadAsStringAsync();
@@ -455,6 +461,7 @@ namespace LiveCaptionsTranslator.apis
                 return $"[ERROR] Translation Failed: {ex.Message}";
             }
 
+            using var _responseGuard = response;
             if (response.IsSuccessStatusCode)
             {
                 string responseString = await response.Content.ReadAsStringAsync();
@@ -477,18 +484,20 @@ namespace LiveCaptionsTranslator.apis
 
         public static async Task<string> Google2(string text, CancellationToken token = default)
         {
-            string apiKey = "AIzaSyA6EEtrDCfBkHV8uU2lgGY-N383ZgAOo7Y";
+            var config = Translator.Setting["Google2"] as Google2Config;
+            string apiKey = string.IsNullOrWhiteSpace(config?.ApiKey) ? Google2Config.DefaultApiKey : config.ApiKey;
+            string baseUrl = string.IsNullOrWhiteSpace(config?.ApiUrl) ? Google2Config.DefaultApiUrl : config.ApiUrl.Trim();
             string language = ResolveTargetLanguage();
             string strategy = "2";
 
             string encodedText = Uri.EscapeDataString(text);
-            string url = $"https://dictionaryextension-pa.googleapis.com/v1/dictionaryExtensionData?" +
-                         $"language={language}&" +
-                         $"key={apiKey}&" +
+            string url = $"{baseUrl}?" +
+                         $"language={Uri.EscapeDataString(language)}&" +
+                         $"key={Uri.EscapeDataString(apiKey)}&" +
                          $"term={encodedText}&" +
                          $"strategy={strategy}";
 
-            var request = new HttpRequestMessage(HttpMethod.Get, url);
+            using var request = new HttpRequestMessage(HttpMethod.Get, url);
             request.Headers.Add("x-referer", "chrome-extension://mgijmajocgfcbeboacabfgobmjgjcoja");
 
             HttpResponseMessage response;
@@ -508,6 +517,7 @@ namespace LiveCaptionsTranslator.apis
                 return $"[ERROR] Translation Failed: {ex.Message}";
             }
 
+            using var _responseGuard = response;
             if (response.IsSuccessStatusCode)
             {
                 string responseBody = await response.Content.ReadAsStringAsync();
@@ -559,6 +569,7 @@ namespace LiveCaptionsTranslator.apis
                 return $"[ERROR] Translation Failed: {ex.Message}";
             }
 
+            using var _responseGuard = response;
             if (response.IsSuccessStatusCode)
             {
                 string responseString = await response.Content.ReadAsStringAsync();
@@ -583,9 +594,8 @@ namespace LiveCaptionsTranslator.apis
             string sourceLanguage = ResolveSourceLanguage("auto", YoudaoConfig.SupportedLanguages);
 
             string salt = DateTime.Now.Millisecond.ToString();
-            string sign = BitConverter.ToString(
-                MD5.Create().ComputeHash(
-                    Encoding.UTF8.GetBytes($"{config.AppKey}{text}{salt}{config.AppSecret}"))).Replace("-", "").ToLower();
+            string sign = Convert.ToHexString(
+                MD5.HashData(Encoding.UTF8.GetBytes($"{config.AppKey}{text}{salt}{config.AppSecret}"))).ToLowerInvariant();
 
             var parameters = new Dictionary<string, string>
             {
@@ -616,6 +626,7 @@ namespace LiveCaptionsTranslator.apis
                 return $"[ERROR] Translation Failed: {ex.Message}";
             }
 
+            using var _responseGuard = response;
             if (response.IsSuccessStatusCode)
             {
                 string responseString = await response.Content.ReadAsStringAsync();
@@ -666,6 +677,7 @@ namespace LiveCaptionsTranslator.apis
                 return $"[ERROR] Translation Failed: {ex.Message}";
             }
 
+            using var _responseGuard = response;
             if (response.IsSuccessStatusCode)
             {
                 string responseString = await response.Content.ReadAsStringAsync();
@@ -683,9 +695,8 @@ namespace LiveCaptionsTranslator.apis
             string sourceLanguage = ResolveSourceLanguage("auto", BaiduConfig.SupportedLanguages);
 
             string salt = DateTime.Now.Millisecond.ToString();
-            string sign = BitConverter.ToString(
-                MD5.Create().ComputeHash(
-                    Encoding.UTF8.GetBytes($"{config.AppId}{text}{salt}{config.AppSecret}"))).Replace("-", "").ToLower();
+            string sign = Convert.ToHexString(
+                MD5.HashData(Encoding.UTF8.GetBytes($"{config.AppId}{text}{salt}{config.AppSecret}"))).ToLowerInvariant();
 
             var parameters = new Dictionary<string, string>
             {
@@ -716,6 +727,7 @@ namespace LiveCaptionsTranslator.apis
                 return $"[ERROR] Translation Failed: {ex.Message}";
             }
 
+            using var _responseGuard = response;
             if (response.IsSuccessStatusCode)
             {
                 string responseString = await response.Content.ReadAsStringAsync();
@@ -768,6 +780,7 @@ namespace LiveCaptionsTranslator.apis
                 return $"[ERROR] Translation Failed: {ex.Message}";
             }
 
+            using var _responseGuard = response;
             if (response.IsSuccessStatusCode)
             {
                 string responseString = await response.Content.ReadAsStringAsync();

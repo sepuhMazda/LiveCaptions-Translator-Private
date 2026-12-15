@@ -174,5 +174,7 @@
     <sys:String x:Key="Loc.TwoWay.OpenConfig">setting.json</sys:String>
     <sys:String x:Key="Loc.TwoWay.OpenErrorLog">錯誤日誌</sys:String>
     <sys:String x:Key="Loc.TwoWay.NoErrorLog">目前尚無錯誤日誌。</sys:String>
+    <sys:String x:Key="Loc.History.DeleteConfirmTitle">確定要刪除所有翻譯紀錄嗎？</sys:String>
+    <sys:String x:Key="Loc.History.DeleteConfirmBody">此操作無法復原。</sys:String>
 
 </ResourceDictionary>

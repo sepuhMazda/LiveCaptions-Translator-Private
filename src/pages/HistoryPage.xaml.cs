@@ -63,26 +63,42 @@ namespace LiveCaptionsTranslator
         private async void Delete_click(object sender, RoutedEventArgs e)
         {
             var dialogHostContainer = (Application.Current.MainWindow as MainWindow)?.DialogHostContainer;
+            if (dialogHostContainer == null)
+                return;
+
+            string titleText = Application.Current?.TryFindResource("Loc.History.DeleteConfirmTitle") as string
+                               ?? "Do you want to delete all history?";
+            string bodyText = Application.Current?.TryFindResource("Loc.History.DeleteConfirmBody") as string
+                              ?? "This operation cannot be undone!";
+            string yesText = Application.Current?.TryFindResource("Loc.Common.Yes") as string ?? "Yes";
+            string noText = Application.Current?.TryFindResource("Loc.Common.No") as string ?? "No";
 
             var dialog = new ContentDialog
             {
                 Title = new TextBlock
                 {
-                    Text = "Do you want to delete all history?",
+                    Text = titleText,
                     FontSize = 18,
                     FontWeight = FontWeights.Regular
                 },
-                Content = "This operation cannot be undone!",
-                PrimaryButtonText = "Yes",
-                CloseButtonText = "No",
+                Content = bodyText,
+                PrimaryButtonText = yesText,
+                CloseButtonText = noText,
                 DefaultButton = ContentDialogButton.Close,
                 DialogHost = dialogHostContainer,
                 Padding = new Thickness(8, 4, 8, 8),
             };
 
             dialogHostContainer.Visibility = Visibility.Visible;
-            var result = await dialog.ShowAsync();
-            dialogHostContainer.Visibility = Visibility.Collapsed;
+            ContentDialogResult result;
+            try
+            {
+                result = await dialog.ShowAsync();
+            }
+            finally
+            {
+                dialogHostContainer.Visibility = Visibility.Collapsed;
+            }
 
             if (result == ContentDialogResult.Primary)
             {
@@ -101,8 +117,11 @@ namespace LiveCaptionsTranslator
 
         private async void maxRow_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
-            string tag = (e.AddedItems[0] as ComboBoxItem).Tag as string;
-            maxRowPerPage = Convert.ToInt32(tag);
+            if (e.AddedItems.Count == 0 || e.AddedItems[0] is not ComboBoxItem item ||
+                !int.TryParse(item.Tag?.ToString(), out int rows) || rows <= 0)
+                return;
+
+            maxRowPerPage = rows;
 
             await LoadHistory();
 

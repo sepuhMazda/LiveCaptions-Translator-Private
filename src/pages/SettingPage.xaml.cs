@@ -791,9 +791,8 @@ namespace LiveCaptionsTranslator
             try
             {
                 Translator.Setting?.Save();
-                string path = Path.Combine(Directory.GetCurrentDirectory(), Setting.FILENAME);
-                if (File.Exists(path))
-                    Process.Start(new ProcessStartInfo { FileName = path, UseShellExecute = true });
+                if (File.Exists(Setting.DefaultFilePath))
+                    Process.Start(new ProcessStartInfo { FileName = Setting.DefaultFilePath, UseShellExecute = true });
             }
             catch (Exception ex)
             {
