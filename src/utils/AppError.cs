@@ -18,6 +18,27 @@ namespace LiveCaptionsTranslator.utils
         private static readonly string AppVersion =
             Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "0.9.0";
 
+        /// <summary>
+        /// Real directory containing the executable. Under PublishSingleFile + self-extract,
+        /// AppContext.BaseDirectory points to a per-build %TEMP%\.net hash folder, losing settings/DB/logs across updates.
+        /// </summary>
+        public static string GetAppDirectory()
+        {
+            string? procPath = Environment.ProcessPath;
+            if (!string.IsNullOrWhiteSpace(procPath))
+            {
+                string fileName = Path.GetFileName(procPath);
+                if (!fileName.Equals("dotnet.exe", StringComparison.OrdinalIgnoreCase) &&
+                    !fileName.StartsWith("testhost", StringComparison.OrdinalIgnoreCase))
+                {
+                    string? dir = Path.GetDirectoryName(procPath);
+                    if (!string.IsNullOrEmpty(dir))
+                        return dir;
+                }
+            }
+            return AppContext.BaseDirectory;
+        }
+
         public static string Localize(string key, string fallback) =>
             Application.Current?.TryFindResource(key) as string ?? fallback;
 
@@ -150,7 +171,7 @@ namespace LiveCaptionsTranslator.utils
             {
                 foreach (string candidate in new[]
                 {
-                    Path.Combine(AppContext.BaseDirectory, "error.log"),
+                    Path.Combine(GetAppDirectory(), "error.log"),
                     Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                         "LiveCaptionsTranslator", "error.log")
                 })

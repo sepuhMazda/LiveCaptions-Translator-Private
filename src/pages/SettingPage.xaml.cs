@@ -1008,7 +1008,7 @@ namespace LiveCaptionsTranslator
             {
                 string[] candidates =
                 [
-                    Path.Combine(AppContext.BaseDirectory, "error.log"),
+                    Path.Combine(AppError.GetAppDirectory(), "error.log"),
                     Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                         "LiveCaptionsTranslator", "error.log")
                 ];
@@ -1078,7 +1078,7 @@ namespace LiveCaptionsTranslator
             {
                 InitialDirectory = Directory.Exists(Translator.Setting?.DatabaseDirectory)
                     ? Translator.Setting!.DatabaseDirectory
-                    : Directory.GetCurrentDirectory()
+                    : AppError.GetAppDirectory()
             };
             if (dialog.ShowDialog() != true)
                 return;

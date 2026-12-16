@@ -21,7 +21,7 @@ namespace LiveCaptionsTranslator.utils
         {
             string? dir = directoryOverride ?? Translator.Setting?.DatabaseDirectory;
             return string.IsNullOrWhiteSpace(dir)
-                ? Path.Combine(AppContext.BaseDirectory, DATABASE_FILENAME)
+                ? Path.Combine(AppError.GetAppDirectory(), DATABASE_FILENAME)
                 : Path.Combine(dir, DATABASE_FILENAME);
         }
 

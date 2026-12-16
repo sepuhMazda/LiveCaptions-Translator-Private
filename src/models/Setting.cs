@@ -16,7 +16,7 @@ namespace LiveCaptionsTranslator.models
     public class Setting : INotifyPropertyChanged
     {
         public static readonly string FILENAME = "setting.json";
-        public static string DefaultFilePath => Path.Combine(AppContext.BaseDirectory, FILENAME);
+        public static string DefaultFilePath => Path.Combine(AppError.GetAppDirectory(), FILENAME);
         private static readonly object _saveLock = new();
 
         public event PropertyChangedEventHandler? PropertyChanged;

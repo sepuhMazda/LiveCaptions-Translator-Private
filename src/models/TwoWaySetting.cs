@@ -262,7 +262,7 @@ namespace LiveCaptionsTranslator.models
                 return Path.GetFullPath(localWhisperDirectory.Trim());
 
             // Prefer a portable side-by-side "whisper" folder next to the exe when pre-bundled.
-            string portableDir = Path.Combine(AppContext.BaseDirectory, "whisper");
+            string portableDir = Path.Combine(AppError.GetAppDirectory(), "whisper");
             if (Directory.Exists(Path.Combine(portableDir, "bin")) ||
                 Directory.Exists(Path.Combine(portableDir, "models")))
             {
