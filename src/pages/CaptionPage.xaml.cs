@@ -1,5 +1,6 @@
 using System.Collections.Specialized;
 using System.ComponentModel;
+using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -101,7 +102,7 @@ namespace LiveCaptionsTranslator
         {
             if (e.PropertyName == nameof(Setting.ViewMode))
                 Dispatcher.InvokeAsync(ApplyActiveLayout);
-            else if (e.PropertyName == nameof(Setting.TargetLanguage))
+            else if (e.PropertyName is nameof(Setting.TargetLanguage) or nameof(Setting.ApiName))
                 Dispatcher.InvokeAsync(UpdateTwoWayPill);
         }
 
@@ -169,6 +170,7 @@ namespace LiveCaptionsTranslator
                 TwoWayToggleButton.ToolTip = AppError.Localize(
                     "Loc.Mode.PillTwoWayTip",
                     "2-Way Conversation — Click to return to 1-Way Mode");
+                OneWayTargetLangButton.Visibility = Visibility.Collapsed;
             }
             else
             {
@@ -176,13 +178,117 @@ namespace LiveCaptionsTranslator
                 string src = string.IsNullOrWhiteSpace(srcTag)
                     ? "AUTO"
                     : ConversationEntry.FormatShortLanguageTag(srcTag);
-                string dst = ConversationEntry.FormatShortLanguageTag(setting?.TargetLanguage ?? "en-US");
+                string targetTag = setting?.TargetLanguage ?? "en-US";
+                string dst = ConversationEntry.FormatShortLanguageTag(targetTag);
                 TwoWayToggleLabel.Text = $"{src} → {dst}";
                 TwoWayToggleButton.Appearance = ControlAppearance.Secondary;
                 TwoWayToggleButton.ToolTip = AppError.Localize(
                     "Loc.Mode.PillOneWayTip",
                     "1-Way Mode — Click to switch to 2-Way Conversation");
+                OneWayTargetLangButton.Visibility = Visibility.Visible;
+                string targetLabel = AppError.Localize("Loc.Setting.TargetLanguage", "Target Language");
+                OneWayTargetLangButton.ToolTip = $"{targetLabel}: {targetTag}";
+                RefreshOneWayTargetMenu();
             }
+        }
+
+        private static readonly string[] PriorityTargetLanguages = ["id-ID", "en-US", "zh-CN", "zh-TW"];
+
+        private void OneWayTargetMenu_Opened(object sender, RoutedEventArgs e) =>
+            RefreshOneWayTargetMenu();
+
+        private void RefreshOneWayTargetMenu()
+        {
+            var setting = Translator.Setting;
+            if (setting == null)
+                return;
+
+            var supported = TranslateAPIConfig.GetSupportedLanguages(
+                setting.Configs.ContainsKey(setting.ApiName) ? setting[setting.ApiName] : null);
+            string current = setting.TargetLanguage ?? string.Empty;
+
+            var priority = new List<string>();
+            var others = new List<string>();
+            foreach (string key in PriorityTargetLanguages)
+            {
+                if (supported.ContainsKey(key))
+                    priority.Add(key);
+            }
+            foreach (string key in supported.Keys)
+            {
+                if (!priority.Contains(key, StringComparer.OrdinalIgnoreCase))
+                    others.Add(key);
+            }
+            if (!string.IsNullOrWhiteSpace(current) &&
+                !priority.Contains(current, StringComparer.OrdinalIgnoreCase) &&
+                !others.Contains(current, StringComparer.OrdinalIgnoreCase))
+            {
+                priority.Insert(0, current);
+            }
+
+            OneWayTargetMenu.Items.Clear();
+            foreach (string tag in priority)
+                OneWayTargetMenu.Items.Add(CreateTargetLangMenuItem(tag, string.Equals(tag, current, StringComparison.OrdinalIgnoreCase)));
+
+            if (priority.Count > 0 && others.Count > 0)
+                OneWayTargetMenu.Items.Add(new Separator());
+
+            foreach (string tag in others)
+                OneWayTargetMenu.Items.Add(CreateTargetLangMenuItem(tag, string.Equals(tag, current, StringComparison.OrdinalIgnoreCase)));
+        }
+
+        private Wpf.Ui.Controls.MenuItem CreateTargetLangMenuItem(string tag, bool isActive)
+        {
+            var item = new Wpf.Ui.Controls.MenuItem
+            {
+                Header = FormatTargetLanguageMenuLabel(tag),
+                Tag = tag,
+                FontWeight = isActive ? FontWeights.SemiBold : FontWeights.Normal,
+                Icon = isActive ? new SymbolIcon(SymbolRegular.Checkmark16) : null
+            };
+            if (isActive)
+                item.SetResourceReference(Control.ForegroundProperty, "AccentTextFillColorPrimaryBrush");
+            item.Click += OneWayTargetMenuItem_Click;
+            return item;
+        }
+
+        private void OneWayTargetMenuItem_Click(object sender, RoutedEventArgs e)
+        {
+            if (Translator.Setting == null || sender is not FrameworkElement { Tag: string tag } || string.IsNullOrWhiteSpace(tag))
+                return;
+
+            if (string.Equals(Translator.Setting.TargetLanguage, tag, StringComparison.OrdinalIgnoreCase))
+                return;
+
+            Translator.Setting.TargetLanguage = tag;
+            Translator.ClearContexts();
+        }
+
+        private static string FormatTargetLanguageMenuLabel(string tag)
+        {
+            if (string.Equals(tag, "id-ID", StringComparison.OrdinalIgnoreCase))
+                return "Bahasa Indonesia — id-ID";
+            if (string.Equals(tag, "en-US", StringComparison.OrdinalIgnoreCase))
+                return "English (US) — en-US";
+            if (string.Equals(tag, "zh-CN", StringComparison.OrdinalIgnoreCase))
+                return "中文 (简体) — zh-CN";
+            if (string.Equals(tag, "zh-TW", StringComparison.OrdinalIgnoreCase))
+                return "中文 (繁體) — zh-TW";
+
+            try
+            {
+                var culture = CultureInfo.GetCultureInfo(tag);
+                if (!string.IsNullOrWhiteSpace(culture.NativeName) &&
+                    !string.Equals(culture.NativeName, tag, StringComparison.OrdinalIgnoreCase))
+                {
+                    return $"{culture.NativeName} — {tag}";
+                }
+            }
+            catch (CultureNotFoundException)
+            {
+            }
+
+            return tag;
         }
 
         private void StartMicActivityMeter()

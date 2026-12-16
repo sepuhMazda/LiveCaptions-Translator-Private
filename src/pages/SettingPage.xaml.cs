@@ -1144,20 +1144,8 @@ namespace LiveCaptionsTranslator
             if (Translator.Setting == null)
                 return;
 
-            var configType = Translator.Setting[Translator.Setting.ApiName].GetType();
-            var languagesProp = configType.GetProperty(
-                "SupportedLanguages", BindingFlags.Public | BindingFlags.Static);
-
-            while (configType != null && languagesProp == null)
-            {
-                configType = configType.BaseType;
-                languagesProp = configType?.GetProperty(
-                    "SupportedLanguages", BindingFlags.Public | BindingFlags.Static);
-            }
-            languagesProp ??= typeof(TranslateAPIConfig).GetProperty(
-                "SupportedLanguages", BindingFlags.Public | BindingFlags.Static);
-
-            var supportedLanguages = (Dictionary<string, string>)languagesProp!.GetValue(null)!;
+            var supportedLanguages = TranslateAPIConfig.GetSupportedLanguages(
+                Translator.Setting[Translator.Setting.ApiName]);
             TargetLangBox.ItemsSource = supportedLanguages.Keys;
 
             string targetLang = Translator.Setting.TargetLanguage;

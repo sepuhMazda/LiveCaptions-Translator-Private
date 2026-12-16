@@ -117,6 +117,20 @@
                     <TextBlock x:Name="TwoWayToggleLabel" Text="{DynamicResource Loc.TwoWay.OffLabel}" />
                 </ui:Button>
 
+                <ui:DropDownButton
+                    x:Name="OneWayTargetLangButton"
+                    Height="24"
+                    Margin="4,0,0,0"
+                    Padding="6,1,5,1"
+                    Appearance="Secondary"
+                    FontSize="11.5"
+                    Icon="{ui:SymbolIcon Translate16}"
+                    ToolTip="{DynamicResource Loc.Setting.TargetLanguage}">
+                    <ui:DropDownButton.Flyout>
+                        <ContextMenu x:Name="OneWayTargetMenu" Opened="OneWayTargetMenu_Opened" />
+                    </ui:DropDownButton.Flyout>
+                </ui:DropDownButton>
+
                 <Border
                     x:Name="AlertBadge"
                     Margin="10,0,0,0"

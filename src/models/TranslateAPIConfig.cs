@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Text.Json.Serialization;
 using LiveCaptionsTranslator.utils;
@@ -31,6 +32,22 @@ namespace LiveCaptionsTranslator.models
             { "tr-TR", "tr-TR" },
             { "ar-SA", "ar-SA" },
         };
+
+        public static Dictionary<string, string> GetSupportedLanguages(TranslateAPIConfig? config)
+        {
+            var configType = config?.GetType();
+            PropertyInfo? languagesProp = null;
+            while (configType != null && languagesProp == null)
+            {
+                languagesProp = configType.GetProperty(
+                    nameof(SupportedLanguages), BindingFlags.Public | BindingFlags.Static);
+                configType = configType.BaseType;
+            }
+            languagesProp ??= typeof(TranslateAPIConfig).GetProperty(
+                nameof(SupportedLanguages), BindingFlags.Public | BindingFlags.Static);
+
+            return (Dictionary<string, string>)languagesProp!.GetValue(null)!;
+        }
 
         public event PropertyChangedEventHandler? PropertyChanged;
 

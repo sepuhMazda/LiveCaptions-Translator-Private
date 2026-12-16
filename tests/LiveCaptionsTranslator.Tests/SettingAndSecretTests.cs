@@ -130,6 +130,11 @@ namespace LiveCaptionsTranslator.Tests
             Assert.Equal("id", MTranServerConfig.SupportedLanguages["id-ID"]);
             Assert.Equal("id", BaiduConfig.SupportedLanguages["id-ID"]);
             Assert.Equal("id", LibreTranslateConfig.SupportedLanguages["id-ID"]);
+
+            Assert.Equal("id-ID", TranslateAPIConfig.GetSupportedLanguages(new TranslateAPIConfig())["id-ID"]);
+            Assert.Equal("ID", TranslateAPIConfig.GetSupportedLanguages(new DeepLConfig())["id-ID"]);
+            Assert.Equal("id", TranslateAPIConfig.GetSupportedLanguages(new YoudaoConfig())["id-ID"]);
+            Assert.True(TranslateAPIConfig.GetSupportedLanguages(null).ContainsKey("id-ID"));
         }
 
         [Fact]
