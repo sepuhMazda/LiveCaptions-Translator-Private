@@ -22,7 +22,9 @@ namespace LiveCaptionsTranslator
         private static readonly ConcurrentQueue<string> pendingTextQueue = new();
         private static readonly TranslationTaskQueue translationTaskQueue = new();
         private static readonly LiveCaptionsRestartGuard liveCaptionsRestartGuard = new();
+        private static readonly object liveCaptionsLifecycleLock = new();
         private static readonly object twoWayPipelineLock = new();
+        private static int liveCaptionsTransitioning = 0;
         private static TwoWayAudioPipeline? twoWayPipeline = null;
         private static CancellationTokenSource? twoWayCts = null;
 
@@ -50,14 +52,39 @@ namespace LiveCaptionsTranslator
             setting = Setting.Load();
         }
 
+        public static bool IsLiveCaptionsTransitioning => Volatile.Read(ref liveCaptionsTransitioning) > 0;
+
         public static void InitializeLiveCaptions()
         {
-            Window = null;
-            var win = LiveCaptionsHandler.LaunchLiveCaptions();
-            LiveCaptionsHandler.FixLiveCaptions(win);
-            LiveCaptionsHandler.TryDismissContinuePrompt(win);
-            LiveCaptionsHandler.HideLiveCaptions(win);
-            Window = win;
+            Interlocked.Increment(ref liveCaptionsTransitioning);
+            try
+            {
+                lock (liveCaptionsLifecycleLock)
+                {
+                    if (IsTwoWayActive)
+                        return;
+
+                    Window = null;
+                    var win = LiveCaptionsHandler.LaunchLiveCaptions();
+                    LiveCaptionsHandler.FixLiveCaptions(win);
+                    LiveCaptionsHandler.TryDismissContinuePrompt(win);
+                    LiveCaptionsHandler.HideLiveCaptions(win);
+
+                    // If user switched to 2-Way while LiveCaptions was launching, close it immediately.
+                    if (IsTwoWayActive)
+                    {
+                        LiveCaptionsHandler.KillLiveCaptions(win);
+                        LiveCaptionsHandler.KillAllLiveCaptions();
+                        return;
+                    }
+
+                    Window = win;
+                }
+            }
+            finally
+            {
+                Interlocked.Decrement(ref liveCaptionsTransitioning);
+            }
         }
 
         public static void ResetLiveCaptionsRestartGuard() => liveCaptionsRestartGuard.Reset();
@@ -66,17 +93,60 @@ namespace LiveCaptionsTranslator
 
         public static void StopLiveCaptions()
         {
-            var win = Interlocked.Exchange(ref window, null);
-            if (win != null)
-                LiveCaptionsHandler.KillLiveCaptions(win);
-            LiveCaptionsHandler.KillAllLiveCaptions();
+            Interlocked.Increment(ref liveCaptionsTransitioning);
+            try
+            {
+                lock (liveCaptionsLifecycleLock)
+                {
+                    var win = Interlocked.Exchange(ref window, null);
+                    if (win != null)
+                        LiveCaptionsHandler.KillLiveCaptions(win);
+                    LiveCaptionsHandler.KillAllLiveCaptions();
+                }
+            }
+            finally
+            {
+                Interlocked.Decrement(ref liveCaptionsTransitioning);
+            }
         }
 
         public static void SwitchCaptionLanguage(string languageTag)
         {
-            liveCaptionsRestartGuard.Reset();
-            LiveCaptionsHandler.SetCaptionLanguage(languageTag);
-            InitializeLiveCaptions();
+            Interlocked.Increment(ref liveCaptionsTransitioning);
+            try
+            {
+                liveCaptionsRestartGuard.Reset();
+                LiveCaptionsHandler.SetCaptionLanguage(languageTag);
+                InitializeLiveCaptions();
+            }
+            finally
+            {
+                Interlocked.Decrement(ref liveCaptionsTransitioning);
+            }
+        }
+
+        /// <summary>
+        /// Atomic mode switch between 1-Way (Windows LiveCaptions) and 2-Way (WASAPI/STT) without false crash warnings.
+        /// </summary>
+        public static void SetTwoWayEnabled(bool enabled)
+        {
+            var twoWay = setting?.TwoWay;
+            if (twoWay == null)
+                return;
+
+            Interlocked.Increment(ref liveCaptionsTransitioning);
+            try
+            {
+                if (Caption != null && IsLiveCaptionsAlert(Caption.OperatorAlertMessage))
+                    Caption.OperatorAlertMessage = string.Empty;
+
+                twoWay.Enabled = enabled;
+                SyncTwoWayPipeline(resumeLiveCaptionsWhenDisabled: !enabled);
+            }
+            finally
+            {
+                Interlocked.Decrement(ref liveCaptionsTransitioning);
+            }
         }
 
         public static bool IsTwoWayEngineReady(TwoWaySetting? twoWay)
@@ -93,7 +163,7 @@ namespace LiveCaptionsTranslator
             };
         }
 
-        public static void SyncTwoWayPipeline()
+        public static void SyncTwoWayPipeline(bool resumeLiveCaptionsWhenDisabled = false)
         {
             lock (twoWayPipelineLock)
             {
@@ -101,20 +171,49 @@ namespace LiveCaptionsTranslator
                 if (twoWay == null || !twoWay.Enabled)
                 {
                     StopTwoWayPipelineCore();
+                    if (!resumeLiveCaptionsWhenDisabled)
+                        return;
+
                     liveCaptionsRestartGuard.Reset();
-                    // Restore Windows LiveCaptions in the background when returning to 1-Way mode.
+                    if (Caption != null)
+                    {
+                        if (IsLiveCaptionsAlert(Caption.OperatorAlertMessage))
+                            Caption.OperatorAlertMessage = string.Empty;
+                        Caption.CurrentStatus = Window == null
+                            ? TranslatorStatus.Reconnecting
+                            : (LogOnlyFlag ? TranslatorStatus.Paused : TranslatorStatus.Listening);
+                    }
+
+                    // Hold transition guard until background LiveCaptions launch finishes so TranslateLoop never fires a false warning.
                     if (Window == null)
                     {
+                        Interlocked.Increment(ref liveCaptionsTransitioning);
                         Task.Run(() =>
                         {
                             try
                             {
                                 if (!IsTwoWayActive && Window == null)
+                                {
                                     InitializeLiveCaptions();
+                                    if (!IsTwoWayActive && Caption != null)
+                                    {
+                                        if (IsLiveCaptionsAlert(Caption.OperatorAlertMessage))
+                                            Caption.OperatorAlertMessage = string.Empty;
+                                        Caption.CurrentStatus = LogOnlyFlag ? TranslatorStatus.Paused : TranslatorStatus.Listening;
+                                    }
+                                }
                             }
                             catch (Exception ex)
                             {
-                                AppError.NotifyOperator("LiveCaptions.Resume", ex);
+                                if (!IsTwoWayActive)
+                                {
+                                    liveCaptionsRestartGuard.Trip();
+                                    AppError.NotifyOperator("LiveCaptions.Resume", ex);
+                                }
+                            }
+                            finally
+                            {
+                                Interlocked.Decrement(ref liveCaptionsTransitioning);
                             }
                         });
                     }
@@ -148,6 +247,10 @@ namespace LiveCaptionsTranslator
                 }
             }
         }
+
+        internal static bool IsLiveCaptionsAlert(string? message) =>
+            !string.IsNullOrEmpty(message) &&
+            message.Contains("LiveCaptions", StringComparison.OrdinalIgnoreCase);
 
         public static void ShutdownTwoWayPipeline()
         {
@@ -541,6 +644,11 @@ namespace LiveCaptionsTranslator
                 }
                 catch (Exception ex)
                 {
+                    if (IsTwoWayActive || IsLiveCaptionsTransitioning)
+                    {
+                        Thread.Sleep(200);
+                        continue;
+                    }
                     AppError.NotifyOperator("SyncLoop", ex);
                     Window = null;
                     Thread.Sleep(1000);
@@ -556,7 +664,15 @@ namespace LiveCaptionsTranslator
                 {
                     if (IsTwoWayActive)
                     {
-                        Thread.Sleep(200);
+                        if (Caption != null && IsLiveCaptionsAlert(Caption.OperatorAlertMessage))
+                            Caption.OperatorAlertMessage = string.Empty;
+                        await Task.Delay(200);
+                        continue;
+                    }
+
+                    if (IsLiveCaptionsTransitioning)
+                    {
+                        await Task.Delay(150);
                         continue;
                     }
 
@@ -573,7 +689,7 @@ namespace LiveCaptionsTranslator
                         if (delayMs < 0)
                         {
                             StopLiveCaptions();
-                            if (Caption != null)
+                            if (Caption != null && !IsTwoWayActive)
                             {
                                 Caption.CurrentStatus = TranslatorStatus.Standby;
                                 Caption.OperatorAlertMessage =
@@ -590,13 +706,17 @@ namespace LiveCaptionsTranslator
                         }
 
                         await Task.Delay(delayMs);
-                        if (IsTwoWayActive || Window != null)
+                        if (IsTwoWayActive || Window != null || IsLiveCaptionsTransitioning)
+                        {
+                            if (Caption != null && IsLiveCaptionsAlert(Caption.OperatorAlertMessage))
+                                Caption.OperatorAlertMessage = string.Empty;
                             continue;
+                        }
 
                         try
                         {
                             InitializeLiveCaptions();
-                            if (Caption != null)
+                            if (!IsTwoWayActive && Caption != null)
                             {
                                 Caption.OperatorAlertMessage = string.Empty;
                                 Caption.CurrentStatus = LogOnlyFlag ? TranslatorStatus.Paused : TranslatorStatus.Listening;
@@ -604,7 +724,8 @@ namespace LiveCaptionsTranslator
                         }
                         catch (Exception restartEx)
                         {
-                            AppError.NotifyOperator("TranslateLoop.RestartLiveCaptions", restartEx);
+                            if (!IsTwoWayActive)
+                                AppError.NotifyOperator("TranslateLoop.RestartLiveCaptions", restartEx);
                             Window = null;
                         }
                         continue;

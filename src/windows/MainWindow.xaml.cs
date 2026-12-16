@@ -388,8 +388,7 @@ namespace LiveCaptionsTranslator
                 }
             }
 
-            twoWay.Enabled = true;
-            Translator.SyncTwoWayPipeline();
+            Translator.SetTwoWayEnabled(true);
             return true;
         }
 

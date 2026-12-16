@@ -292,8 +292,7 @@ namespace LiveCaptionsTranslator
 
             if (twoWay.Enabled)
             {
-                twoWay.Enabled = false;
-                Translator.SyncTwoWayPipeline();
+                Translator.SetTwoWayEnabled(false);
                 UpdateTwoWayPill();
                 ApplyActiveLayout();
                 return;

@@ -379,8 +379,7 @@ namespace LiveCaptionsTranslator
 
             if (!wantsOn)
             {
-                twoWay.Enabled = false;
-                Translator.SyncTwoWayPipeline();
+                Translator.SetTwoWayEnabled(false);
                 return;
             }
 

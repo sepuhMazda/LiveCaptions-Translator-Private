@@ -49,5 +49,14 @@ namespace LiveCaptionsTranslator.Tests
             Assert.True(guard.IsTripped);
             Assert.Equal(-1, guard.RecordFailureAndGetDelayMs(t0.AddMinutes(6)));
         }
+
+        [Fact]
+        public void IsLiveCaptionsAlert_IdentifiesStaleLiveCaptionsWarningsOnly()
+        {
+            Assert.True(Translator.IsLiveCaptionsAlert("[WARNING] LiveCaptions closed unexpectedly, restarting in 2s..."));
+            Assert.True(Translator.IsLiveCaptionsAlert("[WARNING] Windows LiveCaptions keeps crashing."));
+            Assert.False(Translator.IsLiveCaptionsAlert("[ERROR] Network connection failed"));
+            Assert.False(Translator.IsLiveCaptionsAlert(string.Empty));
+        }
     }
 }
