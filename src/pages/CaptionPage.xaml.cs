@@ -62,6 +62,8 @@ namespace LiveCaptionsTranslator
                 Translator.Setting.TwoWay.PropertyChanged -= TwoWay_PropertyChanged;
                 Translator.Setting.TwoWay.PropertyChanged += TwoWay_PropertyChanged;
             }
+            Translator.CaptionLanguageChanged -= OnCaptionLanguageChanged;
+            Translator.CaptionLanguageChanged += OnCaptionLanguageChanged;
 
             ApplyActiveLayout();
             UpdateStatusVisuals();
@@ -80,6 +82,7 @@ namespace LiveCaptionsTranslator
                 Translator.Setting.PropertyChanged -= Setting_PropertyChanged;
                 Translator.Setting.TwoWay.PropertyChanged -= TwoWay_PropertyChanged;
             }
+            Translator.CaptionLanguageChanged -= OnCaptionLanguageChanged;
 
             if (Application.Current.MainWindow is MainWindow mw)
                 mw.CaptionLogButton.Visibility = Visibility.Collapsed;
@@ -91,10 +94,15 @@ namespace LiveCaptionsTranslator
                 Dispatcher.InvokeAsync(UpdateStatusVisuals);
         }
 
+        private void OnCaptionLanguageChanged() =>
+            Dispatcher.InvokeAsync(UpdateTwoWayPill);
+
         private void Setting_PropertyChanged(object? sender, PropertyChangedEventArgs e)
         {
             if (e.PropertyName == nameof(Setting.ViewMode))
                 Dispatcher.InvokeAsync(ApplyActiveLayout);
+            else if (e.PropertyName == nameof(Setting.TargetLanguage))
+                Dispatcher.InvokeAsync(UpdateTwoWayPill);
         }
 
         private void TwoWay_PropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -154,7 +162,8 @@ namespace LiveCaptionsTranslator
 
         private void UpdateTwoWayPill()
         {
-            var twoWay = Translator.Setting?.TwoWay;
+            var setting = Translator.Setting;
+            var twoWay = setting?.TwoWay;
             bool active = twoWay?.Enabled == true;
 
             if (active && twoWay != null)
@@ -163,11 +172,22 @@ namespace LiveCaptionsTranslator
                 string b = ConversationEntry.FormatShortLanguageTag(twoWay.LanguageB);
                 TwoWayToggleLabel.Text = $"{a} ⇄ {b}";
                 TwoWayToggleButton.Appearance = ControlAppearance.Primary;
+                TwoWayToggleButton.ToolTip = AppError.Localize(
+                    "Loc.Mode.PillTwoWayTip",
+                    "2-Way Conversation — Click to return to 1-Way Mode");
             }
             else
             {
-                TwoWayToggleLabel.SetResourceReference(TextBlock.TextProperty, "Loc.TwoWay.OffLabel");
+                string srcTag = LiveCaptionsHandler.GetCurrentCaptionLanguage();
+                string src = string.IsNullOrWhiteSpace(srcTag)
+                    ? "AUTO"
+                    : ConversationEntry.FormatShortLanguageTag(srcTag);
+                string dst = ConversationEntry.FormatShortLanguageTag(setting?.TargetLanguage ?? "en-US");
+                TwoWayToggleLabel.Text = $"{src} → {dst}";
                 TwoWayToggleButton.Appearance = ControlAppearance.Secondary;
+                TwoWayToggleButton.ToolTip = AppError.Localize(
+                    "Loc.Mode.PillOneWayTip",
+                    "1-Way Mode — Click to switch to 2-Way Conversation");
             }
         }
 

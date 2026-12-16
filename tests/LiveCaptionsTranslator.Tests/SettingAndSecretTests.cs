@@ -180,6 +180,22 @@ namespace LiveCaptionsTranslator.Tests
             Assert.Contains("HTTP 429", AppError.FormatUserMessage(http), StringComparison.OrdinalIgnoreCase);
         }
 
+        [Fact]
+        public void SyncTwoWayLanguagesFromOneWay_InheritsPair_AndPreventsIdenticalLanguages()
+        {
+            var setting = new Setting { TargetLanguage = "id-ID" };
+            Translator.SyncTwoWayLanguagesFromOneWay(setting, "en-US");
+            Assert.Equal("en-US", setting.TwoWay.LanguageA);
+            Assert.Equal("id-ID", setting.TwoWay.LanguageB);
+
+            // Identical 1-Way source & target must not create an A <-> A pair.
+            setting.TargetLanguage = "en-US";
+            setting.TwoWay.LanguageB = "en-US";
+            Translator.SyncTwoWayLanguagesFromOneWay(setting, "en-US");
+            Assert.Equal("en-US", setting.TwoWay.LanguageA);
+            Assert.NotEqual(setting.TwoWay.LanguageA, setting.TwoWay.LanguageB);
+        }
+
         private sealed class SecretHolder
         {
             [System.Text.Json.Serialization.JsonConverter(typeof(ProtectedSecretConverter))]

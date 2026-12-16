@@ -181,5 +181,12 @@
     <sys:String x:Key="Loc.Mic.Active">Suara masuk</sys:String>
     <sys:String x:Key="Loc.Mic.Muted">Dibisukan</sys:String>
     <sys:String x:Key="Loc.Mic.NoDevice">Mikrofon tidak terdeteksi</sys:String>
+    <sys:String x:Key="Loc.Setting.SectionTranslation">Mode &amp; Bahasa Terjemahan</sys:String>
+    <sys:String x:Key="Loc.Setting.SectionAppearance">Tampilan &amp; Aplikasi</sys:String>
+    <sys:String x:Key="Loc.Mode.OneWay">1-Arah (Dengar)</sys:String>
+    <sys:String x:Key="Loc.Mode.TwoWay">2-Arah (Percakapan)</sys:String>
+    <sys:String x:Key="Loc.TwoWay.SwapTip">Tukar Bahasa Pembicara A &amp; B</sys:String>
+    <sys:String x:Key="Loc.Mode.PillOneWayTip">Mode 1-Arah — Klik untuk pindah ke Percakapan 2-Arah</sys:String>
+    <sys:String x:Key="Loc.Mode.PillTwoWayTip">Mode 2-Arah — Klik untuk kembali ke Mode 1-Arah</sys:String>
 
 </ResourceDictionary>

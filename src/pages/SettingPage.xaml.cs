@@ -83,13 +83,13 @@ namespace LiveCaptionsTranslator
                     PowerUserSwitch.IsChecked = Translator.Setting.IsPowerUserMode;
 
                     var twoWay = Translator.Setting.TwoWay;
-                    TwoWayEnabledSwitch.IsChecked = twoWay.Enabled;
                     TwoWayLangABox.Text = twoWay.LanguageA;
                     TwoWayLangBBox.Text = twoWay.LanguageB;
                     TwoWayTopologyBox.SelectedIndex = Math.Clamp((int)twoWay.AudioTopology, 0, 1);
                     TwoWayEngineBox.SelectedIndex = Math.Clamp((int)twoWay.EngineProvider, 0, 2);
                     GeminiApiKeyBox.Password = twoWay.GeminiApiKey;
                     SttApiKeyBox.Password = twoWay.SttApiKey;
+                    UpdateTranslationModePanels();
                     UpdateTwoWayEnginePanels();
                     UpdateWhisperStatusDisplay();
                 }
@@ -301,10 +301,15 @@ namespace LiveCaptionsTranslator
 
             if (e.PropertyName == nameof(TwoWaySetting.Enabled))
             {
+                Dispatcher.InvokeAsync(UpdateTranslationModePanels);
+            }
+            else if (e.PropertyName is nameof(TwoWaySetting.LanguageA) or nameof(TwoWaySetting.LanguageB))
+            {
                 Dispatcher.InvokeAsync(() =>
                 {
                     isInitializing = true;
-                    TwoWayEnabledSwitch.IsChecked = Translator.Setting.TwoWay.Enabled;
+                    TwoWayLangABox.Text = Translator.Setting.TwoWay.LanguageA;
+                    TwoWayLangBBox.Text = Translator.Setting.TwoWay.LanguageB;
                     isInitializing = false;
                 });
             }
@@ -369,39 +374,59 @@ namespace LiveCaptionsTranslator
             isInitializing = false;
         }
 
-        private async void TwoWayEnabledSwitch_Changed(object sender, RoutedEventArgs e)
+        private void UpdateTranslationModePanels()
         {
-            if (isInitializing || Translator.Setting == null)
+            bool isTwoWay = Translator.Setting?.TwoWay.Enabled == true;
+            OneWayModeButton.Appearance = isTwoWay ? ControlAppearance.Transparent : ControlAppearance.Primary;
+            TwoWayModeButton.Appearance = isTwoWay ? ControlAppearance.Primary : ControlAppearance.Transparent;
+            OneWayControlsPanel.Visibility = isTwoWay ? Visibility.Collapsed : Visibility.Visible;
+            TwoWayControlsPanel.Visibility = isTwoWay ? Visibility.Visible : Visibility.Collapsed;
+            TvTwoWayLayoutRow.Visibility = isTwoWay ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        private void OneWayModeButton_Click(object sender, RoutedEventArgs e)
+        {
+            if (isInitializing || Translator.Setting == null || !Translator.Setting.TwoWay.Enabled)
                 return;
 
-            bool wantsOn = TwoWayEnabledSwitch.IsChecked == true;
-            var twoWay = Translator.Setting.TwoWay;
+            Translator.SetTwoWayEnabled(false);
+            UpdateTranslationModePanels();
+        }
 
-            if (!wantsOn)
-            {
-                Translator.SetTwoWayEnabled(false);
+        private async void TwoWayModeButton_Click(object sender, RoutedEventArgs e)
+        {
+            if (isInitializing || Translator.Setting == null || Translator.Setting.TwoWay.Enabled)
                 return;
-            }
 
             if (Application.Current.MainWindow is MainWindow mw)
             {
-                TwoWayEnabledSwitch.IsEnabled = false;
+                OneWayModeButton.IsEnabled = false;
+                TwoWayModeButton.IsEnabled = false;
                 try
                 {
-                    bool ok = await mw.EnableTwoWayWithAutoSetupAsync();
-                    if (!ok)
-                    {
-                        isInitializing = true;
-                        TwoWayEnabledSwitch.IsChecked = false;
-                        isInitializing = false;
-                    }
+                    await mw.EnableTwoWayWithAutoSetupAsync();
+                    UpdateTranslationModePanels();
                     UpdateWhisperStatusDisplay();
+                }
+                catch (Exception ex)
+                {
+                    AppError.NotifyOperator("SettingPage.TwoWayMode", ex, showSnackbar: true);
                 }
                 finally
                 {
-                    TwoWayEnabledSwitch.IsEnabled = true;
+                    OneWayModeButton.IsEnabled = true;
+                    TwoWayModeButton.IsEnabled = true;
                 }
             }
+        }
+
+        private void SwapTwoWayLangButton_Click(object sender, RoutedEventArgs e)
+        {
+            var twoWay = Translator.Setting?.TwoWay;
+            if (twoWay == null)
+                return;
+
+            (twoWay.LanguageA, twoWay.LanguageB) = (twoWay.LanguageB, twoWay.LanguageA);
         }
 
         private void TwoWayLangBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -557,11 +582,8 @@ namespace LiveCaptionsTranslator
             {
                 if (twoWay.Enabled && twoWay.EngineProvider == TwoWayEngineProvider.LocalWhisper)
                 {
-                    twoWay.Enabled = false;
-                    Translator.SyncTwoWayPipeline();
-                    isInitializing = true;
-                    TwoWayEnabledSwitch.IsChecked = false;
-                    isInitializing = false;
+                    Translator.SetTwoWayEnabled(false);
+                    UpdateTranslationModePanels();
                 }
 
                 LocalWhisperManager.DeleteLocalEngine(twoWay);

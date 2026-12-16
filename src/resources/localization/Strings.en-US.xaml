@@ -181,5 +181,12 @@
     <sys:String x:Key="Loc.Mic.Active">Sound detected</sys:String>
     <sys:String x:Key="Loc.Mic.Muted">Muted</sys:String>
     <sys:String x:Key="Loc.Mic.NoDevice">No microphone detected</sys:String>
+    <sys:String x:Key="Loc.Setting.SectionTranslation">Translation Mode &amp; Languages</sys:String>
+    <sys:String x:Key="Loc.Setting.SectionAppearance">Appearance &amp; App</sys:String>
+    <sys:String x:Key="Loc.Mode.OneWay">1-Way (Listen)</sys:String>
+    <sys:String x:Key="Loc.Mode.TwoWay">2-Way (Conversation)</sys:String>
+    <sys:String x:Key="Loc.TwoWay.SwapTip">Swap Speaker A &amp; Speaker B languages</sys:String>
+    <sys:String x:Key="Loc.Mode.PillOneWayTip">1-Way Mode — Click to switch to 2-Way Conversation</sys:String>
+    <sys:String x:Key="Loc.Mode.PillTwoWayTip">2-Way Conversation — Click to return to 1-Way Mode</sys:String>
 
 </ResourceDictionary>

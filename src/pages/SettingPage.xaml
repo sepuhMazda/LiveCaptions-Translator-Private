@@ -15,247 +15,206 @@
     <ScrollViewer Padding="14,10,16,16" VerticalScrollBarVisibility="Auto">
         <StackPanel Orientation="Vertical">
 
-            <!-- General Card (2-Column Compact Grid) -->
-            <ui:Card Margin="0,0,0,10" Padding="14,10">
+            <!-- Unified Translation Mode & Languages Card -->
+            <ui:Card Margin="0,0,0,10" Padding="14,12">
                 <StackPanel>
                     <TextBlock
                         Margin="0,0,0,8"
                         FontSize="12.5"
                         FontWeight="SemiBold"
-                        Opacity="0.75"
-                        Text="{DynamicResource Loc.Setting.SectionGeneral}" />
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="12" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel Grid.Column="0">
-                            <TextBlock
-                                Margin="0,0,0,4"
-                                FontSize="12"
-                                Opacity="0.72"
-                                Text="{DynamicResource Loc.Setting.Language}" />
-                            <ComboBox
-                                x:Name="UILangBox"
-                                HorizontalAlignment="Stretch"
-                                DisplayMemberPath="Value"
-                                SelectedValue="{Binding UILanguage, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                SelectedValuePath="Key" />
-                        </StackPanel>
-                        <StackPanel Grid.Column="2">
-                            <TextBlock
-                                Margin="0,0,0,4"
-                                FontSize="12"
-                                Opacity="0.72"
-                                Text="{DynamicResource Loc.Setting.TargetLanguage}" />
-                            <ComboBox
-                                x:Name="TargetLangBox"
-                                HorizontalAlignment="Stretch"
-                                IsEditable="True"
-                                LostFocus="TargetLangBox_LostFocus"
-                                SelectionChanged="TargetLangBox_SelectionChanged" />
-                        </StackPanel>
-                    </Grid>
+                        Opacity="0.78"
+                        Text="{DynamicResource Loc.Setting.SectionTranslation}" />
 
+                    <!-- Segmented Mode Switch (1-Way | 2-Way) -->
                     <Border
-                        Margin="0,10,0,0"
-                        Padding="0,8,0,0"
-                        BorderBrush="{DynamicResource App.DividerBrush}"
-                        BorderThickness="0,1,0,0">
-                        <StackPanel>
-                            <TextBlock
-                                Margin="0,0,0,4"
-                                FontSize="12"
-                                Opacity="0.72"
-                                Text="{DynamicResource Loc.Setting.SourceLanguage}" />
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <ComboBox
-                                    x:Name="SourceLangBox"
-                                    Grid.Column="0"
-                                    HorizontalAlignment="Stretch"
-                                    DisplayMemberPath="Label"
-                                    SelectionChanged="SourceLangBox_SelectionChanged" />
-                                <ui:Button
-                                    x:Name="RefreshSourceLangButton"
-                                    Grid.Column="1"
-                                    Margin="6,0,0,0"
-                                    Click="RefreshSourceLanguages_Click"
-                                    Icon="{ui:SymbolIcon ArrowClockwise16}"
-                                    ToolTip="{DynamicResource Loc.History.Refresh}" />
-                                <ui:Button
-                                    x:Name="AddSourceLangButton"
-                                    Grid.Column="2"
-                                    Margin="6,0,0,0"
-                                    Click="AddSourceLanguage_Click"
-                                    Content="{DynamicResource Loc.Setting.AddSourceLanguage}"
-                                    Icon="{ui:SymbolIcon Add16}"
-                                    ToolTip="{DynamicResource Loc.Setting.AddSourceLanguageTip}" />
-                            </Grid>
-                        </StackPanel>
+                        Margin="0,0,0,12"
+                        Padding="3"
+                        Background="{DynamicResource App.CardBg}"
+                        BorderBrush="{DynamicResource App.CardBorder}"
+                        BorderThickness="1"
+                        CornerRadius="8">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="4" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <ui:Button
+                                x:Name="OneWayModeButton"
+                                Grid.Column="0"
+                                Height="32"
+                                HorizontalAlignment="Stretch"
+                                Appearance="Primary"
+                                Click="OneWayModeButton_Click"
+                                Content="{DynamicResource Loc.Mode.OneWay}"
+                                FontWeight="SemiBold"
+                                Icon="{ui:SymbolIcon ArrowRight16}" />
+                            <ui:Button
+                                x:Name="TwoWayModeButton"
+                                Grid.Column="2"
+                                Height="32"
+                                HorizontalAlignment="Stretch"
+                                Appearance="Transparent"
+                                Click="TwoWayModeButton_Click"
+                                Content="{DynamicResource Loc.Mode.TwoWay}"
+                                FontWeight="SemiBold"
+                                Icon="{ui:SymbolIcon ArrowSwap16}" />
+                        </Grid>
                     </Border>
 
-                    <Border
-                        Margin="0,10,0,0"
-                        Padding="0,8,0,0"
-                        BorderBrush="{DynamicResource App.DividerBrush}"
-                        BorderThickness="0,1,0,0">
+                    <!-- 1-Way Controls (Visible when 1-Way is active) -->
+                    <StackPanel x:Name="OneWayControlsPanel">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="12" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0">
+                                <TextBlock
+                                    Margin="0,0,0,4"
+                                    FontSize="12"
+                                    Opacity="0.72"
+                                    Text="{DynamicResource Loc.Setting.SourceLanguage}" />
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <ComboBox
+                                        x:Name="SourceLangBox"
+                                        Grid.Column="0"
+                                        HorizontalAlignment="Stretch"
+                                        DisplayMemberPath="Label"
+                                        SelectionChanged="SourceLangBox_SelectionChanged" />
+                                    <ui:Button
+                                        x:Name="RefreshSourceLangButton"
+                                        Grid.Column="1"
+                                        Margin="4,0,0,0"
+                                        Padding="7,5"
+                                        Click="RefreshSourceLanguages_Click"
+                                        Icon="{ui:SymbolIcon ArrowClockwise16}"
+                                        ToolTip="{DynamicResource Loc.History.Refresh}" />
+                                    <ui:Button
+                                        x:Name="AddSourceLangButton"
+                                        Grid.Column="2"
+                                        Margin="4,0,0,0"
+                                        Padding="7,5"
+                                        Click="AddSourceLanguage_Click"
+                                        Icon="{ui:SymbolIcon Add16}"
+                                        ToolTip="{DynamicResource Loc.Setting.AddSourceLanguageTip}" />
+                                </Grid>
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock
+                                    Margin="0,0,0,4"
+                                    FontSize="12"
+                                    Opacity="0.72"
+                                    Text="{DynamicResource Loc.Setting.TargetLanguage}" />
+                                <ComboBox
+                                    x:Name="TargetLangBox"
+                                    HorizontalAlignment="Stretch"
+                                    IsEditable="True"
+                                    LostFocus="TargetLangBox_LostFocus"
+                                    SelectionChanged="TargetLangBox_SelectionChanged" />
+                            </StackPanel>
+                        </Grid>
+                    </StackPanel>
+
+                    <!-- 2-Way Controls (Visible when 2-Way is active) -->
+                    <StackPanel x:Name="TwoWayControlsPanel" Visibility="Collapsed">
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
-                            <TextBlock
-                                Grid.Column="0"
-                                Margin="0,0,10,0"
-                                VerticalAlignment="Center"
-                                Text="{DynamicResource Loc.Setting.AppTheme}"
-                                TextWrapping="Wrap" />
-                            <ComboBox
-                                x:Name="AppThemeBox"
+                            <StackPanel Grid.Column="0">
+                                <TextBlock
+                                    Margin="0,0,0,4"
+                                    FontSize="12"
+                                    Opacity="0.72"
+                                    Text="{DynamicResource Loc.TwoWay.LanguageA}" />
+                                <ComboBox
+                                    x:Name="TwoWayLangABox"
+                                    HorizontalAlignment="Stretch"
+                                    IsEditable="True"
+                                    LostFocus="TwoWayLangBox_LostFocus"
+                                    SelectionChanged="TwoWayLangBox_SelectionChanged" />
+                            </StackPanel>
+                            <ui:Button
+                                x:Name="SwapTwoWayLangButton"
                                 Grid.Column="1"
-                                MinWidth="145"
-                                SelectionChanged="AppThemeBox_SelectionChanged">
-                                <ComboBoxItem Content="{DynamicResource Loc.Setting.ThemeSystem}" Tag="0" />
-                                <ComboBoxItem Content="{DynamicResource Loc.Setting.ThemeLight}" Tag="1" />
-                                <ComboBoxItem Content="{DynamicResource Loc.Setting.ThemeDark}" Tag="2" />
-                            </ComboBox>
+                                Margin="6,0,6,0"
+                                Padding="8,6"
+                                VerticalAlignment="Bottom"
+                                Appearance="Secondary"
+                                Click="SwapTwoWayLangButton_Click"
+                                Icon="{ui:SymbolIcon ArrowSwap16}"
+                                ToolTip="{DynamicResource Loc.TwoWay.SwapTip}" />
+                            <StackPanel Grid.Column="2">
+                                <TextBlock
+                                    Margin="0,0,0,4"
+                                    FontSize="12"
+                                    Opacity="0.72"
+                                    Text="{DynamicResource Loc.TwoWay.LanguageB}" />
+                                <ComboBox
+                                    x:Name="TwoWayLangBBox"
+                                    HorizontalAlignment="Stretch"
+                                    IsEditable="True"
+                                    LostFocus="TwoWayLangBox_LostFocus"
+                                    SelectionChanged="TwoWayLangBox_SelectionChanged" />
+                            </StackPanel>
                         </Grid>
-                    </Border>
 
-                    <Border
-                        Margin="0,10,0,0"
-                        Padding="0,8,0,0"
-                        BorderBrush="{DynamicResource App.DividerBrush}"
-                        BorderThickness="0,1,0,0">
-                        <Grid>
+                        <Grid Margin="0,10,0,0">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="12" />
+                                <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
-                            <TextBlock
-                                Grid.Column="0"
-                                Margin="0,0,10,0"
-                                VerticalAlignment="Center"
-                                Text="{DynamicResource Loc.Setting.UseSystemAccent}"
-                                TextWrapping="Wrap" />
-                            <ui:ToggleSwitch
-                                Grid.Column="1"
-                                VerticalAlignment="Center"
-                                IsChecked="{Binding UseSystemAccent, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                        </Grid>
-                    </Border>
-                </StackPanel>
-            </ui:Card>
-
-            <!-- Two-Way Conversation (Simple Mode — Daily Operator Controls Only) -->
-            <ui:Card Margin="0,0,0,10" Padding="14,10">
-                <StackPanel>
-                    <Grid Margin="0,0,0,8">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <TextBlock
-                            Grid.Column="0"
-                            VerticalAlignment="Center"
-                            FontSize="12.5"
-                            FontWeight="SemiBold"
-                            Opacity="0.75"
-                            Text="{DynamicResource Loc.TwoWay.SectionTitle}" />
-                        <ui:ToggleSwitch
-                            x:Name="TwoWayEnabledSwitch"
-                            Grid.Column="1"
-                            VerticalAlignment="Center"
-                            Checked="TwoWayEnabledSwitch_Changed"
-                            Unchecked="TwoWayEnabledSwitch_Changed" />
-                    </Grid>
-
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="12" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel Grid.Column="0">
-                            <TextBlock
-                                Margin="0,0,0,4"
-                                FontSize="12"
-                                Opacity="0.72"
-                                Text="{DynamicResource Loc.TwoWay.LanguageA}" />
-                            <ComboBox
-                                x:Name="TwoWayLangABox"
-                                HorizontalAlignment="Stretch"
-                                IsEditable="True"
-                                LostFocus="TwoWayLangBox_LostFocus"
-                                SelectionChanged="TwoWayLangBox_SelectionChanged" />
-                        </StackPanel>
-                        <StackPanel Grid.Column="2">
-                            <TextBlock
-                                Margin="0,0,0,4"
-                                FontSize="12"
-                                Opacity="0.72"
-                                Text="{DynamicResource Loc.TwoWay.LanguageB}" />
-                            <ComboBox
-                                x:Name="TwoWayLangBBox"
-                                HorizontalAlignment="Stretch"
-                                IsEditable="True"
-                                LostFocus="TwoWayLangBox_LostFocus"
-                                SelectionChanged="TwoWayLangBox_SelectionChanged" />
-                        </StackPanel>
-                    </Grid>
-
-                    <Grid Margin="0,10,0,0">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="12" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel Grid.Column="0">
-                            <TextBlock
-                                Margin="0,0,0,4"
-                                FontSize="12"
-                                Opacity="0.72"
-                                Text="{DynamicResource Loc.TwoWay.AudioTopology}" />
-                            <ComboBox
-                                x:Name="TwoWayTopologyBox"
-                                HorizontalAlignment="Stretch"
-                                SelectionChanged="TwoWayTopologyBox_SelectionChanged">
-                                <ComboBoxItem Content="{DynamicResource Loc.TwoWay.TopologySingleMic}" Tag="0" />
-                                <ComboBoxItem Content="{DynamicResource Loc.TwoWay.TopologyOnlineDual}" Tag="1" />
-                            </ComboBox>
-                        </StackPanel>
-                        <StackPanel Grid.Column="2">
-                            <TextBlock
-                                Margin="0,0,0,4"
-                                FontSize="12"
-                                Opacity="0.72"
-                                Text="{DynamicResource Loc.TwoWay.Microphone}" />
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0">
+                                <TextBlock
+                                    Margin="0,0,0,4"
+                                    FontSize="12"
+                                    Opacity="0.72"
+                                    Text="{DynamicResource Loc.TwoWay.AudioTopology}" />
                                 <ComboBox
-                                    x:Name="TwoWayMicBox"
-                                    Grid.Column="0"
+                                    x:Name="TwoWayTopologyBox"
                                     HorizontalAlignment="Stretch"
-                                    DisplayMemberPath="Label"
-                                    SelectionChanged="TwoWayMicBox_SelectionChanged" />
-                                <ui:Button
-                                    Grid.Column="1"
-                                    Margin="6,0,0,0"
-                                    Click="RefreshAudioDevices_Click"
-                                    Icon="{ui:SymbolIcon ArrowClockwise16}"
-                                    ToolTip="{DynamicResource Loc.History.Refresh}" />
-                            </Grid>
-                        </StackPanel>
-                    </Grid>
+                                    SelectionChanged="TwoWayTopologyBox_SelectionChanged">
+                                    <ComboBoxItem Content="{DynamicResource Loc.TwoWay.TopologySingleMic}" Tag="0" />
+                                    <ComboBoxItem Content="{DynamicResource Loc.TwoWay.TopologyOnlineDual}" Tag="1" />
+                                </ComboBox>
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock
+                                    Margin="0,0,0,4"
+                                    FontSize="12"
+                                    Opacity="0.72"
+                                    Text="{DynamicResource Loc.TwoWay.Microphone}" />
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <ComboBox
+                                        x:Name="TwoWayMicBox"
+                                        Grid.Column="0"
+                                        HorizontalAlignment="Stretch"
+                                        DisplayMemberPath="Label"
+                                        SelectionChanged="TwoWayMicBox_SelectionChanged" />
+                                    <ui:Button
+                                        Grid.Column="1"
+                                        Margin="6,0,0,0"
+                                        Click="RefreshAudioDevices_Click"
+                                        Icon="{ui:SymbolIcon ArrowClockwise16}"
+                                        ToolTip="{DynamicResource Loc.History.Refresh}" />
+                                </Grid>
+                            </StackPanel>
+                        </Grid>
+                    </StackPanel>
                 </StackPanel>
             </ui:Card>
 
@@ -389,10 +348,12 @@
                     </Border>
 
                     <Border
+                        x:Name="TvTwoWayLayoutRow"
                         Margin="0,10,0,0"
                         Padding="0,8,0,0"
                         BorderBrush="{DynamicResource App.DividerBrush}"
-                        BorderThickness="0,1,0,0">
+                        BorderThickness="0,1,0,0"
+                        Visibility="Collapsed">
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
@@ -412,6 +373,77 @@
                                 <ComboBoxItem Content="{DynamicResource Loc.TwoWay.TvUnified}" Tag="0" />
                                 <ComboBoxItem Content="{DynamicResource Loc.TwoWay.TvSplit5050}" Tag="1" />
                             </ComboBox>
+                        </Grid>
+                    </Border>
+                </StackPanel>
+            </ui:Card>
+
+            <!-- Appearance & App Card (Set-and-Forget UI Preferences) -->
+            <ui:Card Margin="0,0,0,10" Padding="14,10">
+                <StackPanel>
+                    <TextBlock
+                        Margin="0,0,0,8"
+                        FontSize="12.5"
+                        FontWeight="SemiBold"
+                        Opacity="0.78"
+                        Text="{DynamicResource Loc.Setting.SectionAppearance}" />
+
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="12" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0">
+                            <TextBlock
+                                Margin="0,0,0,4"
+                                FontSize="12"
+                                Opacity="0.72"
+                                Text="{DynamicResource Loc.Setting.Language}" />
+                            <ComboBox
+                                x:Name="UILangBox"
+                                HorizontalAlignment="Stretch"
+                                DisplayMemberPath="Value"
+                                SelectedValue="{Binding UILanguage, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                SelectedValuePath="Key" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock
+                                Margin="0,0,0,4"
+                                FontSize="12"
+                                Opacity="0.72"
+                                Text="{DynamicResource Loc.Setting.AppTheme}" />
+                            <ComboBox
+                                x:Name="AppThemeBox"
+                                HorizontalAlignment="Stretch"
+                                SelectionChanged="AppThemeBox_SelectionChanged">
+                                <ComboBoxItem Content="{DynamicResource Loc.Setting.ThemeSystem}" Tag="0" />
+                                <ComboBoxItem Content="{DynamicResource Loc.Setting.ThemeLight}" Tag="1" />
+                                <ComboBoxItem Content="{DynamicResource Loc.Setting.ThemeDark}" Tag="2" />
+                            </ComboBox>
+                        </StackPanel>
+                    </Grid>
+
+                    <Border
+                        Margin="0,10,0,0"
+                        Padding="0,8,0,0"
+                        BorderBrush="{DynamicResource App.DividerBrush}"
+                        BorderThickness="0,1,0,0">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock
+                                Grid.Column="0"
+                                Margin="0,0,10,0"
+                                VerticalAlignment="Center"
+                                Text="{DynamicResource Loc.Setting.UseSystemAccent}"
+                                TextWrapping="Wrap" />
+                            <ui:ToggleSwitch
+                                Grid.Column="1"
+                                VerticalAlignment="Center"
+                                IsChecked="{Binding UseSystemAccent, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                         </Grid>
                     </Border>
                 </StackPanel>

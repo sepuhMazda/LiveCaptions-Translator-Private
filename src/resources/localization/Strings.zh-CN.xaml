@@ -181,5 +181,12 @@
     <sys:String x:Key="Loc.Mic.Active">检测到声音</sys:String>
     <sys:String x:Key="Loc.Mic.Muted">已静音</sys:String>
     <sys:String x:Key="Loc.Mic.NoDevice">未检测到麦克风</sys:String>
+    <sys:String x:Key="Loc.Setting.SectionTranslation">翻译模式与语言</sys:String>
+    <sys:String x:Key="Loc.Setting.SectionAppearance">外观与应用</sys:String>
+    <sys:String x:Key="Loc.Mode.OneWay">单向（收听）</sys:String>
+    <sys:String x:Key="Loc.Mode.TwoWay">双向（对话）</sys:String>
+    <sys:String x:Key="Loc.TwoWay.SwapTip">交换说话人 A 与 B 的语言</sys:String>
+    <sys:String x:Key="Loc.Mode.PillOneWayTip">单向模式 — 点击切换到双向对话</sys:String>
+    <sys:String x:Key="Loc.Mode.PillTwoWayTip">双向对话模式 — 点击返回单向模式</sys:String>
 
 </ResourceDictionary>

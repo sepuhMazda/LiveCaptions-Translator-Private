@@ -42,6 +42,7 @@ namespace LiveCaptionsTranslator
         public static bool FirstUseFlag { get; set; } = false;
 
         public static event Action? TranslationLogged;
+        public static event Action? CaptionLanguageChanged;
 
         static Translator()
         {
@@ -117,11 +118,45 @@ namespace LiveCaptionsTranslator
             {
                 liveCaptionsRestartGuard.Reset();
                 LiveCaptionsHandler.SetCaptionLanguage(languageTag);
+                CaptionLanguageChanged?.Invoke();
                 InitializeLiveCaptions();
             }
             finally
             {
                 Interlocked.Decrement(ref liveCaptionsTransitioning);
+            }
+        }
+
+        internal static void SyncTwoWayLanguagesFromOneWay(Setting setting, string? currentSourceLanguage)
+        {
+            var twoWay = setting.TwoWay;
+            string source = (currentSourceLanguage ?? string.Empty).Trim();
+            string target = (setting.TargetLanguage ?? string.Empty).Trim();
+
+            if (!string.IsNullOrEmpty(source) && !string.IsNullOrEmpty(target))
+            {
+                if (!string.Equals(source, target, StringComparison.OrdinalIgnoreCase))
+                {
+                    twoWay.LanguageA = source;
+                    twoWay.LanguageB = target;
+                    return;
+                }
+
+                // Prevent identical A <-> A pairs when 1-Way source equals target.
+                twoWay.LanguageA = source;
+                if (string.Equals(twoWay.LanguageB, source, StringComparison.OrdinalIgnoreCase))
+                {
+                    twoWay.LanguageB = source.StartsWith("id", StringComparison.OrdinalIgnoreCase)
+                        ? "en-US"
+                        : TwoWaySetting.DefaultLanguageB;
+                }
+                return;
+            }
+
+            if (!string.IsNullOrEmpty(target) &&
+                !string.Equals(target, twoWay.LanguageA, StringComparison.OrdinalIgnoreCase))
+            {
+                twoWay.LanguageB = target;
             }
         }
 
@@ -131,12 +166,15 @@ namespace LiveCaptionsTranslator
         public static void SetTwoWayEnabled(bool enabled)
         {
             var twoWay = setting?.TwoWay;
-            if (twoWay == null)
+            if (setting == null || twoWay == null)
                 return;
 
             Interlocked.Increment(ref liveCaptionsTransitioning);
             try
             {
+                if (enabled && !twoWay.Enabled)
+                    SyncTwoWayLanguagesFromOneWay(setting, LiveCaptionsHandler.GetCurrentCaptionLanguage());
+
                 if (Caption != null && IsLiveCaptionsAlert(Caption.OperatorAlertMessage))
                     Caption.OperatorAlertMessage = string.Empty;
 
