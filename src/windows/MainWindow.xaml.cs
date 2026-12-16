@@ -242,7 +242,10 @@ namespace LiveCaptionsTranslator
         {
             Translator.LogOnlyFlag = !Translator.LogOnlyFlag;
             if (LogOnlyButton.Icon is SymbolIcon symbolIcon)
+            {
+                symbolIcon.Symbol = Translator.LogOnlyFlag ? SymbolRegular.Play16 : SymbolRegular.Pause16;
                 symbolIcon.Filled = Translator.LogOnlyFlag;
+            }
 
             if (Translator.Caption != null)
                 Translator.Caption.CurrentStatus =

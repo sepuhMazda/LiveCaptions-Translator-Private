@@ -50,6 +50,8 @@ namespace LiveCaptionsTranslator
                     Translator.Setting.PropertyChanged += OnSettingPropertyChanged;
                     Translator.Setting.TwoWay.PropertyChanged -= OnTwoWayPropertyChanged;
                     Translator.Setting.TwoWay.PropertyChanged += OnTwoWayPropertyChanged;
+                    Translator.Setting.TvWindow.PropertyChanged -= OnTvWindowPropertyChanged;
+                    Translator.Setting.TvWindow.PropertyChanged += OnTvWindowPropertyChanged;
                 }
                 Translator.CaptionLanguageChanged -= OnCaptionLanguageChanged;
                 Translator.CaptionLanguageChanged += OnCaptionLanguageChanged;
@@ -61,6 +63,7 @@ namespace LiveCaptionsTranslator
                 {
                     Translator.Setting.PropertyChanged -= OnSettingPropertyChanged;
                     Translator.Setting.TwoWay.PropertyChanged -= OnTwoWayPropertyChanged;
+                    Translator.Setting.TvWindow.PropertyChanged -= OnTvWindowPropertyChanged;
                 }
                 Translator.CaptionLanguageChanged -= OnCaptionLanguageChanged;
             };
@@ -357,6 +360,30 @@ namespace LiveCaptionsTranslator
             }
         }
 
+        private void OnTvWindowPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+        {
+            if (Translator.Setting == null)
+                return;
+
+            if (e.PropertyName is nameof(TvWindowState.Theme) or nameof(TvWindowState.TwoWayLayout))
+            {
+                Dispatcher.InvokeAsync(() =>
+                {
+                    bool prevInit = isInitializing;
+                    isInitializing = true;
+                    try
+                    {
+                        TvThemeBox.SelectedIndex = Math.Clamp((int)Translator.Setting.TvWindow.Theme, 0, 2);
+                        TvTwoWayLayoutBox.SelectedIndex = Math.Clamp((int)Translator.Setting.TvWindow.TwoWayLayout, 0, 1);
+                    }
+                    finally
+                    {
+                        isInitializing = prevInit;
+                    }
+                });
+            }
+        }
+
         private void OnTwoWayPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
         {
             if (Translator.Setting == null)
@@ -370,10 +397,35 @@ namespace LiveCaptionsTranslator
             {
                 Dispatcher.InvokeAsync(() =>
                 {
+                    bool prevInit = isInitializing;
                     isInitializing = true;
-                    TwoWayLangABox.Text = Translator.Setting.TwoWay.LanguageA;
-                    TwoWayLangBBox.Text = Translator.Setting.TwoWay.LanguageB;
-                    isInitializing = false;
+                    try
+                    {
+                        TwoWayLangABox.Text = Translator.Setting.TwoWay.LanguageA;
+                        TwoWayLangBBox.Text = Translator.Setting.TwoWay.LanguageB;
+                    }
+                    finally
+                    {
+                        isInitializing = prevInit;
+                    }
+                });
+            }
+            else if (e.PropertyName == nameof(TwoWaySetting.EngineProvider))
+            {
+                Dispatcher.InvokeAsync(() =>
+                {
+                    bool prevInit = isInitializing;
+                    isInitializing = true;
+                    try
+                    {
+                        TwoWayEngineBox.SelectedIndex = Math.Clamp((int)Translator.Setting.TwoWay.EngineProvider, 0, 2);
+                        UpdateTwoWayEnginePanels();
+                        UpdateWhisperStatusDisplay();
+                    }
+                    finally
+                    {
+                        isInitializing = prevInit;
+                    }
                 });
             }
             else if (e.PropertyName is nameof(TwoWaySetting.LocalWhisperModel) or nameof(TwoWaySetting.LocalWhisperDirectory))

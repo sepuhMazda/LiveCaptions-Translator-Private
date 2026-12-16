@@ -213,16 +213,6 @@
                 </ui:DropDownButton>
 
                 <ui:Button
-                    x:Name="PauseToggleButton"
-                    Height="28"
-                    Margin="0,0,4,0"
-                    Padding="7,2"
-                    Appearance="Transparent"
-                    Click="PauseToggleButton_Click"
-                    Icon="{ui:SymbolIcon Pause16}"
-                    ToolTip="{DynamicResource Loc.Main.PauseTranslation}" />
-
-                <ui:Button
                     x:Name="ClearSessionButton"
                     Height="28"
                     Padding="8,2"

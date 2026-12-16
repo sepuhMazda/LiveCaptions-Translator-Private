@@ -137,12 +137,6 @@ namespace LiveCaptionsTranslator
             };
             StatusDot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, statusBrushKey);
 
-            if (PauseToggleButton.Icon is SymbolIcon pauseIcon)
-            {
-                pauseIcon.Symbol = Translator.LogOnlyFlag ? SymbolRegular.Play16 : SymbolRegular.Pause16;
-                pauseIcon.Filled = Translator.LogOnlyFlag;
-            }
-
             AlertBadge.Visibility = string.IsNullOrWhiteSpace(Translator.Caption.OperatorAlertMessage)
                 ? Visibility.Collapsed
                 : Visibility.Visible;
@@ -467,12 +461,6 @@ namespace LiveCaptionsTranslator
                 return;
 
             Translator.Setting.TwoWay.LayoutMode = (TwoWayLayoutMode)Math.Clamp(index, 0, 3);
-        }
-
-        private void PauseToggleButton_Click(object sender, RoutedEventArgs e)
-        {
-            (Application.Current.MainWindow as MainWindow)?.TogglePauseState();
-            UpdateStatusVisuals();
         }
 
         private void ClearSessionButton_Click(object sender, RoutedEventArgs e)
