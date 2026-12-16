@@ -181,7 +181,10 @@ namespace LiveCaptionsTranslator
             try
             {
                 if (Translator.Window == null)
+                {
+                    Translator.ResetLiveCaptionsRestartGuard();
                     await Task.Run(() => Translator.InitializeLiveCaptions());
+                }
 
                 if (Translator.Window == null)
                     return;
@@ -253,6 +256,7 @@ namespace LiveCaptionsTranslator
         {
             try
             {
+                Translator.ResetLiveCaptionsRestartGuard();
                 await Task.Run(() => Translator.InitializeLiveCaptions());
                 UpdateLiveCaptionsButtonLabel();
             }

@@ -363,6 +363,18 @@ namespace LiveCaptionsTranslator.utils
             return tag;
         }
 
+        public static void KillAllLiveCaptions()
+        {
+            try
+            {
+                KillAllProcessesByPName(PROCESS_NAME);
+            }
+            catch (Exception ex)
+            {
+                AppError.Log("KillAllLiveCaptions", ex);
+            }
+        }
+
         private static void KillAllProcessesByPName(string processName)
         {
             var processes = Process.GetProcessesByName(processName);

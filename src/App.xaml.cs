@@ -43,15 +43,18 @@ namespace LiveCaptionsTranslator
                 Translator.Setting?.UseSystemAccent ?? true);
             Translator.Setting?.Save();
 
-            try
+            if (!Translator.IsTwoWayActive)
             {
-                Translator.InitializeLiveCaptions();
-            }
-            catch (Exception ex)
-            {
-                AppError.ShowFatal("Startup.LiveCaptions", ex);
-                Shutdown(1);
-                return;
+                try
+                {
+                    Translator.InitializeLiveCaptions();
+                }
+                catch (Exception ex)
+                {
+                    AppError.ShowFatal("Startup.LiveCaptions", ex);
+                    Shutdown(1);
+                    return;
+                }
             }
 
             Task.Run(() => Translator.SyncLoop());

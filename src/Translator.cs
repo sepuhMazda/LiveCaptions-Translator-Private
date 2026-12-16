@@ -21,6 +21,7 @@ namespace LiveCaptionsTranslator
 
         private static readonly ConcurrentQueue<string> pendingTextQueue = new();
         private static readonly TranslationTaskQueue translationTaskQueue = new();
+        private static readonly LiveCaptionsRestartGuard liveCaptionsRestartGuard = new();
         private static readonly object twoWayPipelineLock = new();
         private static TwoWayAudioPipeline? twoWayPipeline = null;
         private static CancellationTokenSource? twoWayCts = null;
@@ -59,8 +60,19 @@ namespace LiveCaptionsTranslator
             Window = win;
         }
 
+        public static void ResetLiveCaptionsRestartGuard() => liveCaptionsRestartGuard.Reset();
+
+        public static void StopLiveCaptions()
+        {
+            var win = Interlocked.Exchange(ref window, null);
+            if (win != null)
+                LiveCaptionsHandler.KillLiveCaptions(win);
+            LiveCaptionsHandler.KillAllLiveCaptions();
+        }
+
         public static void SwitchCaptionLanguage(string languageTag)
         {
+            liveCaptionsRestartGuard.Reset();
             LiveCaptionsHandler.SetCaptionLanguage(languageTag);
             InitializeLiveCaptions();
         }
@@ -87,11 +99,31 @@ namespace LiveCaptionsTranslator
                 if (twoWay == null || !twoWay.Enabled)
                 {
                     StopTwoWayPipelineCore();
+                    liveCaptionsRestartGuard.Reset();
+                    // Restore Windows LiveCaptions in the background when returning to 1-Way mode.
+                    if (Window == null)
+                    {
+                        Task.Run(() =>
+                        {
+                            try
+                            {
+                                if (!IsTwoWayActive && Window == null)
+                                    InitializeLiveCaptions();
+                            }
+                            catch (Exception ex)
+                            {
+                                AppError.NotifyOperator("LiveCaptions.Resume", ex);
+                            }
+                        });
+                    }
                     return;
                 }
 
                 try
                 {
+                    // Two-Way mode uses WASAPI directly; stop Windows LiveCaptions to avoid mic conflicts & OS crash popups.
+                    StopLiveCaptions();
+                    liveCaptionsRestartGuard.Reset();
                     StopTwoWayPipelineCore();
                     twoWayPipeline = CreateTwoWayPipeline();
                     twoWayCts = new CancellationTokenSource();
@@ -522,14 +554,53 @@ namespace LiveCaptionsTranslator
                         continue;
                     }
 
-                    // Check LiveCaptions.exe still alive
+                    // Check LiveCaptions.exe still alive (with backoff & circuit breaker against OS crash loops).
                     if (Window == null)
                     {
-                        Caption.CurrentStatus = TranslatorStatus.Reconnecting;
-                        Caption.OperatorAlertMessage = "[WARNING] LiveCaptions was unexpectedly closed, restarting...";
-                        InitializeLiveCaptions();
-                        Caption.OperatorAlertMessage = string.Empty;
-                        Caption.CurrentStatus = LogOnlyFlag ? TranslatorStatus.Paused : TranslatorStatus.Listening;
+                        if (liveCaptionsRestartGuard.IsTripped)
+                        {
+                            await Task.Delay(1000);
+                            continue;
+                        }
+
+                        int delayMs = liveCaptionsRestartGuard.RecordFailureAndGetDelayMs(DateTime.UtcNow);
+                        if (delayMs < 0)
+                        {
+                            if (Caption != null)
+                            {
+                                Caption.CurrentStatus = TranslatorStatus.Standby;
+                                Caption.OperatorAlertMessage =
+                                    "[WARNING] Windows LiveCaptions keeps crashing. Use Two-Way Mode or click Restart in Settings.";
+                            }
+                            continue;
+                        }
+
+                        if (Caption != null)
+                        {
+                            Caption.CurrentStatus = TranslatorStatus.Reconnecting;
+                            Caption.OperatorAlertMessage =
+                                $"[WARNING] LiveCaptions closed unexpectedly, restarting in {delayMs / 1000}s...";
+                        }
+
+                        await Task.Delay(delayMs);
+                        if (IsTwoWayActive || Window != null)
+                            continue;
+
+                        try
+                        {
+                            InitializeLiveCaptions();
+                            if (Caption != null)
+                            {
+                                Caption.OperatorAlertMessage = string.Empty;
+                                Caption.CurrentStatus = LogOnlyFlag ? TranslatorStatus.Paused : TranslatorStatus.Listening;
+                            }
+                        }
+                        catch (Exception restartEx)
+                        {
+                            AppError.NotifyOperator("TranslateLoop.RestartLiveCaptions", restartEx);
+                            Window = null;
+                        }
+                        continue;
                     }
 
                     // Translate
@@ -740,6 +811,62 @@ namespace LiveCaptionsTranslator
 
             double similarity = TextUtil.Similarity(originalText, lastOriginalText);
             return similarity > TextUtil.SIM_THRESHOLD;
+        }
+    }
+
+    internal sealed class LiveCaptionsRestartGuard
+    {
+        private static readonly int[] BackoffDelaysMs = [2000, 5000, 10000];
+        private readonly object _sync = new();
+        private readonly Queue<DateTime> _recentFailures = new();
+        private readonly int _maxRestartsInWindow;
+        private readonly TimeSpan _window;
+        private bool _isTripped;
+
+        public LiveCaptionsRestartGuard(int maxRestartsInWindow = 3, TimeSpan? window = null)
+        {
+            _maxRestartsInWindow = Math.Max(1, maxRestartsInWindow);
+            _window = window ?? TimeSpan.FromSeconds(60);
+        }
+
+        public bool IsTripped
+        {
+            get
+            {
+                lock (_sync)
+                    return _isTripped;
+            }
+        }
+
+        public int RecordFailureAndGetDelayMs(DateTime nowUtc)
+        {
+            lock (_sync)
+            {
+                if (_isTripped)
+                    return -1;
+
+                while (_recentFailures.Count > 0 && nowUtc - _recentFailures.Peek() > _window)
+                    _recentFailures.Dequeue();
+
+                _recentFailures.Enqueue(nowUtc);
+                if (_recentFailures.Count > _maxRestartsInWindow)
+                {
+                    _isTripped = true;
+                    return -1;
+                }
+
+                int idx = Math.Min(_recentFailures.Count - 1, BackoffDelaysMs.Length - 1);
+                return BackoffDelaysMs[idx];
+            }
+        }
+
+        public void Reset()
+        {
+            lock (_sync)
+            {
+                _recentFailures.Clear();
+                _isTripped = false;
+            }
         }
     }
 }
