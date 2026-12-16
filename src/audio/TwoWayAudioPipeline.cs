@@ -212,8 +212,13 @@ namespace LiveCaptionsTranslator.audio
             if (e.Exception == null)
                 return;
 
+            lock (_lifecycleLock)
+                _isRunning = false;
+
+            AudioLevelChanged?.Invoke(0.0);
+            SpeakingStateChanged?.Invoke(false);
             AppError.Log("TwoWayAudioPipeline.RecordingStopped", e.Exception);
-            PipelineError?.Invoke($"[WARNING] Audio capture interrupted: {e.Exception.Message}");
+            PipelineError?.Invoke($"[WARNING] {AppError.FormatUserMessage(e.Exception)}");
         }
 
         private void EnqueueUtterance(UtteranceChunk chunk)

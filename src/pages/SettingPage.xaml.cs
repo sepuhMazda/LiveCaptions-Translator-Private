@@ -990,8 +990,15 @@ namespace LiveCaptionsTranslator
             };
 
             host.Visibility = Visibility.Visible;
-            var result = await dialog.ShowAsync();
-            host.Visibility = Visibility.Collapsed;
+            ContentDialogResult result;
+            try
+            {
+                result = await dialog.ShowAsync();
+            }
+            finally
+            {
+                host.Visibility = Visibility.Collapsed;
+            }
 
             return result == ContentDialogResult.Primary ? pinBox.Password : null;
         }

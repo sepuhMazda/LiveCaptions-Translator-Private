@@ -384,17 +384,33 @@ namespace LiveCaptionsTranslator.models
         {
             Setting setting;
 
-            // Load from JSON file if it exists
+            // Load from JSON file if it exists; recover safely with a backup if setting.json is corrupted.
             if (File.Exists(jsonPath))
             {
-                using (FileStream fileStream = File.Open(jsonPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+                try
                 {
-                    var options = new JsonSerializerOptions
+                    using (FileStream fileStream = File.Open(jsonPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
                     {
-                        WriteIndented = true,
-                        Converters = { new ConfigDictConverter() }
-                    };
-                    setting = JsonSerializer.Deserialize<Setting>(fileStream, options) ?? new Setting();
+                        var options = new JsonSerializerOptions
+                        {
+                            WriteIndented = true,
+                            Converters = { new ConfigDictConverter() }
+                        };
+                        setting = JsonSerializer.Deserialize<Setting>(fileStream, options) ?? new Setting();
+                    }
+                }
+                catch (Exception ex)
+                {
+                    AppError.Log("Setting.Load", ex);
+                    try
+                    {
+                        string backupPath = $"{jsonPath}.corrupt.{DateTime.Now:yyyyMMdd_HHmmss}.bak";
+                        File.Copy(jsonPath, backupPath, overwrite: true);
+                    }
+                    catch
+                    {
+                    }
+                    setting = new Setting();
                 }
             }
             else

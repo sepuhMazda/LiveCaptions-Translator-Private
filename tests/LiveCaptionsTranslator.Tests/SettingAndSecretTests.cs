@@ -144,6 +144,42 @@ namespace LiveCaptionsTranslator.Tests
             Assert.Equal("secret-value-42", parsed!.ApiKey);
         }
 
+        [Fact]
+        public void Setting_Load_RecoversWithBackup_WhenJsonIsCorrupted()
+        {
+            string tempDir = Path.Combine(Path.GetTempPath(), $"lct_corrupt_test_{Guid.NewGuid():N}");
+            Directory.CreateDirectory(tempDir);
+            try
+            {
+                string badPath = Path.Combine(tempDir, "setting.json");
+                File.WriteAllText(badPath, "{ \"ApiName\": \"Google\", BROKEN JSON <<<");
+
+                Setting recovered = Setting.Load(badPath);
+                Assert.NotNull(recovered);
+                Assert.NotNull(recovered.TwoWay);
+                Assert.True(recovered.Configs.ContainsKey("Google"));
+                Assert.NotEmpty(Directory.GetFiles(tempDir, "setting.json.corrupt.*.bak"));
+            }
+            finally
+            {
+                if (Directory.Exists(tempDir))
+                    Directory.Delete(tempDir, recursive: true);
+            }
+        }
+
+        [Fact]
+        public void AppError_FormatUserMessage_TranslatesAudioAndNetworkErrors()
+        {
+            var unplugged = new System.Runtime.InteropServices.COMException("device gone", unchecked((int)0x88890004));
+            Assert.Contains("disconnected", AppError.FormatUserMessage(unplugged), StringComparison.OrdinalIgnoreCase);
+
+            var timeout = new TimeoutException("15s elapsed");
+            Assert.Contains("timed out", AppError.FormatUserMessage(timeout), StringComparison.OrdinalIgnoreCase);
+
+            var http = new System.Net.Http.HttpRequestException("rate limited", null, System.Net.HttpStatusCode.TooManyRequests);
+            Assert.Contains("HTTP 429", AppError.FormatUserMessage(http), StringComparison.OrdinalIgnoreCase);
+        }
+
         private sealed class SecretHolder
         {
             [System.Text.Json.Serialization.JsonConverter(typeof(ProtectedSecretConverter))]

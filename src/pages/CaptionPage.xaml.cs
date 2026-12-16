@@ -8,6 +8,7 @@ using System.Windows.Threading;
 using Wpf.Ui.Controls;
 
 using LiveCaptionsTranslator.models;
+using LiveCaptionsTranslator.utils;
 using LiveCaptionsTranslator.Utils;
 using LiveCaptionsTranslator.views.modes;
 using TextBlock = System.Windows.Controls.TextBlock;
@@ -129,6 +130,18 @@ namespace LiveCaptionsTranslator
                 : Visibility.Visible;
         }
 
+        private void AlertBadge_MouseLeftButtonUp(object sender, System.Windows.Input.MouseButtonEventArgs e)
+        {
+            string msg = Translator.Caption?.OperatorAlertMessage ?? string.Empty;
+            if (string.IsNullOrWhiteSpace(msg))
+                return;
+
+            string title = AppError.Localize("Loc.Error.Title", "LiveCaptions Translator");
+            var type = msg.Contains("[ERROR]") ? SnackbarType.Error : SnackbarType.Warning;
+            SnackbarHost.Show(title, msg, type, timeout: 6, closeButton: true);
+            Translator.Caption!.OperatorAlertMessage = string.Empty;
+        }
+
         private void UpdateTwoWayPill()
         {
             var twoWay = Translator.Setting?.TwoWay;
@@ -170,6 +183,10 @@ namespace LiveCaptionsTranslator
                 try
                 {
                     await mw.EnableTwoWayWithAutoSetupAsync();
+                }
+                catch (Exception ex)
+                {
+                    AppError.NotifyOperator("CaptionPage.TwoWayToggle", ex, showSnackbar: true);
                 }
                 finally
                 {

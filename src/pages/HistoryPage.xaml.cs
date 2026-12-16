@@ -168,7 +168,8 @@ namespace LiveCaptionsTranslator
                 }
                 catch (Exception ex)
                 {
-                    SnackbarHost.Show("Save Failed.", $"File saved faild:{ex.Message}", SnackbarType.Error);
+                    AppError.Log("History.Export", ex);
+                    SnackbarHost.Show("Save Failed", AppError.FormatUserMessage(ex), SnackbarType.Error, timeout: 4, closeButton: true);
                 }
             }
         }

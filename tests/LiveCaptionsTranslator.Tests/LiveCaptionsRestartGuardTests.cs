@@ -43,6 +43,11 @@ namespace LiveCaptionsTranslator.Tests
             guard.Reset();
             Assert.False(guard.IsTripped);
             Assert.Equal(2000, guard.RecordFailureAndGetDelayMs(t0.AddMinutes(5)));
+
+            // Explicit Trip() (e.g. startup failure) halts background auto-restarts immediately.
+            guard.Trip();
+            Assert.True(guard.IsTripped);
+            Assert.Equal(-1, guard.RecordFailureAndGetDelayMs(t0.AddMinutes(6)));
         }
     }
 }

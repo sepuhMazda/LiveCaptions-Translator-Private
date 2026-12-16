@@ -51,9 +51,9 @@ namespace LiveCaptionsTranslator
                 }
                 catch (Exception ex)
                 {
-                    AppError.ShowFatal("Startup.LiveCaptions", ex);
-                    Shutdown(1);
-                    return;
+                    // Degrade gracefully instead of killing startup so user can still use 2-Way Mode or Settings.
+                    Translator.TripLiveCaptionsRestartGuard();
+                    AppError.NotifyOperator("Startup.LiveCaptions", ex);
                 }
             }
 

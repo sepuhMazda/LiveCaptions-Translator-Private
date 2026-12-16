@@ -146,6 +146,11 @@ namespace LiveCaptionsTranslator.Tests
             Assert.Equal("italian", droppedLogProb.DetectedLanguage);
             Assert.NotNull(droppedLogProb.LanguageProbabilities);
             Assert.Equal(0.12, droppedLogProb.LanguageProbabilities!["id"], 3);
+
+            // Empty body degrades cleanly; malformed HTML/non-JSON throws clear InvalidOperationException.
+            Assert.Equal(string.Empty, LocalWhisperManager.ParseWhisperJson("   ").Text);
+            var ex = Assert.Throws<InvalidOperationException>(() => LocalWhisperManager.ParseWhisperJson("<html>502 Bad Gateway</html>"));
+            Assert.Contains("invalid JSON", ex.Message, StringComparison.OrdinalIgnoreCase);
         }
 
         private static void AddEntry(ZipArchive archive, string path, string content)

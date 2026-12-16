@@ -176,6 +176,11 @@ namespace LiveCaptionsTranslator
                             System.Windows.MessageBox.Show("No models found or unable to connect. Check that the server is running.", "Load Models", System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Warning);
                     }
                 }
+                catch (Exception ex)
+                {
+                    AppError.Log("SettingWindow.LoadModels", ex);
+                    System.Windows.MessageBox.Show(AppError.FormatUserMessage(ex), "Load Models", System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Error);
+                }
                 finally
                 {
                     button.IsEnabled = true;

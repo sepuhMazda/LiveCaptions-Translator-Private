@@ -62,6 +62,8 @@ namespace LiveCaptionsTranslator
 
         public static void ResetLiveCaptionsRestartGuard() => liveCaptionsRestartGuard.Reset();
 
+        public static void TripLiveCaptionsRestartGuard() => liveCaptionsRestartGuard.Trip();
+
         public static void StopLiveCaptions()
         {
             var win = Interlocked.Exchange(ref window, null);
@@ -304,7 +306,7 @@ namespace LiveCaptionsTranslator
             catch (Exception ex)
             {
                 AppError.Log("TwoWay.ProcessUtterance", ex);
-                Caption.OperatorAlertMessage = $"[ERROR] {ex.Message}";
+                Caption.OperatorAlertMessage = $"[ERROR] {AppError.FormatUserMessage(ex)}";
                 return null;
             }
             finally
@@ -364,7 +366,11 @@ namespace LiveCaptionsTranslator
             pipeline.PipelineError += alert =>
             {
                 if (Caption != null)
+                {
                     Caption.OperatorAlertMessage = alert;
+                    if (!LogOnlyFlag && IsTwoWayActive)
+                        Caption.CurrentStatus = TranslatorStatus.Reconnecting;
+                }
             };
             return pipeline;
         }
@@ -859,6 +865,12 @@ namespace LiveCaptionsTranslator
                 int idx = Math.Min(_recentFailures.Count - 1, BackoffDelaysMs.Length - 1);
                 return BackoffDelaysMs[idx];
             }
+        }
+
+        public void Trip()
+        {
+            lock (_sync)
+                _isTripped = true;
         }
 
         public void Reset()

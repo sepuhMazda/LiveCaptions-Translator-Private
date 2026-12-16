@@ -13,6 +13,7 @@ namespace LiveCaptionsTranslator.utils
         public const string DATABASE_FILENAME = "translation_history.db";
 
         private static SqliteConnection? _sharedConnection;
+        private static bool _schemaInitialized;
         private static readonly object _connectionLock = new object();
         private static readonly SemaphoreSlim _dbGate = new(1, 1);
 
@@ -28,12 +29,28 @@ namespace LiveCaptionsTranslator.utils
 
         static SQLiteHistoryLogger()
         {
-            InitializeDatabase();
+            try
+            {
+                InitializeDatabase();
+            }
+            catch (Exception ex)
+            {
+                AppError.Log("SQLiteHistoryLogger.StaticInit", ex);
+            }
         }
 
         private static void InitializeDatabase()
         {
-            var conn = GetConnection();
+            lock (_connectionLock)
+            {
+                var conn = GetConnectionUnlocked();
+                InitializeSchemaUnlocked(conn);
+                _schemaInitialized = true;
+            }
+        }
+
+        private static void InitializeSchemaUnlocked(SqliteConnection conn)
+        {
             using (var command = new SqliteCommand(@"
                 CREATE TABLE IF NOT EXISTS TranslationHistory (
                     Id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -81,27 +98,38 @@ namespace LiveCaptionsTranslator.utils
         {
             lock (_connectionLock)
             {
-                if (_sharedConnection == null)
+                var conn = GetConnectionUnlocked();
+                if (!_schemaInitialized)
                 {
+                    InitializeSchemaUnlocked(conn);
+                    _schemaInitialized = true;
+                }
+                return conn;
+            }
+        }
+
+        private static SqliteConnection GetConnectionUnlocked()
+        {
+            if (_sharedConnection == null)
+            {
+                _sharedConnection = new SqliteConnection(ConnectionString);
+                _sharedConnection.Open();
+            }
+            else if (_sharedConnection.State != System.Data.ConnectionState.Open)
+            {
+                try
+                {
+                    _sharedConnection.Open();
+                }
+                catch
+                {
+                    _sharedConnection.Dispose();
                     _sharedConnection = new SqliteConnection(ConnectionString);
                     _sharedConnection.Open();
                 }
-                else if (_sharedConnection.State != System.Data.ConnectionState.Open)
-                {
-                    try
-                    {
-                        _sharedConnection.Open();
-                    }
-                    catch
-                    {
-                        _sharedConnection.Dispose();
-                        _sharedConnection = new SqliteConnection(ConnectionString);
-                        _sharedConnection.Open();
-                    }
-                }
-
-                return _sharedConnection;
             }
+
+            return _sharedConnection;
         }
 
         public static async Task SwitchDatabaseDirectoryAsync(string? newDirectory, bool copyExistingDb = true)
@@ -143,6 +171,7 @@ namespace LiveCaptionsTranslator.utils
                         _sharedConnection.Dispose();
                         _sharedConnection = null;
                     }
+                    _schemaInitialized = false;
                     SqliteConnection.ClearAllPools();
 
                     if (copyExistingDb && File.Exists(oldDbPath) && !File.Exists(newDbPath))

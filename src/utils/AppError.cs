@@ -1,7 +1,9 @@
 using System.ComponentModel;
 using System.IO;
+using System.Net.Http;
 using System.Reflection;
 using System.Runtime.InteropServices;
+using System.Text.Json;
 using System.Windows;
 
 namespace LiveCaptionsTranslator.utils
@@ -35,7 +37,29 @@ namespace LiveCaptionsTranslator.utils
             }
             if (root is COMException com)
             {
-                return $"Windows UI Automation error (0x{com.HResult:X8}): {com.Message}";
+                if (unchecked((uint)com.HResult) == 0x88890004)
+                    return "Audio device was disconnected or changed. Please check your microphone/speaker connection.";
+                if (unchecked((uint)com.HResult) == 0x8889000A)
+                    return "Audio device is busy in exclusive mode by another application.";
+                return $"Windows UI Automation / Audio error (0x{com.HResult:X8}): {com.Message}";
+            }
+            if (root is TaskCanceledException or TimeoutException)
+            {
+                return $"Request timed out: {root.Message}";
+            }
+            if (root is HttpRequestException httpEx)
+            {
+                return httpEx.StatusCode.HasValue
+                    ? $"Network/API error (HTTP {(int)httpEx.StatusCode}): {httpEx.Message}"
+                    : $"Network connection failed: {httpEx.Message}";
+            }
+            if (root is JsonException)
+            {
+                return $"Invalid response/config format: {root.Message}";
+            }
+            if (root is UnauthorizedAccessException)
+            {
+                return $"Permission denied: {root.Message}";
             }
             return root.Message;
         }

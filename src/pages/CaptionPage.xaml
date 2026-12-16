@@ -71,6 +71,8 @@
                     BorderBrush="{DynamicResource App.AlertBorder}"
                     BorderThickness="1"
                     CornerRadius="4"
+                    Cursor="Hand"
+                    MouseLeftButtonUp="AlertBadge_MouseLeftButtonUp"
                     ToolTip="{Binding OperatorAlertMessage}"
                     Visibility="Collapsed">
                     <StackPanel Orientation="Horizontal">

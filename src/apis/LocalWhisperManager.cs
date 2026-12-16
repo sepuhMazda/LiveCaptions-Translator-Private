@@ -220,7 +220,30 @@ namespace LiveCaptionsTranslator.apis
             string? initialPrompt,
             CancellationToken token = default)
         {
-            int port = await EnsureServerRunningAsync(setting, token);
+            for (int attempt = 0; attempt < 2; attempt++)
+            {
+                int port = await EnsureServerRunningAsync(setting, token);
+                try
+                {
+                    return await SendInferenceRequestAsync(port, wavBytes, forcedLanguage, initialPrompt, token);
+                }
+                catch (HttpRequestException) when (attempt == 0 && (_serverProcess == null || _serverProcess.HasExited))
+                {
+                    // Warm whisper-server died mid-session; recycle and retry once transparently.
+                    StopServer();
+                }
+            }
+
+            throw new InvalidOperationException("Local Whisper server failed to respond after restart.");
+        }
+
+        private static async Task<SttTranscriptionResult> SendInferenceRequestAsync(
+            int port,
+            byte[] wavBytes,
+            string? forcedLanguage,
+            string? initialPrompt,
+            CancellationToken token)
+        {
             string url = $"http://127.0.0.1:{port}/inference";
 
             using var form = new MultipartFormDataContent();
@@ -263,39 +286,55 @@ namespace LiveCaptionsTranslator.apis
 
         internal static SttTranscriptionResult ParseWhisperJson(string json)
         {
-            using var doc = JsonDocument.Parse(json);
-            var root = doc.RootElement;
-            string text = root.TryGetProperty("text", out var tProp) && tProp.ValueKind == JsonValueKind.String
-                ? NormalizeTranscriptText(tProp.GetString())
-                : string.Empty;
+            if (string.IsNullOrWhiteSpace(json))
+                return new SttTranscriptionResult(string.Empty, string.Empty);
 
-            string lang = string.Empty;
-            if (root.TryGetProperty("detected_language", out var dlProp) && dlProp.ValueKind == JsonValueKind.String)
-                lang = (dlProp.GetString() ?? string.Empty).Trim();
-            if (string.IsNullOrEmpty(lang) && root.TryGetProperty("language", out var lProp) && lProp.ValueKind == JsonValueKind.String)
-                lang = (lProp.GetString() ?? string.Empty).Trim();
-
-            Dictionary<string, double>? langProbs = null;
-            if (root.TryGetProperty("language_probabilities", out var probsProp) && probsProp.ValueKind == JsonValueKind.Object)
+            JsonDocument doc;
+            try
             {
-                langProbs = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
-                foreach (var prop in probsProp.EnumerateObject())
-                {
-                    if (prop.Value.ValueKind == JsonValueKind.Number)
-                        langProbs[prop.Name] = prop.Value.GetDouble();
-                }
+                doc = JsonDocument.Parse(json);
+            }
+            catch (JsonException ex)
+            {
+                string preview = json.Length > 120 ? json.Substring(0, 120) + "..." : json;
+                throw new InvalidOperationException($"STT engine returned invalid JSON: {preview}", ex);
             }
 
-            double maxNoSpeech = 0.0;
-            double minAvgLogProb = 0.0;
-            bool isLowConfidenceNoise = false;
-            if (root.TryGetProperty("segments", out var segments) && segments.ValueKind == JsonValueKind.Array)
-                isLowConfidenceNoise = AnalyzeSegments(segments, out maxNoSpeech, out minAvgLogProb);
+            using (doc)
+            {
+                var root = doc.RootElement;
+                string text = root.TryGetProperty("text", out var tProp) && tProp.ValueKind == JsonValueKind.String
+                    ? NormalizeTranscriptText(tProp.GetString())
+                    : string.Empty;
 
-            if (!string.IsNullOrEmpty(text) && isLowConfidenceNoise)
-                return new SttTranscriptionResult(string.Empty, lang, langProbs, minAvgLogProb, maxNoSpeech);
+                string lang = string.Empty;
+                if (root.TryGetProperty("detected_language", out var dlProp) && dlProp.ValueKind == JsonValueKind.String)
+                    lang = (dlProp.GetString() ?? string.Empty).Trim();
+                if (string.IsNullOrEmpty(lang) && root.TryGetProperty("language", out var lProp) && lProp.ValueKind == JsonValueKind.String)
+                    lang = (lProp.GetString() ?? string.Empty).Trim();
 
-            return new SttTranscriptionResult(text, lang, langProbs, minAvgLogProb, maxNoSpeech);
+                Dictionary<string, double>? langProbs = null;
+                if (root.TryGetProperty("language_probabilities", out var probsProp) && probsProp.ValueKind == JsonValueKind.Object)
+                {
+                    langProbs = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+                    foreach (var prop in probsProp.EnumerateObject())
+                    {
+                        if (prop.Value.ValueKind == JsonValueKind.Number)
+                            langProbs[prop.Name] = prop.Value.GetDouble();
+                    }
+                }
+
+                double maxNoSpeech = 0.0;
+                double minAvgLogProb = 0.0;
+                bool isLowConfidenceNoise = false;
+                if (root.TryGetProperty("segments", out var segments) && segments.ValueKind == JsonValueKind.Array)
+                    isLowConfidenceNoise = AnalyzeSegments(segments, out maxNoSpeech, out minAvgLogProb);
+
+                if (!string.IsNullOrEmpty(text) && isLowConfidenceNoise)
+                    return new SttTranscriptionResult(string.Empty, lang, langProbs, minAvgLogProb, maxNoSpeech);
+
+                return new SttTranscriptionResult(text, lang, langProbs, minAvgLogProb, maxNoSpeech);
+            }
         }
 
         internal static string NormalizeTranscriptText(string? raw)
@@ -386,6 +425,20 @@ namespace LiveCaptionsTranslator.apis
                 var proc = Process.Start(startInfo)
                     ?? throw new InvalidOperationException("Failed to start whisper-server.exe.");
 
+                var recentStderr = new Queue<string>(6);
+                object stderrLock = new();
+                proc.ErrorDataReceived += (_, e) =>
+                {
+                    if (string.IsNullOrWhiteSpace(e.Data))
+                        return;
+                    lock (stderrLock)
+                    {
+                        if (recentStderr.Count >= 6)
+                            recentStderr.Dequeue();
+                        recentStderr.Enqueue(e.Data.Trim());
+                    }
+                };
+
                 // Drain stdout/stderr asynchronously so pipe buffers never deadlock the server.
                 proc.BeginOutputReadLine();
                 proc.BeginErrorReadLine();
@@ -395,7 +448,11 @@ namespace LiveCaptionsTranslator.apis
                 _runningPort = port;
                 _runningThreads = desiredThreads;
 
-                await WaitForServerReadyAsync(proc, port, token);
+                await WaitForServerReadyAsync(proc, port, () =>
+                {
+                    lock (stderrLock)
+                        return string.Join(" | ", recentStderr);
+                }, token);
                 return port;
             }
             catch
@@ -409,7 +466,8 @@ namespace LiveCaptionsTranslator.apis
             }
         }
 
-        private static async Task WaitForServerReadyAsync(Process proc, int port, CancellationToken token)
+        private static async Task WaitForServerReadyAsync(
+            Process proc, int port, Func<string> getStderrTail, CancellationToken token)
         {
             // /health returns 503 while loading the GGML model and 200 once ready (404 on older builds).
             string healthUrl = $"http://127.0.0.1:{port}/health";
@@ -419,7 +477,11 @@ namespace LiveCaptionsTranslator.apis
             {
                 token.ThrowIfCancellationRequested();
                 if (proc.HasExited)
-                    throw new InvalidOperationException($"Local Whisper server exited unexpectedly (code {proc.ExitCode}).");
+                {
+                    string detail = getStderrTail();
+                    string suffix = string.IsNullOrWhiteSpace(detail) ? string.Empty : $" — {detail}";
+                    throw new InvalidOperationException($"Local Whisper server exited unexpectedly (code {proc.ExitCode}){suffix}");
+                }
 
                 try
                 {
@@ -435,7 +497,11 @@ namespace LiveCaptionsTranslator.apis
                 await Task.Delay(200, token);
             }
 
-            throw new TimeoutException("Local Whisper server did not become ready within 15 seconds.");
+            string tail = getStderrTail();
+            string msg = string.IsNullOrWhiteSpace(tail)
+                ? "Local Whisper server did not become ready within 15 seconds."
+                : $"Local Whisper server timed out after 15s: {tail}";
+            throw new TimeoutException(msg);
         }
 
         private static void StopServerUnlocked()
