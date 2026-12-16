@@ -41,30 +41,21 @@ namespace LiveCaptionsTranslator
             ThemeManager.ApplyTheme(
                 Translator.Setting?.AppTheme ?? Utils.AppThemeMode.System,
                 Translator.Setting?.UseSystemAccent ?? true);
-            Translator.Setting?.Save();
             Translator.InitializeLanguageSyncOnStartup();
+            if (Translator.Setting is { HasUnbackedUpLoadFailure: false })
+                Translator.Setting.Save();
             AppError.LogInfo("App.Startup", $"Started ({AppError.BuildRuntimeSnapshot()}) | OS={Environment.OSVersion.Version}");
 
-            if (!Translator.IsAudioPipelineActive)
-            {
-                try
-                {
-                    Translator.InitializeLiveCaptions();
-                }
-                catch (Exception ex)
-                {
-                    // Degrade gracefully instead of killing startup so user can still use 2-Way Mode or Settings.
-                    Translator.TripLiveCaptionsRestartGuard();
-                    AppError.NotifyOperator("Startup.LiveCaptions", ex);
-                }
-            }
+            var mainWindow = new MainWindow();
+            MainWindow = mainWindow;
+            mainWindow.Show();
 
+            _ = Translator.BeginInitializeLiveCaptionsAsync();
             Task.Run(() => Translator.SyncLoop());
             Task.Run(() => Translator.TranslateLoop());
             Task.Run(() => Translator.DisplayLoop());
-            Translator.SyncTwoWayPipeline();
-
-            new MainWindow().Show();
+            if (Translator.IsAudioPipelineActive)
+                Task.Run(() => Translator.SyncTwoWayPipeline());
         }
 
         private static void TryFocusExistingWindow()

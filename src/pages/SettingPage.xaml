@@ -268,9 +268,9 @@
                                 x:Name="TvThemeBox"
                                 HorizontalAlignment="Stretch"
                                 SelectionChanged="TvThemeBox_SelectionChanged">
-                                <ComboBoxItem Content="Pure Black" Tag="0" />
-                                <ComboBoxItem Content="Deep Navy" Tag="1" />
-                                <ComboBoxItem Content="High Contrast Gold" Tag="2" />
+                                <ComboBoxItem Content="{DynamicResource Loc.Tv.ThemePureBlack}" Tag="0" />
+                                <ComboBoxItem Content="{DynamicResource Loc.Tv.ThemeDeepNavy}" Tag="1" />
+                                <ComboBoxItem Content="{DynamicResource Loc.Tv.ThemeHighContrastGold}" Tag="2" />
                             </ComboBox>
                         </StackPanel>
                         <StackPanel Grid.Column="2" VerticalAlignment="Center">
@@ -643,7 +643,9 @@
                                     <Grid Margin="0,8,0,0">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="12" />
+                                            <ColumnDefinition Width="10" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="10" />
                                             <ColumnDefinition Width="*" />
                                         </Grid.ColumnDefinitions>
                                         <StackPanel Grid.Column="0">
@@ -663,6 +665,15 @@
                                                 Minimum="0"
                                                 SmallChange="1"
                                                 Value="{Binding TwoWay.LocalWhisperThreads, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="4">
+                                            <TextBlock Margin="0,0,0,4" FontSize="12" Opacity="0.72" Text="{DynamicResource Loc.TwoWay.WhisperStartupTimeout}" />
+                                            <ui:NumberBox
+                                                ClearButtonEnabled="False"
+                                                Maximum="600"
+                                                Minimum="10"
+                                                SmallChange="5"
+                                                Value="{Binding TwoWay.LocalWhisperStartupTimeoutSeconds, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                                         </StackPanel>
                                     </Grid>
 

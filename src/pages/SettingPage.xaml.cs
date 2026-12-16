@@ -55,6 +55,7 @@ namespace LiveCaptionsTranslator
                 Translator.CaptionLanguageChanged -= OnCaptionLanguageChanged;
                 Translator.CaptionLanguageChanged += OnCaptionLanguageChanged;
                 RefreshControlsState();
+                MainWindow.NotifyProtectedSettingLoadIfNeeded();
             };
             Unloaded += (_, _) =>
             {
@@ -368,6 +369,23 @@ namespace LiveCaptionsTranslator
                     }
                 });
             }
+            else if (e.PropertyName == nameof(Setting.UILanguage))
+            {
+                Dispatcher.InvokeAsync(() =>
+                {
+                    bool prevInit = isInitializing;
+                    isInitializing = true;
+                    try
+                    {
+                        RefreshMonitorList();
+                        RefreshAudioDeviceLists();
+                    }
+                    finally
+                    {
+                        isInitializing = prevInit;
+                    }
+                });
+            }
             else if (e.PropertyName is nameof(Setting.TargetLanguage) or nameof(Setting.OneWaySourceLanguage) or nameof(Setting.OneWayReversed))
             {
                 Dispatcher.InvokeAsync(() =>
@@ -652,7 +670,13 @@ namespace LiveCaptionsTranslator
             var nextProvider = (TwoWayEngineProvider)TwoWayEngineBox.SelectedIndex;
             Translator.Setting.TwoWay.EngineProvider = nextProvider;
             if (nextProvider != TwoWayEngineProvider.LocalWhisper)
-                LocalWhisperManager.StopServer();
+            {
+                _ = Task.Run(() =>
+                {
+                    if (Translator.Setting?.TwoWay.EngineProvider != TwoWayEngineProvider.LocalWhisper)
+                        LocalWhisperManager.StopServer();
+                });
+            }
 
             UpdateTwoWayEnginePanels();
             UpdateWhisperStatusDisplay();

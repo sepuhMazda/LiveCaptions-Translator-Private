@@ -22,18 +22,14 @@ namespace LiveCaptionsTranslator
         private double _baseActiveFontSize = 64;
         private double _lastFittedHeight = -1;
 
-        public sealed record SplitTvLine(string Text, bool IsActive);
-
         public ObservableCollection<ConversationEntry> VisibleEntries { get; } = new();
-        public ObservableCollection<SplitTvLine> SplitLeftEntries { get; } = new();
-        public ObservableCollection<SplitTvLine> SplitRightEntries { get; } = new();
 
         public PresentationWindow()
         {
             InitializeComponent();
             TvFeedItems.ItemsSource = VisibleEntries;
-            TvSplitLeftItems.ItemsSource = SplitLeftEntries;
-            TvSplitRightItems.ItemsSource = SplitRightEntries;
+            TvSplitLeftItems.ItemsSource = VisibleEntries;
+            TvSplitRightItems.ItemsSource = VisibleEntries;
 
             hideControlsTimer = new DispatcherTimer
             {
@@ -112,8 +108,6 @@ namespace LiveCaptionsTranslator
                 if (e.PropertyName == nameof(TvWindowState.TargetMonitorDevice))
                     activeMonitor = MonitorManager.MoveWindowToMonitorFullscreen(
                         this, Translator.Setting?.TvWindow.TargetMonitorDevice);
-                if (e.PropertyName is nameof(TvWindowState.MaxHistoryItems) or nameof(TvWindowState.TwoWayLayout))
-                    SyncVisibleEntries();
 
                 ApplyTvSettings();
             });
@@ -121,13 +115,10 @@ namespace LiveCaptionsTranslator
 
         public void SyncVisibleEntries()
         {
-            VisibleEntries.Clear();
-            SplitLeftEntries.Clear();
-            SplitRightEntries.Clear();
-
             var feed = Translator.Caption?.SessionFeed;
             if (feed == null || feed.Count == 0)
             {
+                VisibleEntries.Clear();
                 EmptyStateText.Visibility = Visibility.Visible;
                 return;
             }
@@ -135,16 +126,27 @@ namespace LiveCaptionsTranslator
             EmptyStateText.Visibility = Visibility.Collapsed;
             int maxItems = Math.Max(1, Translator.Setting?.TvWindow.MaxHistoryItems ?? 4);
             int start = Math.Max(0, feed.Count - maxItems);
-            for (int i = start; i < feed.Count; i++)
-            {
-                var entry = feed[i];
-                VisibleEntries.Add(entry);
 
-                // Left column always shows Language B (e.g. Indonesian); Right column always shows Language A (e.g. Chinese).
-                string leftText = entry.SpeakerSide == SpeakerSide.SpeakerB ? entry.SourceText : entry.TranslatedText;
-                string rightText = entry.SpeakerSide == SpeakerSide.SpeakerB ? entry.TranslatedText : entry.SourceText;
-                SplitLeftEntries.Add(new SplitTvLine(leftText, entry.IsActive));
-                SplitRightEntries.Add(new SplitTvLine(rightText, entry.IsActive));
+            for (int i = VisibleEntries.Count - 1; i >= 0; i--)
+            {
+                bool keep = false;
+                for (int j = start; j < feed.Count; j++)
+                {
+                    if (ReferenceEquals(VisibleEntries[i], feed[j]))
+                    {
+                        keep = true;
+                        break;
+                    }
+                }
+                if (!keep)
+                    VisibleEntries.RemoveAt(i);
+            }
+
+            for (int j = start; j < feed.Count; j++)
+            {
+                int targetIdx = j - start;
+                if (targetIdx >= VisibleEntries.Count || !ReferenceEquals(VisibleEntries[targetIdx], feed[j]))
+                    VisibleEntries.Insert(targetIdx, feed[j]);
             }
 
             if (IsSplitTwoWayActive())
@@ -221,9 +223,18 @@ namespace LiveCaptionsTranslator
             Resources["TvSplitHistoryFontSize"] = Math.Max(18.0, Math.Round(activeSize * 0.56));
         }
 
+        private void TvSplitItems_SizeChanged(object sender, SizeChangedEventArgs e)
+        {
+            if (e.HeightChanged && IsSplitTwoWayActive())
+            {
+                TvSplitLeftScroll.ScrollToEnd();
+                TvSplitRightScroll.ScrollToEnd();
+            }
+        }
+
         private void TvLayout_SizeChanged(object sender, SizeChangedEventArgs e)
         {
-            if (_isFitting || _fitPending)
+            if (_isFitting || _fitPending || IsSplitTwoWayActive())
                 return;
             if (ReferenceEquals(sender, TvScrollViewer) || Math.Abs(TvFeedItems.ActualHeight - _lastFittedHeight) > 1)
             {
@@ -235,7 +246,7 @@ namespace LiveCaptionsTranslator
         private void FitToViewport()
         {
             _fitPending = false;
-            if (_isFitting || VisibleEntries.Count == 0 || !IsLoaded)
+            if (_isFitting || VisibleEntries.Count == 0 || !IsLoaded || IsSplitTwoWayActive())
                 return;
 
             double viewportH = TvScrollViewer.ViewportHeight;

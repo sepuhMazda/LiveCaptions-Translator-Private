@@ -53,6 +53,7 @@ namespace LiveCaptionsTranslator.audio
         private bool _inSpeech;
         private int _speechMs;
         private int _trailingSilenceMs;
+        private long _lastBufferTicks;
         private double _resamplePhase;
         private float _lastSample;
         private bool _hasLastSample;
@@ -91,6 +92,7 @@ namespace LiveCaptionsTranslator.audio
 
             lock (_sync)
             {
+                _lastBufferTicks = DateTime.UtcNow.Ticks;
                 int monoCount = DecodeToMonoFloat(buffer, bytesRecorded, format);
                 if (monoCount <= 0)
                     return;
@@ -115,7 +117,10 @@ namespace LiveCaptionsTranslator.audio
             double? levelEvent;
 
             lock (_sync)
+            {
+                _lastBufferTicks = DateTime.UtcNow.Ticks;
                 ProcessPcm16kUnlocked(samples, out emitted, out speakingEvent, out levelEvent);
+            }
 
             DispatchEvents(emitted, speakingEvent, levelEvent);
         }
@@ -168,27 +173,36 @@ namespace LiveCaptionsTranslator.audio
             }
         }
 
-        public void FlushPending()
+        public void FlushPending() => FlushInternal(staleThresholdTicks: null, nowTicks: 0);
+
+        public bool FlushIfStale(DateTime nowUtc, int silencePauseMs) =>
+            FlushInternal(TimeSpan.FromMilliseconds(Math.Max(200, silencePauseMs)).Ticks, nowUtc.Ticks);
+
+        private bool FlushInternal(long? staleThresholdTicks, long nowTicks)
         {
             UtteranceChunk? emitted = null;
             bool stoppedSpeaking = false;
 
             lock (_sync)
             {
+                if (!_inSpeech)
+                    return false;
+                if (staleThresholdTicks.HasValue &&
+                    (_lastBufferTicks <= 0 || nowTicks - _lastBufferTicks < staleThresholdTicks.Value))
+                    return false;
+
                 var cfg = _configProvider();
-                if (_inSpeech)
-                {
-                    if (_speechMs >= cfg.MinUtteranceMs && _utteranceSamples.Count > 0)
-                        emitted = BuildUtteranceChunk(_utteranceSamples, _channelHint);
-                    ResetUtteranceState();
-                    stoppedSpeaking = true;
-                }
+                if (_speechMs >= cfg.MinUtteranceMs && _utteranceSamples.Count > 0)
+                    emitted = BuildUtteranceChunk(_utteranceSamples, _channelHint);
+                ResetUtteranceState();
+                stoppedSpeaking = true;
             }
 
             if (stoppedSpeaking)
                 _onSpeakingChanged?.Invoke(false);
             if (emitted != null)
                 _onUtterance(emitted);
+            return true;
         }
 
         public void Reset()
@@ -198,6 +212,7 @@ namespace LiveCaptionsTranslator.audio
             {
                 wasSpeaking = _inSpeech;
                 ResetUtteranceState();
+                _lastBufferTicks = 0;
                 _framePending.Clear();
                 _preRollWritePos = 0;
                 _preRollCount = 0;

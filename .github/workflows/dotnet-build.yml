@@ -6,10 +6,6 @@ on:
       - "*"
     tags:
       - "v*"
-    paths:
-      - "src/**"
-      - "Properties/**"
-      - ".github/workflows/**"
   pull_request:
   workflow_dispatch:
 
@@ -28,27 +24,21 @@ jobs:
           dotnet-version: "8.0.x"
 
       - name: Restore Dependencies
-        run: dotnet restore
+        run: dotnet restore ./LiveCaptionsTranslator.sln
 
       - name: Check code formatting
         run: dotnet format ./LiveCaptionsTranslator.csproj --verify-no-changes --verbosity diagnostic
 
       - name: Build
         run: |
-          dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -o ./publish/x64/selfcontained
-          del ./publish/x64/selfcontained/*.pdb 2>nul || echo "No pdb found in x64 selfcontained"
-
-          dotnet publish -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o ./publish/x64/framework
-          del ./publish/x64/framework/*.pdb 2>nul || echo "No pdb found in x64 framework"
-
-          dotnet publish -c Release -r win-arm64 --self-contained true -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -o ./publish/arm64/selfcontained
-          del ./publish/arm64/selfcontained/*.pdb 2>nul || echo "No pdb found in arm64 selfcontained"
-
-          dotnet publish -c Release -r win-arm64 --self-contained false -p:PublishSingleFile=true -o ./publish/arm64/framework
-          del ./publish/arm64/framework/*.pdb 2>nul || echo "No pdb found in arm64 framework"
+          dotnet publish ./LiveCaptionsTranslator.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -p:DebugType=none -p:DebugSymbols=false -o ./publish/x64/selfcontained
+          dotnet publish ./LiveCaptionsTranslator.csproj -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -p:DebugType=none -p:DebugSymbols=false -o ./publish/x64/framework
+          dotnet publish ./LiveCaptionsTranslator.csproj -c Release -r win-arm64 --self-contained true -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -p:DebugType=none -p:DebugSymbols=false -o ./publish/arm64/selfcontained
+          dotnet publish ./LiveCaptionsTranslator.csproj -c Release -r win-arm64 --self-contained false -p:PublishSingleFile=true -p:DebugType=none -p:DebugSymbols=false -o ./publish/arm64/framework
+          Get-ChildItem -Path ./publish -Recurse -Filter *.pdb -ErrorAction SilentlyContinue | Remove-Item -Force
 
       - name: Run Tests
-        run: dotnet test --verbosity normal
+        run: dotnet test ./LiveCaptionsTranslator.sln -c Release --verbosity normal
 
       - name: Upload Build Artifacts
         uses: actions/upload-artifact@v4
@@ -60,6 +50,8 @@ jobs:
     name: Create GitHub Release
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
 
     steps:
@@ -80,6 +72,7 @@ jobs:
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
+          generate_release_notes: true
           files: |
             release/LiveCaptionsTranslator-win-x64.exe
             release/LiveCaptionsTranslator-win-x64-withruntime.exe

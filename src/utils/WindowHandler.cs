@@ -1,4 +1,4 @@
-﻿using System.Windows;
+using System.Windows;
 
 using LiveCaptionsTranslator.models;
 
@@ -33,6 +33,31 @@ namespace LiveCaptionsTranslator.utils
             return setting.WindowBounds.TryGetValue(windowName, out string? raw) && !string.IsNullOrWhiteSpace(raw)
                 ? Rect.Parse(raw)
                 : Rect.Empty;
+        }
+
+        public static bool IsWithinVirtualScreen(Rect bound) =>
+            IsWithinVirtualScreen(
+                bound,
+                SystemParameters.VirtualScreenLeft,
+                SystemParameters.VirtualScreenTop,
+                SystemParameters.VirtualScreenWidth,
+                SystemParameters.VirtualScreenHeight);
+
+        public static bool IsWithinVirtualScreen(
+            Rect bound, double virtualLeft, double virtualTop, double virtualWidth, double virtualHeight)
+        {
+            if (bound.IsEmpty || !double.IsFinite(bound.Left) || !double.IsFinite(bound.Top) ||
+                virtualWidth <= 0 || virtualHeight <= 0)
+                return false;
+
+            double width = bound.Width > 0 && double.IsFinite(bound.Width) ? bound.Width : 100;
+            double height = bound.Height > 0 && double.IsFinite(bound.Height) ? bound.Height : 60;
+            const double minVisiblePx = 48;
+
+            return bound.Left + width >= virtualLeft + minVisiblePx &&
+                   bound.Left <= virtualLeft + virtualWidth - minVisiblePx &&
+                   bound.Top >= virtualTop - 16 &&
+                   bound.Top <= virtualTop + virtualHeight - minVisiblePx;
         }
 
         public static void RestoreState(Window? window, Rect bound)

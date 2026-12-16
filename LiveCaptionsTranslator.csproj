@@ -18,6 +18,7 @@
 		<Copyright>Copyright (c) 2024 SakiRinn and other contributors; Modifications Copyright (c) 2026 sepuhMazda</Copyright>
 		<Authors>sepuhMazda (based on LiveCaptions-Translator by SakiRinn)</Authors>
 		<ApplicationIcon>src\LiveCaptions-Translator.ico</ApplicationIcon>
+		<ApplicationManifest>app.manifest</ApplicationManifest>
 		<GenerateAssemblyInfo>false</GenerateAssemblyInfo>
 		<Platforms>AnyCPU;ARM64</Platforms>
 		<DefaultItemExcludes>$(DefaultItemExcludes);tests\**</DefaultItemExcludes>

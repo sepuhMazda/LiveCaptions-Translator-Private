@@ -14,7 +14,7 @@ namespace LiveCaptionsTranslator.models
         public const int MAX_CONTEXTS = 10;
         public const int MAX_SESSION_FEED = 200;
 
-        private static Caption? instance = null;
+        private static readonly Caption instance = new();
         public event PropertyChangedEventHandler? PropertyChanged;
 
         private string displayOriginalCaption = string.Empty;
@@ -363,13 +363,7 @@ namespace LiveCaptionsTranslator.models
         {
         }
 
-        public static Caption GetInstance()
-        {
-            if (instance != null)
-                return instance;
-            instance = new Caption();
-            return instance;
-        }
+        public static Caption GetInstance() => instance;
 
         public string GetPreviousText(int count, TextType textType)
         {

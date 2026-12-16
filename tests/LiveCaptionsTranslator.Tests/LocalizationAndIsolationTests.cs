@@ -68,6 +68,19 @@ namespace LiveCaptionsTranslator.Tests
                 }
             }
 
+            // Every "Loc.*" string literal referenced in C# code must also exist in Strings.en-US.xaml.
+            var csLocRegex = new Regex(@"""(Loc\.[A-Za-z0-9_.]+)""", RegexOptions.Compiled);
+            foreach (string csFile in Directory.EnumerateFiles(Path.Combine(root, "src"), "*.cs", SearchOption.AllDirectories))
+            {
+                string content = File.ReadAllText(csFile);
+                foreach (Match match in csLocRegex.Matches(content))
+                {
+                    string key = match.Groups[1].Value;
+                    if (!baseline.Contains(key))
+                        missingRefs.Add($"{Path.GetFileName(csFile)}:{key}");
+                }
+            }
+
             Assert.Empty(missingRefs);
         }
 

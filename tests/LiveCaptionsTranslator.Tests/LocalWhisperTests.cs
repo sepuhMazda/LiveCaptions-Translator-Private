@@ -153,6 +153,58 @@ namespace LiveCaptionsTranslator.Tests
             Assert.Contains("invalid JSON", ex.Message, StringComparison.OrdinalIgnoreCase);
         }
 
+        [Fact]
+        public void InstallServerArchiveAtomically_RollsBackIncompleteOrCorruptArchive_WithoutLeavingBrokenInstall()
+        {
+            string tempRoot = Path.Combine(Path.GetTempPath(), $"lct_atomic_zip_{Guid.NewGuid():N}");
+            Directory.CreateDirectory(tempRoot);
+            try
+            {
+                var setting = new TwoWaySetting { LocalWhisperDirectory = tempRoot };
+
+                // 1) Archive without whisper-server.exe must fail and leave ServerInstalled = false + no staging dirs.
+                string missingExeZip = Path.Combine(tempRoot, "no-server.zip");
+                using (var archive = ZipFile.Open(missingExeZip, ZipArchiveMode.Create))
+                    AddEntry(archive, "Release/ggml.dll", "dll-only");
+
+                Assert.Throws<InvalidOperationException>(() =>
+                    LocalWhisperManager.InstallServerArchiveAtomically(missingExeZip, tempRoot));
+                Assert.False(LocalWhisperManager.GetStatus(setting, includeTotalBytes: false).ServerInstalled);
+                Assert.Empty(Directory.GetDirectories(tempRoot, "bin*"));
+
+                // 2) Truncated/corrupt archive that fails mid-extraction must not mark ServerInstalled = true.
+                string corruptZip = Path.Combine(tempRoot, "corrupt.zip");
+                using (var archive = ZipFile.Open(corruptZip, ZipArchiveMode.Create))
+                {
+                    AddEntry(archive, "Release/whisper-server.exe", new string('A', 4096));
+                    AddEntry(archive, "Release/whisper.dll", new string('B', 4096));
+                }
+                byte[] fullBytes = File.ReadAllBytes(corruptZip);
+                File.WriteAllBytes(corruptZip, fullBytes.AsSpan(0, fullBytes.Length / 2).ToArray());
+
+                Assert.ThrowsAny<Exception>(() =>
+                    LocalWhisperManager.InstallServerArchiveAtomically(corruptZip, tempRoot));
+                Assert.False(LocalWhisperManager.GetStatus(setting, includeTotalBytes: false).ServerInstalled);
+                Assert.Empty(Directory.GetDirectories(tempRoot, "bin*"));
+
+                // 3) Complete valid archive installs atomically into bin/.
+                string validZip = Path.Combine(tempRoot, "valid.zip");
+                using (var archive = ZipFile.Open(validZip, ZipArchiveMode.Create))
+                {
+                    AddEntry(archive, "Release/whisper-server.exe", "server-bin");
+                    AddEntry(archive, "Release/whisper.dll", "dll-bin");
+                }
+                LocalWhisperManager.InstallServerArchiveAtomically(validZip, tempRoot);
+                Assert.True(LocalWhisperManager.GetStatus(setting, includeTotalBytes: false).ServerInstalled);
+                Assert.Empty(Directory.GetDirectories(tempRoot, "bin.tmp*"));
+            }
+            finally
+            {
+                if (Directory.Exists(tempRoot))
+                    Directory.Delete(tempRoot, recursive: true);
+            }
+        }
+
         private static void AddEntry(ZipArchive archive, string path, string content)
         {
             var entry = archive.CreateEntry(path);

@@ -194,4 +194,41 @@
     <sys:String x:Key="Loc.Mode.SpeakerALangTip">Bahasa Pembicara A</sys:String>
     <sys:String x:Key="Loc.Mode.SpeakerBLangTip">Bahasa Pembicara B</sys:String>
 
+    <sys:String x:Key="Loc.TwoWay.WhisperStartupTimeout">Batas Startup (dtk)</sys:String>
+    <sys:String x:Key="Loc.Overlay.FontSizeIncrease">Perbesar Ukuran Font</sys:String>
+    <sys:String x:Key="Loc.Overlay.FontSizeDecrease">Perkecil Ukuran Font</sys:String>
+    <sys:String x:Key="Loc.Overlay.FontStrokeIncrease">Tebalkan Garis Tepi Teks</sys:String>
+    <sys:String x:Key="Loc.Overlay.FontStrokeDecrease">Tipiskan Garis Tepi Teks</sys:String>
+    <sys:String x:Key="Loc.Overlay.FontBold">Teks Tebal (Bold)</sys:String>
+    <sys:String x:Key="Loc.Overlay.FontColor">Ganti Warna Teks</sys:String>
+    <sys:String x:Key="Loc.Overlay.OpacityIncrease">Perjelas Latar Belakang</sys:String>
+    <sys:String x:Key="Loc.Overlay.OpacityDecrease">Transparankan Latar Belakang</sys:String>
+    <sys:String x:Key="Loc.Overlay.BackgroundColor">Ganti Warna Latar</sys:String>
+    <sys:String x:Key="Loc.Overlay.OnlyMode">Tampilkan Teks Asli Saja / Terjemahan Saja / Keduanya</sys:String>
+    <sys:String x:Key="Loc.Overlay.SwitchOrder">Tukar Posisi Teks Asli dan Terjemahan</sys:String>
+    <sys:String x:Key="Loc.Overlay.ClickThrough">Kunci &amp; Tembus Klik</sys:String>
+    <sys:String x:Key="Loc.Tv.ThemePureBlack">Hitam Pekat</sys:String>
+    <sys:String x:Key="Loc.Tv.ThemeDeepNavy">Biru Dongker</sys:String>
+    <sys:String x:Key="Loc.Tv.ThemeHighContrastGold">Emas Kontras Tinggi</sys:String>
+    <sys:String x:Key="Loc.Monitor.Display">Layar</sys:String>
+    <sys:String x:Key="Loc.Monitor.Primary">Utama</sys:String>
+    <sys:String x:Key="Loc.Update.CheckFailed">Gagal Memeriksa Pembaruan</sys:String>
+    <sys:String x:Key="Loc.Update.Title">Versi Baru Tersedia</sys:String>
+    <sys:String x:Key="Loc.Update.Body">Versi baru terdeteksi: {0}&#10;Versi saat ini: {1}&#10;Silakan kunjungi GitHub untuk mengunduh rilis terbaru.</sys:String>
+    <sys:String x:Key="Loc.Update.PrimaryBtn">Perbarui</sys:String>
+    <sys:String x:Key="Loc.Update.IgnoreBtn">Abaikan versi ini</sys:String>
+    <sys:String x:Key="Loc.Update.OpenBrowserFailed">Gagal Membuka Browser</sys:String>
+    <sys:String x:Key="Loc.Common.CopyFailed">Gagal Menyalin.</sys:String>
+    <sys:String x:Key="Loc.Welcome.Title">Panduan Awal</sys:String>
+    <sys:String x:Key="Loc.Welcome.Heading">Selamat Datang di LiveCaptions Translator!</sys:String>
+    <sys:String x:Key="Loc.Welcome.Intro">LiveCaptions Translator menggunakan Windows 11 LiveCaptions (1-Arah) serta opsi Whisper offline / Cloud audio (2-Arah). Untuk penggunaan 1-Arah pertama kali, periksa langkah berikut:</sys:String>
+    <sys:String x:Key="Loc.Welcome.Step1">1. Buka Windows LiveCaptions sekali dan selesaikan pengunduhan pengenalan suara serta paket bahasa pembicara.</sys:String>
+    <sys:String x:Key="Loc.Welcome.Step2">2. Klik ikon ⚙️ roda gigi di Windows LiveCaptions lalu pilih "Position &gt; Overlaid on screen".</sys:String>
+    <sys:String x:Key="Loc.Welcome.Step3">3. Windows LiveCaptions otomatis disembunyikan di latar belakang. Anda dapat menampilkan atau menyembunyikannya kapan saja lewat Pengaturan → Mode Power User.</sys:String>
+    <sys:String x:Key="Loc.Welcome.ReadyNote">Halaman Pengaturan telah terbuka di belakang jendela ini. Setelah siap, pindah ke tab Teks untuk mulai menerjemahkan secara real-time.</sys:String>
+    <sys:String x:Key="Loc.Welcome.WikiLabel">Untuk panduan penyiapan proyek asli, kunjungi wiki: </sys:String>
+    <sys:String x:Key="Loc.Welcome.Tip">Tips: Anda dapat mengganti Bahasa Sumber serta arah 1-Arah / 2-Arah langsung dari tombol bahasa di atas atau halaman Pengaturan.</sys:String>
+    <sys:String x:Key="Loc.Welcome.ConfirmBtn">Saya sudah mengerti dan siap</sys:String>
+    <sys:String x:Key="Loc.Setting.LoadProtectedWarning">Gagal membaca setting.json; berjalan dengan setelan bawaan tanpa menimpa file Anda. Tutup aplikasi yang mengunci setting.json lalu mulai ulang.</sys:String>
+
 </ResourceDictionary>

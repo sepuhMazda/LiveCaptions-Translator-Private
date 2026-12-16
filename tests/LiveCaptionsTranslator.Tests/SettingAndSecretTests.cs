@@ -8,6 +8,7 @@ using Xunit;
 
 namespace LiveCaptionsTranslator.Tests
 {
+    [Collection("SQLiteSequential")]
     public sealed class SettingAndSecretTests
     {
         [Fact]
@@ -107,6 +108,7 @@ namespace LiveCaptionsTranslator.Tests
                 PreRollMs = -100,
                 ContextTurns = 99,
                 LocalWhisperThreads = 99,
+                LocalWhisperStartupTimeoutSeconds = 9999,
                 LocalWhisperServerUrl = "https://github.com/ggml-org/whisper.cpp/releases/latest/download/whisper-bin-x64.zip"
             };
             tw.NormalizeDefaults();
@@ -118,6 +120,7 @@ namespace LiveCaptionsTranslator.Tests
             Assert.InRange(tw.PreRollMs, 0, 1000);
             Assert.InRange(tw.ContextTurns, 0, 20);
             Assert.Equal(32, tw.LocalWhisperThreads);
+            Assert.Equal(600, tw.LocalWhisperStartupTimeoutSeconds);
             tw.LocalWhisperThreads = 0;
             Assert.InRange(tw.ResolveLocalWhisperThreads(), 4, 12);
             Assert.Equal(TwoWaySetting.DefaultLocalWhisperServerUrl, tw.LocalWhisperServerUrl);
@@ -485,6 +488,73 @@ namespace LiveCaptionsTranslator.Tests
                 Translator.SetPaused(false);
                 caption.ClearSessionFeed();
             }
+        }
+
+        [Fact]
+        public void Setting_Load_ProtectsOriginalFile_WhenLockedDuringRead()
+        {
+            string tempDir = Path.Combine(Path.GetTempPath(), $"lct_lock_test_{Guid.NewGuid():N}");
+            Directory.CreateDirectory(tempDir);
+            try
+            {
+                string configPath = Path.Combine(tempDir, "setting.json");
+                string originalContent = """
+                    {
+                      "ApiName": "OpenAI",
+                      "Prompt": "CUSTOM_POWER_USER_PROMPT_DO_NOT_LOSE"
+                    }
+                    """;
+                File.WriteAllText(configPath, originalContent);
+
+                Setting fallback;
+                using (var exclusiveLock = new FileStream(configPath, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+                {
+                    fallback = Setting.Load(configPath);
+                    Assert.True(fallback.HasUnbackedUpLoadFailure);
+                }
+
+                // Even after the external lock is released, saving the fallback session must NOT overwrite user's config.
+                fallback.Save(configPath);
+                string afterSave = File.ReadAllText(configPath);
+                Assert.Contains("CUSTOM_POWER_USER_PROMPT_DO_NOT_LOSE", afterSave, StringComparison.Ordinal);
+            }
+            finally
+            {
+                if (Directory.Exists(tempDir))
+                    Directory.Delete(tempDir, recursive: true);
+            }
+        }
+
+        [Fact]
+        public void RegexPatterns_NoticePrefix_DoesNotEatInnerBrackets()
+        {
+            const string sample = "[ 120 ms] Dia bilang [tertawa] lalu pergi";
+            Assert.Equal("Dia bilang [tertawa] lalu pergi", RegexPatterns.NoticePrefix().Replace(sample, string.Empty));
+
+            var match = RegexPatterns.NoticePrefixAndTranslation().Match(sample);
+            Assert.True(match.Success);
+            Assert.Equal("[ 120 ms]", match.Groups[1].Value.Trim());
+            Assert.Equal("Dia bilang [tertawa] lalu pergi", match.Groups[2].Value.Trim());
+
+            const string multiline = "[  85 ms] Baris satu [catatan]\nBaris dua";
+            var multiMatch = RegexPatterns.NoticePrefixAndTranslation().Match(multiline);
+            Assert.True(multiMatch.Success);
+            Assert.Equal("Baris satu [catatan]\nBaris dua", multiMatch.Groups[2].Value.Trim());
+        }
+
+        [Fact]
+        public void WindowHandler_IsWithinVirtualScreen_SupportsSecondaryAndNegativeMonitors()
+        {
+            // Dual-monitor virtual desktop spanning [-1920..3840] x [0..2160]
+            Assert.True(WindowHandler.IsWithinVirtualScreen(new System.Windows.Rect(0, 0, 680, 480), -1920, 0, 5760, 2160));
+            Assert.True(WindowHandler.IsWithinVirtualScreen(new System.Windows.Rect(-7, 0, 680, 480), 0, 0, 1920, 1080));
+            Assert.True(WindowHandler.IsWithinVirtualScreen(new System.Windows.Rect(-1600, 120, 680, 480), -1920, 0, 5760, 2160));
+            Assert.True(WindowHandler.IsWithinVirtualScreen(new System.Windows.Rect(2200, 200, 680, 480), -1920, 0, 5760, 2160));
+
+            // Unplugged secondary monitor or hidden off-screen sentinel (-32000) must return false.
+            Assert.False(WindowHandler.IsWithinVirtualScreen(new System.Windows.Rect(2200, 200, 680, 480), 0, 0, 1920, 1080));
+            Assert.False(WindowHandler.IsWithinVirtualScreen(new System.Windows.Rect(-32000, -32000, 680, 480), -1920, 0, 5760, 2160));
+            Assert.False(WindowHandler.IsWithinVirtualScreen(System.Windows.Rect.Empty, 0, 0, 1920, 1080));
         }
 
         private sealed class SecretHolder

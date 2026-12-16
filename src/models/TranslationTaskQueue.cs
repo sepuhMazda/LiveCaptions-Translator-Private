@@ -5,9 +5,12 @@ namespace LiveCaptionsTranslator.models
 {
     public class TranslationTaskQueue
     {
+        private const int MaxInFlightTasks = 3;
+
         private readonly object _lock = new object();
         private readonly SemaphoreSlim _completionLock = new(1, 1);
         private readonly List<TranslationTask> tasks;
+        private (Func<CancellationToken, Task<(string, bool)>> Worker, string OriginalText, bool IsFinal)? _pending;
         private long _generation;
 
         private (string translatedText, bool isChoke) output;
@@ -25,6 +28,7 @@ namespace LiveCaptionsTranslator.models
             lock (_lock)
             {
                 _generation++;
+                _pending = null;
                 if (tasks.Count > 0)
                 {
                     pendingCts = new List<CancellationTokenSource>(tasks.Count);
@@ -46,11 +50,58 @@ namespace LiveCaptionsTranslator.models
 
         public void Enqueue(Func<CancellationToken, Task<(string, bool)>> worker, string originalText)
         {
-            var newTranslationTask = new TranslationTask(worker, originalText, new CancellationTokenSource());
+            bool isFinal = IsFinalSentence(originalText);
+            (Func<CancellationToken, Task<(string, bool)>> Worker, string OriginalText)? toStart = null;
+            long capturedGen;
+
             lock (_lock)
             {
-                tasks.Add(newTranslationTask);
+                capturedGen = _generation;
+                if (tasks.Count < MaxInFlightTasks)
+                {
+                    toStart = (worker, originalText);
+                }
+                else
+                {
+                    // At capacity: coalesce interims and same-sentence punctuated revisions; promote a pending final if a different sentence arrives.
+                    if (_pending is { IsFinal: true } prev && !IsSameSentenceRevision(prev.OriginalText, originalText))
+                        toStart = (prev.Worker, prev.OriginalText);
+                    _pending = (worker, originalText, isFinal);
+                }
             }
+
+            if (toStart != null)
+                StartTask(toStart.Value.Worker, toStart.Value.OriginalText, capturedGen);
+        }
+
+        private static bool IsFinalSentence(string? text) =>
+            !string.IsNullOrEmpty(text) && Array.IndexOf(TextUtil.PUNC_EOS, text[^1]) != -1;
+
+        private static bool IsSameSentenceRevision(string previous, string current)
+        {
+            int minLen = Math.Min(previous.Length, current.Length);
+            if (minLen == 0)
+                return false;
+            return TextUtil.Similarity(previous.Substring(0, minLen), current.Substring(0, minLen)) > TextUtil.SIM_THRESHOLD;
+        }
+
+        private void StartTask(Func<CancellationToken, Task<(string, bool)>> worker, string originalText, long expectedGen)
+        {
+            var newTranslationTask = new TranslationTask(worker, originalText, new CancellationTokenSource());
+            bool rejectedByReset = false;
+            lock (_lock)
+            {
+                if (_generation != expectedGen)
+                    rejectedByReset = true;
+                else
+                    tasks.Add(newTranslationTask);
+            }
+
+            if (rejectedByReset)
+            {
+                try { newTranslationTask.CTS.Cancel(); } catch (ObjectDisposedException) { }
+            }
+
             // Observe both worker faults and completion failures so errors always reach error.log and status never stalls.
             _ = newTranslationTask.Task.ContinueWith(
                 async task =>
@@ -76,8 +127,27 @@ namespace LiveCaptionsTranslator.models
                     lock (_lock)
                         tasks.Remove(newTranslationTask);
                     newTranslationTask.CTS.Dispose();
+                    DrainPending();
                 },
                 TaskScheduler.Default).Unwrap();
+        }
+
+        private void DrainPending()
+        {
+            (Func<CancellationToken, Task<(string, bool)>> Worker, string OriginalText)? next = null;
+            long gen;
+            lock (_lock)
+            {
+                gen = _generation;
+                if (_pending != null && tasks.Count < MaxInFlightTasks)
+                {
+                    next = (_pending.Value.Worker, _pending.Value.OriginalText);
+                    _pending = null;
+                }
+            }
+
+            if (next != null)
+                StartTask(next.Value.Worker, next.Value.OriginalText, gen);
         }
 
         private async Task OnTaskCompleted(TranslationTask translationTask)
@@ -114,6 +184,7 @@ namespace LiveCaptionsTranslator.models
             }
 
             translationTask.CTS.Dispose();
+            DrainPending();
 
             await _completionLock.WaitAsync();
             try
@@ -134,8 +205,7 @@ namespace LiveCaptionsTranslator.models
                         return;
                 }
 
-                bool isFinal = !string.IsNullOrEmpty(translationTask.OriginalText) &&
-                               Array.IndexOf(TextUtil.PUNC_EOS, translationTask.OriginalText[^1]) != -1;
+                bool isFinal = IsFinalSentence(translationTask.OriginalText);
                 Translator.Caption?.UpsertSessionEntry(
                     translationTask.OriginalText, translatedText, isOverwrite, isFinal);
                 if (Translator.Caption != null)

@@ -31,26 +31,21 @@ namespace LiveCaptionsTranslator.audio
 
         private long _lastLevelReportTicks;
         private long _lastActivityTicks;
-        private bool _isRunning;
+        private Func<int>? _silencePauseMsProvider;
+        private int _isRunning;
         private bool _disposed;
 
         public ChannelReader<UtteranceChunk> Utterances => _utteranceChannel.Reader;
 
-        public bool IsRunning
-        {
-            get
-            {
-                lock (_lifecycleLock)
-                    return _isRunning;
-            }
-        }
+        public bool IsRunning => Volatile.Read(ref _isRunning) == 1;
 
         public bool IsSpeaking
         {
             get
             {
-                lock (_lifecycleLock)
-                    return (_micSegmenter?.IsSpeaking ?? false) || (_loopbackSegmenter?.IsSpeaking ?? false);
+                var mic = _micSegmenter;
+                var loop = _loopbackSegmenter;
+                return (mic?.IsSpeaking ?? false) || (loop?.IsSpeaking ?? false);
             }
         }
 
@@ -110,10 +105,12 @@ namespace LiveCaptionsTranslator.audio
                         _loopbackCapture.RecordingStopped += OnCaptureRecordingStopped;
                     }
 
+                    _silencePauseMsProvider = () => setting.SilencePauseMs;
                     Interlocked.Exchange(ref _lastActivityTicks, DateTime.UtcNow.Ticks);
+                    // Mark running before StartRecording so immediate capture-thread errors aren't dropped by OnCaptureRecordingStopped.
+                    Interlocked.Exchange(ref _isRunning, 1);
                     _micCapture.StartRecording();
                     _loopbackCapture?.StartRecording();
-                    _isRunning = true;
                     AppError.LogInfo("TwoWayAudioPipeline",
                         $"Started ({setting.AudioTopology}) | Mic='{_micDevice.FriendlyName}'" +
                         (_loopbackDevice != null ? $" | Loopback='{_loopbackDevice.FriendlyName}'" : string.Empty));
@@ -147,9 +144,19 @@ namespace LiveCaptionsTranslator.audio
             AudioLevelChanged?.Invoke(0.0);
         }
 
+        public void FlushStaleUtterances(DateTime nowUtc)
+        {
+            if (!IsRunning)
+                return;
+
+            int silencePauseMs = _silencePauseMsProvider?.Invoke() ?? 500;
+            _loopbackSegmenter?.FlushIfStale(nowUtc, silencePauseMs);
+            _micSegmenter?.FlushIfStale(nowUtc, silencePauseMs);
+        }
+
         private void StopCore(bool flushPending)
         {
-            _isRunning = false;
+            Interlocked.Exchange(ref _isRunning, 0);
 
             if (_micCapture != null)
             {
@@ -232,24 +239,20 @@ namespace LiveCaptionsTranslator.audio
             }
         }
 
-        private void OnCaptureRecordingStopped(object? sender, StoppedEventArgs e)
-        {
-            if (e.Exception == null)
-                return;
+        private void OnCaptureRecordingStopped(object? sender, StoppedEventArgs e) =>
+            HandleRecordingStopped(e.Exception);
 
-            lock (_lifecycleLock)
-            {
-                // Ignore duplicate stop notifications when both Mic and Loopback fault together.
-                if (!_isRunning)
-                    return;
-                _isRunning = false;
-            }
+        internal void HandleRecordingStopped(Exception? exception)
+        {
+            // Ignore normal stops and duplicate stop notifications when both Mic and Loopback fault together.
+            if (exception == null || Interlocked.CompareExchange(ref _isRunning, 0, 1) != 1)
+                return;
 
             AudioLevelChanged?.Invoke(0.0);
             SpeakingStateChanged?.Invoke(false);
-            AppError.Log("TwoWayAudioPipeline.RecordingStopped", e.Exception);
-            PipelineError?.Invoke($"[WARNING] {AppError.FormatUserMessage(e.Exception)}");
-            PipelineStoppedUnexpectedly?.Invoke(e.Exception);
+            AppError.Log("TwoWayAudioPipeline.RecordingStopped", exception);
+            PipelineError?.Invoke($"[WARNING] {AppError.FormatUserMessage(exception)}");
+            PipelineStoppedUnexpectedly?.Invoke(exception);
         }
 
         private void EnqueueUtterance(UtteranceChunk chunk)

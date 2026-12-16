@@ -25,7 +25,7 @@ namespace LiveCaptionsTranslator
         {
             InitializeComponent();
 
-            Loaded += (s, e) =>
+            Loaded += async (s, e) =>
             {
                 ThemeManager.AttachWindow(
                     this,
@@ -37,17 +37,16 @@ namespace LiveCaptionsTranslator
                 RootNavigation.Navigate(typeof(CaptionPage));
                 IsAutoHeight = true;
                 CheckForFirstUse();
-                CheckForUpdates();
+                await CheckForUpdates();
+                NotifyProtectedSettingLoadIfNeeded();
             };
             Closed += (_, _) => ApplicationThemeManager.Changed -= OnApplicationThemeChanged;
 
-            double screenWidth = SystemParameters.PrimaryScreenWidth;
-            double screenHeight = SystemParameters.PrimaryScreenHeight;
-
             var windowState = WindowHandler.LoadState(this, Translator.Setting);
-            if (windowState.Left <= 0 || windowState.Left >= screenWidth ||
-                windowState.Top <= 0 || windowState.Top >= screenHeight)
+            if (!WindowHandler.IsWithinVirtualScreen(windowState))
             {
+                double screenWidth = SystemParameters.PrimaryScreenWidth;
+                double screenHeight = SystemParameters.PrimaryScreenHeight;
                 WindowHandler.RestoreState(this, new Rect(
                     (screenWidth - 680) / 2, (screenHeight - 480) / 2, 680, 480));
             }
@@ -183,13 +182,11 @@ namespace LiveCaptionsTranslator
                     OverlayWindow.LocationChanged +=
                         (s, e) => WindowHandler.SaveState(OverlayWindow, Translator.Setting);
 
-                    double screenWidth = SystemParameters.PrimaryScreenWidth;
-                    double screenHeight = SystemParameters.PrimaryScreenHeight;
-
                     var windowState = WindowHandler.LoadState(OverlayWindow, Translator.Setting);
-                    if (windowState.Left <= 0 || windowState.Left >= screenWidth ||
-                        windowState.Top <= 0 || windowState.Top >= screenHeight)
+                    if (!WindowHandler.IsWithinVirtualScreen(windowState))
                     {
+                        double screenWidth = SystemParameters.PrimaryScreenWidth;
+                        double screenHeight = SystemParameters.PrimaryScreenHeight;
                         WindowHandler.RestoreState(OverlayWindow, new Rect(
                             (screenWidth - 650) / 2, screenHeight * 5 / 6 - 135, 650, 135));
                     }
@@ -305,8 +302,12 @@ namespace LiveCaptionsTranslator
             }
             catch (Exception ex)
             {
-                SnackbarHost.Show("[ERROR] Update Check Failed.", ex.Message, SnackbarType.Error,
-                    timeout: 2, closeButton: true);
+                SnackbarHost.Show(
+                    AppError.Localize("Loc.Update.CheckFailed", "Update Check Failed"),
+                    ex.Message,
+                    SnackbarType.Error,
+                    timeout: 2,
+                    closeButton: true);
 
                 return;
             }
@@ -317,14 +318,15 @@ namespace LiveCaptionsTranslator
                 return;
             if (!string.IsNullOrEmpty(latestVersion) && latestVersion != currentVersion)
             {
+                string bodyTemplate = AppError.Localize(
+                    "Loc.Update.Body",
+                    "A new version has been detected: {0}\nCurrent version: {1}\nPlease visit GitHub to download the latest release.");
                 var dialog = new Wpf.Ui.Controls.MessageBox
                 {
-                    Title = "New Version Available",
-                    Content = $"A new version has been detected: {latestVersion}\n" +
-                              $"Current version: {currentVersion}\n" +
-                              $"Please visit GitHub to download the latest release.",
-                    PrimaryButtonText = "Update",
-                    CloseButtonText = "Ignore this version"
+                    Title = AppError.Localize("Loc.Update.Title", "New Version Available"),
+                    Content = string.Format(bodyTemplate, latestVersion, currentVersion),
+                    PrimaryButtonText = AppError.Localize("Loc.Update.PrimaryBtn", "Update"),
+                    CloseButtonText = AppError.Localize("Loc.Update.IgnoreBtn", "Ignore this version")
                 };
                 var result = await dialog.ShowDialogAsync();
 
@@ -341,8 +343,12 @@ namespace LiveCaptionsTranslator
                     }
                     catch (Exception ex)
                     {
-                        SnackbarHost.Show("[ERROR] Open Browser Failed.", ex.Message, SnackbarType.Error,
-                            timeout: 2, closeButton: true);
+                        SnackbarHost.Show(
+                            AppError.Localize("Loc.Update.OpenBrowserFailed", "Failed to Open Browser"),
+                            ex.Message,
+                            SnackbarType.Error,
+                            timeout: 2,
+                            closeButton: true);
                     }
                 }
                 else
@@ -394,6 +400,20 @@ namespace LiveCaptionsTranslator
 
             Translator.SetTwoWayEnabled(true);
             return true;
+        }
+
+        public static void NotifyProtectedSettingLoadIfNeeded()
+        {
+            if (Translator.Setting is not { HasUnbackedUpLoadFailure: true })
+                return;
+
+            SnackbarHost.Show(
+                AppError.Localize("Loc.Error.Title", "LiveCaptions Translator"),
+                AppError.Localize("Loc.Setting.LoadProtectedWarning",
+                    "Could not read setting.json; running with defaults without overwriting your file. Close any app locking setting.json and restart."),
+                SnackbarType.Warning,
+                timeout: 10,
+                closeButton: true);
         }
 
         public static void NotifySpeechPackFallback(string spokenLanguageTag)

@@ -664,7 +664,7 @@ namespace LiveCaptionsTranslator
             }
             catch
             {
-                SnackbarHost.Show("Copy Failed.", string.Empty, SnackbarType.Error, 100);
+                SnackbarHost.Show(AppError.Localize("Loc.Common.CopyFailed", "Copy Failed."), string.Empty, SnackbarType.Error, 100);
             }
         }
 

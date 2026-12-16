@@ -19,6 +19,7 @@ namespace LiveCaptionsTranslator
         private int searchPage = 1;
         private int maxPage = 1;
         private int maxRowPerPage = 30;
+        private int reloadPending;
 
         public string SearchText { get; set; } = string.Empty;
 
@@ -44,11 +45,17 @@ namespace LiveCaptionsTranslator
             HistoryMaxRow.SelectionChanged += maxRow_SelectionChanged;
         }
 
-        private async void OnTranslationLogged()
+        private void OnTranslationLogged()
         {
-            if (!IsLoaded)
+            if (Interlocked.Exchange(ref reloadPending, 1) == 1)
                 return;
-            await LoadHistory();
+
+            Dispatcher.InvokeAsync(async () =>
+            {
+                Interlocked.Exchange(ref reloadPending, 0);
+                if (IsLoaded)
+                    await LoadHistory();
+            }, System.Windows.Threading.DispatcherPriority.Background);
         }
 
         private async void PageDown_click(object sender, RoutedEventArgs e)

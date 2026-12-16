@@ -363,3 +363,11 @@ MigrationBackup/
 FodyWeavers.xsd
 
 .idea/
+
+# Local runtime config and SQLite history database
+setting.json
+setting.json.tmp
+setting.json.corrupt.*.bak
+translation_history.db
+translation_history.db-wal
+translation_history.db-shm

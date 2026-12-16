@@ -12,6 +12,7 @@ namespace LiveCaptionsTranslator.models
         public const string DefaultLanguageA = "zh-CN";
         public const string DefaultLanguageB = "id-ID";
         public const string DefaultLocalWhisperModel = "ggml-small-q5_1.bin";
+        public const int DefaultLocalWhisperStartupTimeoutSeconds = 90;
         private const string LegacyBrokenWhisperServerUrl =
             "https://github.com/ggml-org/whisper.cpp/releases/latest/download/whisper-bin-x64.zip";
         public const string DefaultLocalWhisperServerUrl =
@@ -62,6 +63,7 @@ namespace LiveCaptionsTranslator.models
         private string localWhisperModelBaseUrl = DefaultLocalWhisperModelBaseUrl;
         private int localWhisperPort = 0;
         private int localWhisperThreads = 0;
+        private int localWhisperStartupTimeoutSeconds = DefaultLocalWhisperStartupTimeoutSeconds;
 
         private string geminiApiBaseUrl = DefaultGeminiApiBaseUrl;
         private string geminiApiKey = string.Empty;
@@ -195,6 +197,12 @@ namespace LiveCaptionsTranslator.models
             set => SetField(ref localWhisperThreads, Math.Clamp(value, 0, 32));
         }
 
+        public int LocalWhisperStartupTimeoutSeconds
+        {
+            get => localWhisperStartupTimeoutSeconds;
+            set => SetField(ref localWhisperStartupTimeoutSeconds, Math.Clamp(value, 10, 600));
+        }
+
         public int ResolveLocalWhisperThreads() =>
             localWhisperThreads > 0
                 ? Math.Clamp(localWhisperThreads, 1, 32)
@@ -304,6 +312,9 @@ namespace LiveCaptionsTranslator.models
             localWhisperModelBaseUrl = string.IsNullOrWhiteSpace(localWhisperModelBaseUrl) ? DefaultLocalWhisperModelBaseUrl : localWhisperModelBaseUrl.Trim();
             localWhisperPort = Math.Clamp(localWhisperPort, 0, 65535);
             localWhisperThreads = Math.Clamp(localWhisperThreads, 0, 32);
+            localWhisperStartupTimeoutSeconds = localWhisperStartupTimeoutSeconds <= 0
+                ? DefaultLocalWhisperStartupTimeoutSeconds
+                : Math.Clamp(localWhisperStartupTimeoutSeconds, 10, 600);
 
             geminiApiBaseUrl = string.IsNullOrWhiteSpace(geminiApiBaseUrl) ? DefaultGeminiApiBaseUrl : geminiApiBaseUrl.Trim();
             geminiApiKey ??= string.Empty;

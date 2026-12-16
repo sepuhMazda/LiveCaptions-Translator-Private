@@ -1,4 +1,6 @@
 using System.Buffers.Binary;
+using System.IO;
+using System.Reflection;
 using LiveCaptionsTranslator.audio;
 using LiveCaptionsTranslator.Utils;
 using NAudio.Wave;
@@ -69,6 +71,84 @@ namespace LiveCaptionsTranslator.Tests
             // Remaining 0.5s flushes when FlushPending is called.
             seg.FlushPending();
             Assert.Equal(2, chunks.Count);
+            Assert.False(seg.IsSpeaking);
+        }
+
+        [Fact]
+        public void FlushPending_EmitsStrandedLoopbackSpeech_AndResetsSpeakingState()
+        {
+            var chunks = new List<UtteranceChunk>();
+            var speakingStates = new List<bool>();
+            var seg = new VadUtteranceSegmenter(
+                SpeakerSide.SpeakerA,
+                () => DefaultCfg,
+                chunks.Add,
+                speakingStates.Add);
+
+            // Simulate WASAPI loopback stopping packet delivery mid-utterance (no trailing silence frames arrive).
+            seg.ProcessPcm16k(GeneratePcm16k(ms: 600, amplitude: 7000));
+            Assert.True(seg.IsSpeaking);
+            Assert.Empty(chunks);
+
+            seg.FlushPending();
+            Assert.False(seg.IsSpeaking);
+            Assert.Single(chunks);
+            Assert.Equal([true, false], speakingStates);
+
+            // Sub-threshold blip (< MinUtteranceMs) also resets IsSpeaking without emitting noise.
+            chunks.Clear();
+            speakingStates.Clear();
+            seg.ProcessPcm16k(GeneratePcm16k(ms: 100, amplitude: 7000));
+            Assert.True(seg.IsSpeaking);
+            seg.FlushPending();
+            Assert.False(seg.IsSpeaking);
+            Assert.Empty(chunks);
+            Assert.Equal([true, false], speakingStates);
+        }
+
+        [Fact]
+        public void FlushIfStale_DoesNotCutFreshSpeech_AndFlushesOncePauseElapsed()
+        {
+            var chunks = new List<UtteranceChunk>();
+            var seg = new VadUtteranceSegmenter(SpeakerSide.SpeakerA, () => DefaultCfg, chunks.Add);
+
+            seg.ProcessPcm16k(GeneratePcm16k(ms: 600, amplitude: 7000));
+            Assert.True(seg.IsSpeaking);
+
+            // Immediately after speech packet arrived, FlushIfStale must NOT cut the active utterance.
+            Assert.False(seg.FlushIfStale(DateTime.UtcNow, silencePauseMs: 400));
+            Assert.True(seg.IsSpeaking);
+            Assert.Empty(chunks);
+
+            // Once silencePauseMs elapses with no further buffers, FlushIfStale emits atomically.
+            Assert.True(seg.FlushIfStale(DateTime.UtcNow.AddMilliseconds(600), silencePauseMs: 400));
+            Assert.False(seg.IsSpeaking);
+            Assert.Single(chunks);
+        }
+
+        [Fact]
+        public void TwoWayAudioPipeline_HandleRecordingStopped_DeduplicatesErrorsAndIgnoresNormalStop()
+        {
+            using var pipeline = new TwoWayAudioPipeline();
+            int stopEvents = 0;
+            pipeline.PipelineStoppedUnexpectedly += _ => stopEvents++;
+
+            // Normal stop (null exception) and fault while not running must be ignored.
+            pipeline.HandleRecordingStopped(null);
+            pipeline.HandleRecordingStopped(new IOException("While stopped"));
+            Assert.Equal(0, stopEvents);
+
+            // Mark running, then deliver two simultaneous capture faults (Mic + Loopback): must fire exactly once.
+            typeof(TwoWayAudioPipeline)
+                .GetField("_isRunning", BindingFlags.Instance | BindingFlags.NonPublic)!
+                .SetValue(pipeline, 1);
+            Assert.True(pipeline.IsRunning);
+
+            pipeline.HandleRecordingStopped(new IOException("Mic unplugged"));
+            pipeline.HandleRecordingStopped(new IOException("Loopback invalidated"));
+
+            Assert.False(pipeline.IsRunning);
+            Assert.Equal(1, stopEvents);
         }
 
         [Fact]

@@ -194,4 +194,41 @@
     <sys:String x:Key="Loc.Mode.SpeakerALangTip">说话人 A 语言</sys:String>
     <sys:String x:Key="Loc.Mode.SpeakerBLangTip">说话人 B 语言</sys:String>
 
+    <sys:String x:Key="Loc.TwoWay.WhisperStartupTimeout">启动超时 (秒)</sys:String>
+    <sys:String x:Key="Loc.Overlay.FontSizeIncrease">增大字号</sys:String>
+    <sys:String x:Key="Loc.Overlay.FontSizeDecrease">减小字号</sys:String>
+    <sys:String x:Key="Loc.Overlay.FontStrokeIncrease">加粗文字描边</sys:String>
+    <sys:String x:Key="Loc.Overlay.FontStrokeDecrease">减细文字描边</sys:String>
+    <sys:String x:Key="Loc.Overlay.FontBold">切换粗体</sys:String>
+    <sys:String x:Key="Loc.Overlay.FontColor">切换文字颜色</sys:String>
+    <sys:String x:Key="Loc.Overlay.OpacityIncrease">增加背景不透明度</sys:String>
+    <sys:String x:Key="Loc.Overlay.OpacityDecrease">降低背景不透明度</sys:String>
+    <sys:String x:Key="Loc.Overlay.BackgroundColor">切换背景颜色</sys:String>
+    <sys:String x:Key="Loc.Overlay.OnlyMode">仅显示原文 / 仅显示译文 / 同时显示</sys:String>
+    <sys:String x:Key="Loc.Overlay.SwitchOrder">上下交换原文与译文位置</sys:String>
+    <sys:String x:Key="Loc.Overlay.ClickThrough">锁定并鼠标穿透</sys:String>
+    <sys:String x:Key="Loc.Tv.ThemePureBlack">纯黑高对比</sys:String>
+    <sys:String x:Key="Loc.Tv.ThemeDeepNavy">深海藏蓝</sys:String>
+    <sys:String x:Key="Loc.Tv.ThemeHighContrastGold">黑底亮金（高对比）</sys:String>
+    <sys:String x:Key="Loc.Monitor.Display">显示器</sys:String>
+    <sys:String x:Key="Loc.Monitor.Primary">主屏</sys:String>
+    <sys:String x:Key="Loc.Update.CheckFailed">检查更新失败</sys:String>
+    <sys:String x:Key="Loc.Update.Title">发现新版本</sys:String>
+    <sys:String x:Key="Loc.Update.Body">检测到新版本：{0}&#10;当前版本：{1}&#10;请访问 GitHub 下载最新版本。</sys:String>
+    <sys:String x:Key="Loc.Update.PrimaryBtn">立即更新</sys:String>
+    <sys:String x:Key="Loc.Update.IgnoreBtn">忽略此版本</sys:String>
+    <sys:String x:Key="Loc.Update.OpenBrowserFailed">打开浏览器失败</sys:String>
+    <sys:String x:Key="Loc.Common.CopyFailed">复制失败。</sys:String>
+    <sys:String x:Key="Loc.Welcome.Title">快速入门</sys:String>
+    <sys:String x:Key="Loc.Welcome.Heading">欢迎使用 LiveCaptions Translator！</sys:String>
+    <sys:String x:Key="Loc.Welcome.Intro">LiveCaptions Translator 基于 Windows 11 实时字幕（单向）与可选离线 Whisper / 云端音频（双向）。首次使用单向模式前，请确认以下步骤：</sys:String>
+    <sys:String x:Key="Loc.Welcome.Step1">1. 打开一次 Windows 实时字幕，按提示完成本地语音识别与语音语言包下载。</sys:String>
+    <sys:String x:Key="Loc.Welcome.Step2">2. 点击 Windows 实时字幕中的 ⚙️ 齿轮图标，选择“Position &gt; Overlaid on screen（覆盖在屏幕上）”。</sys:String>
+    <sys:String x:Key="Loc.Welcome.Step3">3. Windows 实时字幕默认已在后台自动隐藏，您可随时在“设置 → 高级用户模式”中显示或隐藏它。</sys:String>
+    <sys:String x:Key="Loc.Welcome.ReadyNote">程序已自动打开设置页面。准备就绪后，切回“字幕”页即可开始实时语音翻译。</sys:String>
+    <sys:String x:Key="Loc.Welcome.WikiLabel">如需查阅上游配置指南，请访问 Wiki：</sys:String>
+    <sys:String x:Key="Loc.Welcome.Tip">提示：您可以直接在顶部语言胶囊按钮或设置页面切换源语音语言与单向 / 双向模式。</sys:String>
+    <sys:String x:Key="Loc.Welcome.ConfirmBtn">我已了解并完成配置</sys:String>
+    <sys:String x:Key="Loc.Setting.LoadProtectedWarning">无法读取 setting.json；已使用默认设置运行且不会覆盖原文件。请关闭占用 setting.json 的程序后重启。</sys:String>
+
 </ResourceDictionary>

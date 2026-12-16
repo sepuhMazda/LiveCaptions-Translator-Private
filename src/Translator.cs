@@ -26,6 +26,7 @@ namespace LiveCaptionsTranslator
         private static readonly object twoWayPipelineLock = new();
         private static int liveCaptionsTransitioning = 0;
         private static int audioReconnectRunning = 0;
+        private static long twoWaySessionVersion = 0;
         private static TwoWayAudioPipeline? twoWayPipeline = null;
         private static CancellationTokenSource? twoWayCts = null;
         private static volatile bool oneWaySttFallbackActive = false;
@@ -90,6 +91,48 @@ namespace LiveCaptionsTranslator
             {
                 Interlocked.Decrement(ref liveCaptionsTransitioning);
             }
+        }
+
+        public static Task BeginInitializeLiveCaptionsAsync(string errorContext = "Startup.LiveCaptions")
+        {
+            if (IsAudioPipelineActive || Window != null)
+                return Task.CompletedTask;
+
+            if (Caption != null)
+                Caption.CurrentStatus = TranslatorStatus.Reconnecting;
+
+            // Hold transition guard before scheduling background launch so TranslateLoop never logs a false crash warning.
+            Interlocked.Increment(ref liveCaptionsTransitioning);
+            return Task.Run(() =>
+            {
+                try
+                {
+                    if (!IsAudioPipelineActive && Window == null)
+                    {
+                        InitializeLiveCaptions();
+                        if (!IsAudioPipelineActive && Caption != null && Window != null)
+                        {
+                            if (IsLiveCaptionsAlert(Caption.OperatorAlertMessage))
+                                Caption.OperatorAlertMessage = string.Empty;
+                            Caption.CurrentStatus = LogOnlyFlag ? TranslatorStatus.Paused : TranslatorStatus.Listening;
+                        }
+                    }
+                }
+                catch (Exception ex)
+                {
+                    if (!IsAudioPipelineActive)
+                    {
+                        TripLiveCaptionsRestartGuard();
+                        if (Caption != null)
+                            Caption.CurrentStatus = LogOnlyFlag ? TranslatorStatus.Paused : TranslatorStatus.Standby;
+                        AppError.NotifyOperator(errorContext, ex);
+                    }
+                }
+                finally
+                {
+                    Interlocked.Decrement(ref liveCaptionsTransitioning);
+                }
+            });
         }
 
         public static void ResetLiveCaptionsRestartGuard() => liveCaptionsRestartGuard.Reset();
@@ -322,6 +365,7 @@ namespace LiveCaptionsTranslator
             if (setting == null || twoWay == null)
                 return (false, string.Empty);
 
+            Interlocked.Increment(ref twoWaySessionVersion);
             Interlocked.Increment(ref liveCaptionsTransitioning);
             try
             {
@@ -400,16 +444,21 @@ namespace LiveCaptionsTranslator
             var (nextA, nextB) = ResolveSlotUpdate(twoWay, isLeftA, languageTag);
             bool changed = !string.Equals(twoWay.LanguageA, nextA, StringComparison.OrdinalIgnoreCase) ||
                            !string.Equals(twoWay.LanguageB, nextB, StringComparison.OrdinalIgnoreCase);
+            bool oneWayInSync = twoWay.Enabled ||
+                                (string.Equals(setting.TargetLanguage, setting.OneWayReversed ? nextA : nextB, StringComparison.OrdinalIgnoreCase) &&
+                                 string.Equals(GetEffectiveOneWaySourceLanguage(), setting.OneWayReversed ? nextB : nextA, StringComparison.OrdinalIgnoreCase));
+            if (!changed && oneWayInSync)
+                return (false, string.Empty);
+
             twoWay.LanguageA = nextA;
             twoWay.LanguageB = nextB;
 
             if (twoWay.Enabled)
             {
-                if (changed)
-                {
-                    ResetPendingOneWayWork();
-                    ClearContexts();
-                }
+                Interlocked.Increment(ref twoWaySessionVersion);
+                ResetPendingOneWayWork();
+                twoWayPipeline?.ResetBufferedAudio();
+                ClearContexts();
                 return (false, string.Empty);
             }
 
@@ -425,7 +474,9 @@ namespace LiveCaptionsTranslator
             (twoWay.LanguageA, twoWay.LanguageB) = (twoWay.LanguageB, twoWay.LanguageA);
             if (twoWay.Enabled)
             {
+                Interlocked.Increment(ref twoWaySessionVersion);
                 ResetPendingOneWayWork();
+                twoWayPipeline?.ResetBufferedAudio();
                 ClearContexts();
                 return (false, string.Empty);
             }
@@ -443,6 +494,7 @@ namespace LiveCaptionsTranslator
 
         public static void ClearSession()
         {
+            Interlocked.Increment(ref twoWaySessionVersion);
             ResetPendingOneWayWork();
             twoWayPipeline?.ResetBufferedAudio();
             Caption?.ClearSessionFeed();
@@ -455,6 +507,8 @@ namespace LiveCaptionsTranslator
                 return;
 
             LogOnlyFlag = paused;
+            if (paused)
+                Interlocked.Increment(ref twoWaySessionVersion);
             ResetPendingOneWayWork();
             twoWayPipeline?.ResetBufferedAudio();
             ClearContexts();
@@ -551,7 +605,12 @@ namespace LiveCaptionsTranslator
                 var twoWay = setting?.TwoWay;
                 if (twoWay == null || !IsAudioPipelineActive)
                 {
-                    StopTwoWayPipelineCore();
+                    StopTwoWayPipelineCore(stopWhisperServer: false);
+                    _ = Task.Run(() =>
+                    {
+                        if (!IsAudioPipelineActive || setting?.TwoWay.EngineProvider != TwoWayEngineProvider.LocalWhisper)
+                            LocalWhisperManager.StopServer();
+                    });
                     if (!resumeLiveCaptionsWhenDisabled)
                         return;
 
@@ -560,44 +619,12 @@ namespace LiveCaptionsTranslator
                     {
                         if (IsLiveCaptionsAlert(Caption.OperatorAlertMessage))
                             Caption.OperatorAlertMessage = string.Empty;
-                        Caption.CurrentStatus = Window == null
-                            ? TranslatorStatus.Reconnecting
-                            : (LogOnlyFlag ? TranslatorStatus.Paused : TranslatorStatus.Listening);
+                        if (Window != null)
+                            Caption.CurrentStatus = LogOnlyFlag ? TranslatorStatus.Paused : TranslatorStatus.Listening;
                     }
 
-                    // Hold transition guard until background LiveCaptions launch finishes so TranslateLoop never fires a false warning.
                     if (Window == null)
-                    {
-                        Interlocked.Increment(ref liveCaptionsTransitioning);
-                        Task.Run(() =>
-                        {
-                            try
-                            {
-                                if (!IsAudioPipelineActive && Window == null)
-                                {
-                                    InitializeLiveCaptions();
-                                    if (!IsAudioPipelineActive && Caption != null)
-                                    {
-                                        if (IsLiveCaptionsAlert(Caption.OperatorAlertMessage))
-                                            Caption.OperatorAlertMessage = string.Empty;
-                                        Caption.CurrentStatus = LogOnlyFlag ? TranslatorStatus.Paused : TranslatorStatus.Listening;
-                                    }
-                                }
-                            }
-                            catch (Exception ex)
-                            {
-                                if (!IsAudioPipelineActive)
-                                {
-                                    liveCaptionsRestartGuard.Trip();
-                                    AppError.NotifyOperator("LiveCaptions.Resume", ex);
-                                }
-                            }
-                            finally
-                            {
-                                Interlocked.Decrement(ref liveCaptionsTransitioning);
-                            }
-                        });
-                    }
+                        _ = BeginInitializeLiveCaptionsAsync("LiveCaptions.Resume");
                     return;
                 }
 
@@ -636,6 +663,8 @@ namespace LiveCaptionsTranslator
                 catch (Exception ex)
                 {
                     StopTwoWayPipelineCore();
+                    if (Caption != null)
+                        Caption.CurrentStatus = ResolveActiveIdleStatus();
                     AppError.NotifyOperator("TwoWayAudio", ex);
                 }
             }
@@ -649,15 +678,19 @@ namespace LiveCaptionsTranslator
         {
             lock (twoWayPipelineLock)
             {
-                StopTwoWayPipelineCore();
+                StopTwoWayPipelineCore(stopWhisperServer: true);
             }
         }
+
+        private static bool IsTwoWayTurnStale(long capturedVersion) =>
+            LogOnlyFlag || Volatile.Read(ref twoWaySessionVersion) != capturedVersion;
 
         public static async Task<TwoWayTurnResult?> ProcessTwoWayUtteranceAsync(
             UtteranceChunk chunk, CancellationToken token = default)
         {
             var twoWay = setting?.TwoWay;
-            if (twoWay == null || Caption == null || chunk.WavBytes.Length <= 44)
+            long capturedVersion = Volatile.Read(ref twoWaySessionVersion);
+            if (twoWay == null || Caption == null || chunk.WavBytes.Length <= 44 || LogOnlyFlag)
                 return null;
 
             string dialogueContext = Caption.GetBidirectionalContextSummary(twoWay.ContextTurns);
@@ -684,6 +717,8 @@ namespace LiveCaptionsTranslator
                         : chunk.ChannelHint;
                     result = await TwoWayCloudClient.ProcessWithGeminiAudioAsync(
                         chunk.WavBytes, twoWay, channelHint, dialogueContext, lastSpeaker, token);
+                    if (IsTwoWayTurnStale(capturedVersion))
+                        return null;
                     if (isOneWayFallback && result != null)
                         result = result with { SpeakerSide = SpeakerSide.None, SourceLanguage = oneWaySource, TargetLanguage = oneWayTarget };
                     apiLabel = $"GeminiAudio/{twoWay.GeminiModel}";
@@ -698,6 +733,8 @@ namespace LiveCaptionsTranslator
                     SttTranscriptionResult stt = twoWay.EngineProvider == TwoWayEngineProvider.LocalWhisper
                         ? await LocalWhisperManager.TranscribeAsync(chunk.WavBytes, twoWay, forcedLang, sttPrompt, token)
                         : await TwoWayCloudClient.TranscribeOpenAiCompatibleAsync(chunk.WavBytes, twoWay, forcedLang, sttPrompt, token);
+                    if (IsTwoWayTurnStale(capturedVersion))
+                        return null;
 
                     // When auto-detect drifts to a 3rd language (e.g. Italian/Spanish/Tagalog on EN <-> ID),
                     // drop weak noise or re-decode once constrained to the winning language inside {A, B}.
@@ -717,6 +754,8 @@ namespace LiveCaptionsTranslator
 
                         var constrained = await LocalWhisperManager.TranscribeAsync(
                             chunk.WavBytes, twoWay, bestPairLang, null, token);
+                        if (IsTwoWayTurnStale(capturedVersion))
+                            return null;
                         stt = constrained with { DetectedLanguage = bestPairLang };
                     }
 
@@ -745,6 +784,8 @@ namespace LiveCaptionsTranslator
 
                     string translated = await TranslateAPI.TranslateWithTargetAsync(
                         stt.Text, route.TargetLanguage, route.SourceLanguage, dialogueContext, token);
+                    if (IsTwoWayTurnStale(capturedVersion))
+                        return null;
 
                     if (string.IsNullOrWhiteSpace(translated))
                     {
@@ -799,7 +840,7 @@ namespace LiveCaptionsTranslator
                         token);
                     TranslationLogged?.Invoke();
                 }
-                catch (OperationCanceledException)
+                catch (OperationCanceledException) when (token.IsCancellationRequested)
                 {
                     throw;
                 }
@@ -810,14 +851,15 @@ namespace LiveCaptionsTranslator
 
                 return result;
             }
-            catch (OperationCanceledException)
+            catch (OperationCanceledException) when (token.IsCancellationRequested)
             {
                 throw;
             }
             catch (Exception ex)
             {
                 AppError.Log("TwoWay.ProcessUtterance", ex);
-                Caption.OperatorAlertMessage = $"[ERROR] {AppError.FormatUserMessage(ex)}";
+                if (!IsTwoWayTurnStale(capturedVersion))
+                    Caption.OperatorAlertMessage = $"[ERROR] {AppError.FormatUserMessage(ex)}";
                 return null;
             }
             finally
@@ -830,7 +872,7 @@ namespace LiveCaptionsTranslator
                     if (LogOnlyFlag)
                         Caption.CurrentStatus = TranslatorStatus.Paused;
                     else if (Caption.CurrentStatus == TranslatorStatus.Translating)
-                        Caption.CurrentStatus = TranslatorStatus.Listening;
+                        Caption.CurrentStatus = ResolveActiveIdleStatus();
                 }
             }
         }
@@ -847,7 +889,7 @@ namespace LiveCaptionsTranslator
                     await ProcessTwoWayUtteranceAsync(chunk, token);
                 }
             }
-            catch (OperationCanceledException)
+            catch (OperationCanceledException) when (token.IsCancellationRequested)
             {
             }
             catch (Exception ex)
@@ -933,7 +975,7 @@ namespace LiveCaptionsTranslator
             }
         }
 
-        private static void StopTwoWayPipelineCore()
+        private static void StopTwoWayPipelineCore(bool stopWhisperServer = false)
         {
             if (twoWayCts != null)
             {
@@ -948,7 +990,8 @@ namespace LiveCaptionsTranslator
                 twoWayPipeline = null;
             }
 
-            LocalWhisperManager.StopServer();
+            if (stopWhisperServer)
+                LocalWhisperManager.StopServer();
 
             if (Caption != null)
                 Caption.AudioInputLevel = 0.0;
@@ -971,6 +1014,8 @@ namespace LiveCaptionsTranslator
                     {
                         lastRawFullText = string.Empty;
                         var pipeline = twoWayPipeline;
+                        if (!LogOnlyFlag && pipeline != null && pipeline.IsRunning)
+                            pipeline.FlushStaleUtterances(DateTime.UtcNow);
                         if (!LogOnlyFlag && Caption != null && pipeline != null &&
                             pipeline.IsRunning && !pipeline.IsSpeaking &&
                             Caption.CurrentStatus == TranslatorStatus.Listening)
@@ -1349,7 +1394,7 @@ namespace LiveCaptionsTranslator
                     translatedText = $"[{sw.ElapsedMilliseconds,4} ms] " + translatedText;
                 }
             }
-            catch (OperationCanceledException)
+            catch (OperationCanceledException) when (token.IsCancellationRequested)
             {
                 throw;
             }

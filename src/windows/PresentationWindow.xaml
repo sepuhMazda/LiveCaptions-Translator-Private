@@ -53,19 +53,6 @@
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
                             <Grid Margin="0,0,0,28">
-                                <Grid.Triggers>
-                                    <EventTrigger RoutedEvent="Loaded">
-                                        <BeginStoryboard>
-                                            <Storyboard>
-                                                <DoubleAnimation
-                                                    Storyboard.TargetProperty="Opacity"
-                                                    From="0.35"
-                                                    To="1.0"
-                                                    Duration="0:0:0.18" />
-                                            </Storyboard>
-                                        </BeginStoryboard>
-                                    </EventTrigger>
-                                </Grid.Triggers>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="*" />
@@ -209,7 +196,10 @@
                         Focusable="False"
                         HorizontalScrollBarVisibility="Disabled"
                         VerticalScrollBarVisibility="Hidden">
-                        <ItemsControl x:Name="TvSplitLeftItems" VerticalAlignment="Bottom">
+                        <ItemsControl
+                            x:Name="TvSplitLeftItems"
+                            VerticalAlignment="Bottom"
+                            SizeChanged="TvSplitItems_SizeChanged">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
                                     <Border Margin="0,0,0,24" Padding="18,0,0,0">
@@ -224,13 +214,17 @@
                                                 </Style.Triggers>
                                             </Style>
                                         </Border.Style>
-                                        <TextBlock Text="{Binding Text}" TextWrapping="Wrap">
+                                        <TextBlock TextWrapping="Wrap">
                                             <TextBlock.Style>
                                                 <Style TargetType="TextBlock">
+                                                    <Setter Property="Text" Value="{Binding TranslatedText}" />
                                                     <Setter Property="FontSize" Value="{DynamicResource TvSplitHistoryFontSize}" />
                                                     <Setter Property="FontWeight" Value="Medium" />
                                                     <Setter Property="Foreground" Value="{DynamicResource TvHistoryTextBrush}" />
                                                     <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding SpeakerSide}" Value="{x:Static utils:SpeakerSide.SpeakerB}">
+                                                            <Setter Property="Text" Value="{Binding SourceText}" />
+                                                        </DataTrigger>
                                                         <DataTrigger Binding="{Binding IsActive}" Value="True">
                                                             <Setter Property="FontSize" Value="{DynamicResource TvSplitActiveFontSize}" />
                                                             <Setter Property="FontWeight" Value="Bold" />
@@ -277,7 +271,10 @@
                         Focusable="False"
                         HorizontalScrollBarVisibility="Disabled"
                         VerticalScrollBarVisibility="Hidden">
-                        <ItemsControl x:Name="TvSplitRightItems" VerticalAlignment="Bottom">
+                        <ItemsControl
+                            x:Name="TvSplitRightItems"
+                            VerticalAlignment="Bottom"
+                            SizeChanged="TvSplitItems_SizeChanged">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
                                     <Border Margin="0,0,0,24" Padding="18,0,0,0">
@@ -292,13 +289,17 @@
                                                 </Style.Triggers>
                                             </Style>
                                         </Border.Style>
-                                        <TextBlock Text="{Binding Text}" TextWrapping="Wrap">
+                                        <TextBlock TextWrapping="Wrap">
                                             <TextBlock.Style>
                                                 <Style TargetType="TextBlock">
+                                                    <Setter Property="Text" Value="{Binding SourceText}" />
                                                     <Setter Property="FontSize" Value="{DynamicResource TvSplitHistoryFontSize}" />
                                                     <Setter Property="FontWeight" Value="Medium" />
                                                     <Setter Property="Foreground" Value="{DynamicResource TvHistoryTextBrush}" />
                                                     <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding SpeakerSide}" Value="{x:Static utils:SpeakerSide.SpeakerB}">
+                                                            <Setter Property="Text" Value="{Binding TranslatedText}" />
+                                                        </DataTrigger>
                                                         <DataTrigger Binding="{Binding IsActive}" Value="True">
                                                             <Setter Property="FontSize" Value="{DynamicResource TvSplitActiveFontSize}" />
                                                             <Setter Property="FontWeight" Value="Bold" />

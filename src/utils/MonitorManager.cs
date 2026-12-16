@@ -54,12 +54,15 @@ namespace LiveCaptionsTranslator.utils
                 bool isPrimary = (info.dwFlags & WindowsAPI.MONITORINFOF_PRIMARY) != 0;
                 int w = info.rcMonitor.Right - info.rcMonitor.Left;
                 int h = info.rcMonitor.Bottom - info.rcMonitor.Top;
-                string primaryTag = isPrimary ? " (Primary)" : string.Empty;
+                string displayWord = AppError.Localize("Loc.Monitor.Display", "Display");
+                string primaryTag = isPrimary
+                    ? $" ({AppError.Localize("Loc.Monitor.Primary", "Primary")})"
+                    : string.Empty;
 
                 monitors.Add(new MonitorInfoModel
                 {
                     DeviceName = info.szDevice ?? $"DISPLAY{index}",
-                    FriendlyName = $"Display {index}{primaryTag} - {w}x{h}",
+                    FriendlyName = $"{displayWord} {index}{primaryTag} - {w}x{h}",
                     BoundsPx = info.rcMonitor,
                     WorkAreaPx = info.rcWork,
                     DpiX = dpiX,

@@ -194,4 +194,41 @@
     <sys:String x:Key="Loc.Mode.SpeakerALangTip">Speaker A Language</sys:String>
     <sys:String x:Key="Loc.Mode.SpeakerBLangTip">Speaker B Language</sys:String>
 
+    <sys:String x:Key="Loc.TwoWay.WhisperStartupTimeout">Startup Timeout (s)</sys:String>
+    <sys:String x:Key="Loc.Overlay.FontSizeIncrease">Increase Font Size</sys:String>
+    <sys:String x:Key="Loc.Overlay.FontSizeDecrease">Decrease Font Size</sys:String>
+    <sys:String x:Key="Loc.Overlay.FontStrokeIncrease">Increase Text Outline</sys:String>
+    <sys:String x:Key="Loc.Overlay.FontStrokeDecrease">Decrease Text Outline</sys:String>
+    <sys:String x:Key="Loc.Overlay.FontBold">Toggle Bold Text</sys:String>
+    <sys:String x:Key="Loc.Overlay.FontColor">Cycle Text Color</sys:String>
+    <sys:String x:Key="Loc.Overlay.OpacityIncrease">Increase Background Opacity</sys:String>
+    <sys:String x:Key="Loc.Overlay.OpacityDecrease">Decrease Background Opacity</sys:String>
+    <sys:String x:Key="Loc.Overlay.BackgroundColor">Cycle Background Color</sys:String>
+    <sys:String x:Key="Loc.Overlay.OnlyMode">Show Subtitles Only / Translations Only / Both</sys:String>
+    <sys:String x:Key="Loc.Overlay.SwitchOrder">Swap Subtitle and Translation Order</sys:String>
+    <sys:String x:Key="Loc.Overlay.ClickThrough">Lock &amp; Click-Through</sys:String>
+    <sys:String x:Key="Loc.Tv.ThemePureBlack">Pure Black</sys:String>
+    <sys:String x:Key="Loc.Tv.ThemeDeepNavy">Deep Navy</sys:String>
+    <sys:String x:Key="Loc.Tv.ThemeHighContrastGold">High Contrast Gold</sys:String>
+    <sys:String x:Key="Loc.Monitor.Display">Display</sys:String>
+    <sys:String x:Key="Loc.Monitor.Primary">Primary</sys:String>
+    <sys:String x:Key="Loc.Update.CheckFailed">Update Check Failed</sys:String>
+    <sys:String x:Key="Loc.Update.Title">New Version Available</sys:String>
+    <sys:String x:Key="Loc.Update.Body">A new version has been detected: {0}&#10;Current version: {1}&#10;Please visit GitHub to download the latest release.</sys:String>
+    <sys:String x:Key="Loc.Update.PrimaryBtn">Update</sys:String>
+    <sys:String x:Key="Loc.Update.IgnoreBtn">Ignore this version</sys:String>
+    <sys:String x:Key="Loc.Update.OpenBrowserFailed">Failed to Open Browser</sys:String>
+    <sys:String x:Key="Loc.Common.CopyFailed">Copy Failed.</sys:String>
+    <sys:String x:Key="Loc.Welcome.Title">Getting Started</sys:String>
+    <sys:String x:Key="Loc.Welcome.Heading">Welcome to LiveCaptions Translator!</sys:String>
+    <sys:String x:Key="Loc.Welcome.Intro">LiveCaptions Translator is powered by Windows 11 LiveCaptions (1-Way) and optional offline Whisper / Cloud audio (2-Way). For your first 1-Way run, please review these steps:</sys:String>
+    <sys:String x:Key="Loc.Welcome.Step1">1. Open Windows LiveCaptions once and complete the on-device speech recognition and spoken language pack download.</sys:String>
+    <sys:String x:Key="Loc.Welcome.Step2">2. Click the ⚙️ gear icon in Windows LiveCaptions and select "Position &gt; Overlaid on screen".</sys:String>
+    <sys:String x:Key="Loc.Welcome.Step3">3. Windows LiveCaptions is automatically hidden in the background. You can show or hide it anytime in Settings → Power User Mode.</sys:String>
+    <sys:String x:Key="Loc.Welcome.ReadyNote">The Settings page is open behind this window. Once ready, switch to the Caption tab to enjoy real-time translation.</sys:String>
+    <sys:String x:Key="Loc.Welcome.WikiLabel">For upstream setup guides, visit the wiki: </sys:String>
+    <sys:String x:Key="Loc.Welcome.Tip">Tip: You can switch Spoken Language and 1-Way / 2-Way direction directly from the top language pill or Settings page.</sys:String>
+    <sys:String x:Key="Loc.Welcome.ConfirmBtn">I have understood and configured</sys:String>
+    <sys:String x:Key="Loc.Setting.LoadProtectedWarning">Could not read setting.json; running with defaults without overwriting your file. Close any app locking setting.json and restart.</sys:String>
+
 </ResourceDictionary>

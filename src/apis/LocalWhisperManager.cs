@@ -64,7 +64,7 @@ namespace LiveCaptionsTranslator.apis
         public static LocalWhisperStatus GetStatus(TwoWaySetting setting, bool includeTotalBytes = true)
         {
             string rootDir = setting.ResolveLocalWhisperDirectory();
-            string serverExe = FindServerExecutable(rootDir);
+            string serverExe = FindServerExecutable(Path.Combine(rootDir, "bin"));
             string modelPath = ResolveModelFilePath(setting, rootDir);
 
             bool serverOk = !string.IsNullOrEmpty(serverExe) && File.Exists(serverExe);
@@ -96,9 +96,7 @@ namespace LiveCaptionsTranslator.apis
             string rootDir = setting.ResolveLocalWhisperDirectory();
             Directory.CreateDirectory(rootDir);
 
-            string binDir = Path.Combine(rootDir, "bin");
             string modelsDir = Path.Combine(rootDir, "models");
-            Directory.CreateDirectory(binDir);
             Directory.CreateDirectory(modelsDir);
 
             var status = GetStatus(setting, includeTotalBytes: false);
@@ -111,15 +109,12 @@ namespace LiveCaptionsTranslator.apis
                 try
                 {
                     await DownloadFileAsync(serverUrl, zipPath, "server", progress, token);
-                    ExtractZipSafely(zipPath, binDir);
+                    InstallServerArchiveAtomically(zipPath, rootDir);
                 }
                 finally
                 {
                     TryDeleteFile(zipPath);
                 }
-
-                if (string.IsNullOrEmpty(FindServerExecutable(rootDir)))
-                    throw new InvalidOperationException("Downloaded archive did not contain whisper-server.exe.");
             }
 
             string modelPath = ResolveModelFilePath(setting, rootDir);
@@ -474,8 +469,11 @@ namespace LiveCaptionsTranslator.apis
                 _runningPort = port;
                 _runningThreads = desiredThreads;
 
+                int startupTimeoutSec = setting.LocalWhisperStartupTimeoutSeconds <= 0
+                    ? TwoWaySetting.DefaultLocalWhisperStartupTimeoutSeconds
+                    : Math.Clamp(setting.LocalWhisperStartupTimeoutSeconds, 10, 600);
                 using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(token, startupCts.Token);
-                await WaitForServerReadyAsync(proc, port, () =>
+                await WaitForServerReadyAsync(proc, port, startupTimeoutSec, () =>
                 {
                     lock (stderrLock)
                         return string.Join(" | ", recentStderr);
@@ -505,11 +503,11 @@ namespace LiveCaptionsTranslator.apis
         }
 
         private static async Task WaitForServerReadyAsync(
-            Process proc, int port, Func<string> getStderrTail, CancellationToken token)
+            Process proc, int port, int startupTimeoutSeconds, Func<string> getStderrTail, CancellationToken token)
         {
             // /health returns 503 while loading the GGML model and 200 once ready (404 on older builds).
             string healthUrl = $"http://127.0.0.1:{port}/health";
-            var deadline = DateTime.UtcNow.AddSeconds(15);
+            var deadline = DateTime.UtcNow.AddSeconds(startupTimeoutSeconds);
 
             while (DateTime.UtcNow < deadline)
             {
@@ -537,8 +535,8 @@ namespace LiveCaptionsTranslator.apis
 
             string tail = getStderrTail();
             string msg = string.IsNullOrWhiteSpace(tail)
-                ? "Local Whisper server did not become ready within 15 seconds."
-                : $"Local Whisper server timed out after 15s: {tail}";
+                ? $"Local Whisper server did not become ready within {startupTimeoutSeconds} seconds."
+                : $"Local Whisper server timed out after {startupTimeoutSeconds}s: {tail}";
             throw new TimeoutException(msg);
         }
 
@@ -691,13 +689,38 @@ namespace LiveCaptionsTranslator.apis
                    fileName.StartsWith("msvcp", StringComparison.OrdinalIgnoreCase);
         }
 
-        private static string FindServerExecutable(string rootDir)
+        internal static void InstallServerArchiveAtomically(string zipPath, string rootDir)
         {
+            Directory.CreateDirectory(rootDir);
             string binDir = Path.Combine(rootDir, "bin");
-            if (!Directory.Exists(binDir))
+            string stagingDir = Path.Combine(rootDir, $"bin.tmp.{Guid.NewGuid():N}");
+            try
+            {
+                Directory.CreateDirectory(stagingDir);
+                ExtractZipSafely(zipPath, stagingDir);
+
+                if (string.IsNullOrEmpty(FindServerExecutable(stagingDir)))
+                    throw new InvalidOperationException("Downloaded archive did not contain whisper-server.exe.");
+
+                if (Directory.Exists(binDir))
+                    Directory.Delete(binDir, recursive: true);
+                Directory.Move(stagingDir, binDir);
+            }
+            finally
+            {
+                if (Directory.Exists(stagingDir))
+                {
+                    try { Directory.Delete(stagingDir, recursive: true); } catch { }
+                }
+            }
+        }
+
+        private static string FindServerExecutable(string dir)
+        {
+            if (!Directory.Exists(dir))
                 return string.Empty;
 
-            return Directory.EnumerateFiles(binDir, "whisper-server.exe", SearchOption.AllDirectories)
+            return Directory.EnumerateFiles(dir, "whisper-server.exe", SearchOption.AllDirectories)
                 .FirstOrDefault() ?? string.Empty;
         }
 

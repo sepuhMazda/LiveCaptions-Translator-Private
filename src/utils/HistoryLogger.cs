@@ -12,6 +12,9 @@ namespace LiveCaptionsTranslator.utils
     {
         public const string DATABASE_FILENAME = "translation_history.db";
 
+        private static readonly long MinUnixSeconds = DateTimeOffset.MinValue.ToUnixTimeSeconds();
+        private static readonly long MaxUnixSeconds = DateTimeOffset.MaxValue.ToUnixTimeSeconds();
+
         private static SqliteConnection? _sharedConnection;
         private static bool _schemaInitialized;
         private static readonly object _connectionLock = new object();
@@ -220,96 +223,100 @@ namespace LiveCaptionsTranslator.utils
             }
         }
 
-        public static async Task<(List<TranslationHistoryEntry>, int)> LoadHistoryAsync(
-            int page, int maxRow, string searchText, CancellationToken token = default)
-        {
-            var history = new List<TranslationHistoryEntry>();
-            int totalCount = 0;
-            bool needsTimestampMigration = false;
-
-            await _dbGate.WaitAsync(token);
-            try
+        public static Task<(List<TranslationHistoryEntry>, int)> LoadHistoryAsync(
+            int page, int maxRow, string searchText, CancellationToken token = default) =>
+            Task.Run(async () =>
             {
-                using (var command = new SqliteCommand(@"
-                    SELECT COUNT(*) 
-                    FROM TranslationHistory
-                    WHERE SourceText LIKE @search OR TranslatedText LIKE @search", GetConnection()))
+                var history = new List<TranslationHistoryEntry>();
+                bool hasSearch = !string.IsNullOrEmpty(searchText);
+                string whereClause = hasSearch
+                    ? "WHERE SourceText LIKE @search OR TranslatedText LIKE @search"
+                    : string.Empty;
+
+                await _dbGate.WaitAsync(token);
+                try
                 {
-                    command.Parameters.AddWithValue("@search", $"%{searchText}%");
-                    totalCount = Convert.ToInt32(await command.ExecuteScalarAsync(token));
-                }
-
-                int maxPage = Math.Max(1, (int)Math.Ceiling(totalCount / (double)maxRow));
-                int offset = Math.Max(0, (page - 1) * maxRow);
-
-                using (var command = new SqliteCommand(@"
-                    SELECT Timestamp, SourceText, TranslatedText, TargetLanguage, ApiUsed,
-                           COALESCE(SourceLanguage, '') AS SourceLanguage,
-                           COALESCE(SpeakerSide, '') AS SpeakerSide
-                    FROM TranslationHistory
-                    WHERE SourceText LIKE @search OR TranslatedText LIKE @search
-                    ORDER BY Id DESC
-                    LIMIT @maxRow OFFSET @offset", GetConnection()))
-                {
-                    command.Parameters.AddWithValue("@search", $"%{searchText}%");
-                    command.Parameters.AddWithValue("@maxRow", maxRow);
-                    command.Parameters.AddWithValue("@offset", offset);
-
-                    using var reader = await command.ExecuteReaderAsync(token);
-                    while (await reader.ReadAsync(token))
+                    var conn = GetConnection();
+                    int totalCount;
+                    using (var command = new SqliteCommand($@"
+                        SELECT COUNT(*)
+                        FROM TranslationHistory
+                        {whereClause}", conn))
                     {
-                        string unixTime = reader.GetString(reader.GetOrdinal("Timestamp"));
-                        DateTime localTime;
-                        try
-                        {
-                            localTime = DateTimeOffset.FromUnixTimeSeconds((long)Convert.ToDouble(unixTime)).LocalDateTime;
-                        }
-                        catch (FormatException)
-                        {
-                            needsTimestampMigration = true;
-                            break;
-                        }
-                        history.Add(new TranslationHistoryEntry
-                        {
-                            Timestamp = localTime.ToString("yyyy-MM-dd HH:mm"),
-                            TimestampFull = localTime.ToString("yyyy-MM-dd HH:mm:ss"),
-                            SourceText = reader.GetString(reader.GetOrdinal("SourceText")),
-                            TranslatedText = reader.GetString(reader.GetOrdinal("TranslatedText")),
-                            TargetLanguage = reader.GetString(reader.GetOrdinal("TargetLanguage")),
-                            ApiUsed = reader.GetString(reader.GetOrdinal("ApiUsed")),
-                            SourceLanguage = reader.GetString(reader.GetOrdinal("SourceLanguage")),
-                            SpeakerSide = reader.GetString(reader.GetOrdinal("SpeakerSide"))
-                        });
+                        if (hasSearch)
+                            command.Parameters.AddWithValue("@search", $"%{searchText}%");
+                        totalCount = Convert.ToInt32(await command.ExecuteScalarAsync(token));
                     }
-                }
 
-                if (needsTimestampMigration)
-                    await MigrateOldTimestampFormatUnlocked();
-                else
+                    int maxPage = Math.Max(1, (int)Math.Ceiling(totalCount / (double)maxRow));
+                    int offset = Math.Max(0, (page - 1) * maxRow);
+
+                    for (int attempt = 0; attempt < 2; attempt++)
+                    {
+                        history.Clear();
+                        bool needsTimestampMigration = false;
+
+                        using (var command = new SqliteCommand($@"
+                            SELECT Timestamp, SourceText, TranslatedText, TargetLanguage, ApiUsed,
+                                   COALESCE(SourceLanguage, '') AS SourceLanguage,
+                                   COALESCE(SpeakerSide, '') AS SpeakerSide
+                            FROM TranslationHistory
+                            {whereClause}
+                            ORDER BY Id DESC
+                            LIMIT @maxRow OFFSET @offset", conn))
+                        {
+                            if (hasSearch)
+                                command.Parameters.AddWithValue("@search", $"%{searchText}%");
+                            command.Parameters.AddWithValue("@maxRow", maxRow);
+                            command.Parameters.AddWithValue("@offset", offset);
+
+                            using var reader = await command.ExecuteReaderAsync(token);
+                            while (await reader.ReadAsync(token))
+                            {
+                                string rawTimestamp = reader.IsDBNull(0) ? string.Empty : reader.GetString(0);
+                                if (!TryParseUnixSeconds(rawTimestamp, out long unixSeconds))
+                                {
+                                    if (attempt == 0)
+                                    {
+                                        needsTimestampMigration = true;
+                                        break;
+                                    }
+                                    unixSeconds = 0;
+                                }
+
+                                history.Add(ReadEntry(reader, unixSeconds, includeSecondsInTimestamp: false));
+                            }
+                        }
+
+                        if (!needsTimestampMigration)
+                            return (history, maxPage);
+
+                        MigrateOldTimestampFormatUnlocked(conn);
+                    }
+
                     return (history, maxPage);
-            }
-            finally
-            {
-                _dbGate.Release();
-            }
+                }
+                finally
+                {
+                    _dbGate.Release();
+                }
+            }, token);
 
-            return await LoadHistoryAsync(page, maxRow, searchText, token);
-        }
-
-        public static async Task ClearHistory(CancellationToken token = default)
-        {
-            string selectQuery = "DELETE FROM TranslationHistory; DELETE FROM sqlite_sequence WHERE NAME='TranslationHistory'";
-            await _dbGate.WaitAsync(token);
-            try
+        public static Task ClearHistory(CancellationToken token = default) =>
+            Task.Run(async () =>
             {
-                using var command = new SqliteCommand(selectQuery, GetConnection());
-                await command.ExecuteNonQueryAsync(token);
-            }
-            finally
-            {
-                _dbGate.Release();
-            }
-        }
+                const string deleteQuery = "DELETE FROM TranslationHistory; DELETE FROM sqlite_sequence WHERE NAME='TranslationHistory'";
+                await _dbGate.WaitAsync(token);
+                try
+                {
+                    using var command = new SqliteCommand(deleteQuery, GetConnection());
+                    await command.ExecuteNonQueryAsync(token);
+                }
+                finally
+                {
+                    _dbGate.Release();
+                }
+            }, token);
 
         public static async Task<string> LoadLastSourceText(CancellationToken token = default)
         {
@@ -351,19 +358,8 @@ namespace LiveCaptionsTranslator.utils
                 using var reader = await command.ExecuteReaderAsync(token);
                 if (await reader.ReadAsync(token))
                 {
-                    string unixTime = reader.GetString(reader.GetOrdinal("Timestamp"));
-                    DateTime localTime = DateTimeOffset.FromUnixTimeSeconds((long)Convert.ToDouble(unixTime)).LocalDateTime;
-                    return new TranslationHistoryEntry
-                    {
-                        Timestamp = localTime.ToString("yyyy-MM-dd HH:mm"),
-                        TimestampFull = localTime.ToString("yyyy-MM-dd HH:mm:ss"),
-                        SourceText = reader.GetString(reader.GetOrdinal("SourceText")),
-                        TranslatedText = reader.GetString(reader.GetOrdinal("TranslatedText")),
-                        TargetLanguage = reader.GetString(reader.GetOrdinal("TargetLanguage")),
-                        ApiUsed = reader.GetString(reader.GetOrdinal("ApiUsed")),
-                        SourceLanguage = reader.GetString(reader.GetOrdinal("SourceLanguage")),
-                        SpeakerSide = reader.GetString(reader.GetOrdinal("SpeakerSide"))
-                    };
+                    string rawTimestamp = reader.IsDBNull(0) ? string.Empty : reader.GetString(0);
+                    return ReadEntry(reader, ParseOrFallbackUnixSeconds(rawTimestamp), includeSecondsInTimestamp: false);
                 }
                 return null;
             }
@@ -390,64 +386,85 @@ namespace LiveCaptionsTranslator.utils
             }
         }
 
-        public static async Task ExportToCSV(string filePath, CancellationToken token = default)
-        {
-            var rows = await LoadExportRowsAsync(ascending: false, token);
-            var history = rows.Select(r => r.Entry).ToList();
-
-            using var writer = new StreamWriter(filePath, false, new UTF8Encoding(true));
-            using var csvWriter = new CsvWriter(writer, CultureInfo.InvariantCulture);
-            await csvWriter.WriteRecordsAsync(history, token);
-        }
-
-        public static async Task ExportToTXT(string filePath, CancellationToken token = default)
-        {
-            var rows = await LoadExportRowsAsync(ascending: true, token);
-            using var writer = new StreamWriter(filePath, false, new UTF8Encoding(true));
-
-            foreach (var (entry, _) in rows)
+        public static Task ExportToCSV(string filePath, CancellationToken token = default) =>
+            Task.Run(async () =>
             {
-                string speakerTag = FormatSpeakerTag(entry);
-                await writer.WriteLineAsync(string.IsNullOrEmpty(speakerTag)
-                    ? $"[{entry.TimestampFull}]"
-                    : $"[{entry.TimestampFull}] {speakerTag}");
-                await writer.WriteLineAsync($"Source: {entry.SourceText}");
-                await writer.WriteLineAsync($"Translation: {entry.TranslatedText}");
-                await writer.WriteLineAsync();
-            }
-        }
+                var rows = await LoadExportRowsAsync(ascending: false, token);
+                var history = rows.Select(r => r.Entry).ToList();
 
-        public static async Task ExportToSRT(string filePath, CancellationToken token = default)
-        {
-            var rows = await LoadExportRowsAsync(ascending: true, token);
-            using var writer = new StreamWriter(filePath, false, new UTF8Encoding(true));
-            if (rows.Count == 0)
-                return;
+                using var writer = new StreamWriter(filePath, false, new UTF8Encoding(true));
+                using var csvWriter = new CsvWriter(writer, CultureInfo.InvariantCulture);
+                await csvWriter.WriteRecordsAsync(history, token);
+            }, token);
 
-            long baseUnix = rows[0].UnixSeconds;
-            for (int i = 0; i < rows.Count; i++)
+        public static Task ExportToTXT(string filePath, CancellationToken token = default) =>
+            Task.Run(async () =>
             {
-                token.ThrowIfCancellationRequested();
-                long startSec = Math.Max(0, rows[i].UnixSeconds - baseUnix);
-                long endSec = (i + 1 < rows.Count)
-                    ? Math.Clamp(rows[i + 1].UnixSeconds - baseUnix, startSec + 1, startSec + 8)
-                    : startSec + 4;
+                var rows = await LoadExportRowsAsync(ascending: true, token);
+                using var writer = new StreamWriter(filePath, false, new UTF8Encoding(true));
 
-                string startStamp = TimeSpan.FromSeconds(startSec).ToString(@"hh\:mm\:ss\,fff");
-                string endStamp = TimeSpan.FromSeconds(endSec).ToString(@"hh\:mm\:ss\,fff");
-                var entry = rows[i].Entry;
+                foreach (var (entry, _) in rows)
+                {
+                    string speakerTag = FormatSpeakerTag(entry);
+                    await writer.WriteLineAsync(string.IsNullOrEmpty(speakerTag)
+                        ? $"[{entry.TimestampFull}]"
+                        : $"[{entry.TimestampFull}] {speakerTag}");
+                    await writer.WriteLineAsync($"Source: {entry.SourceText}");
+                    await writer.WriteLineAsync($"Translation: {entry.TranslatedText}");
+                    await writer.WriteLineAsync();
+                }
+            }, token);
 
-                string speakerTag = FormatSpeakerTag(entry);
-                await writer.WriteLineAsync((i + 1).ToString(CultureInfo.InvariantCulture));
-                await writer.WriteLineAsync($"{startStamp} --> {endStamp}");
-                await writer.WriteLineAsync(string.IsNullOrEmpty(speakerTag)
-                    ? entry.TranslatedText
-                    : $"{speakerTag} {entry.TranslatedText}");
-                if (!string.IsNullOrWhiteSpace(entry.SourceText) &&
-                    !string.Equals(entry.SourceText, entry.TranslatedText, StringComparison.Ordinal))
-                    await writer.WriteLineAsync(entry.SourceText);
-                await writer.WriteLineAsync();
-            }
+        public static Task ExportToSRT(string filePath, CancellationToken token = default) =>
+            Task.Run(async () =>
+            {
+                var rows = await LoadExportRowsAsync(ascending: true, token);
+                using var writer = new StreamWriter(filePath, false, new UTF8Encoding(true));
+                if (rows.Count == 0)
+                    return;
+
+                long baseUnix = rows.FirstOrDefault(r => r.UnixSeconds > 0).UnixSeconds;
+                long prevEndSec = 0;
+                for (int i = 0; i < rows.Count; i++)
+                {
+                    token.ThrowIfCancellationRequested();
+                    long rawStart = rows[i].UnixSeconds > 0 && baseUnix > 0
+                        ? rows[i].UnixSeconds - baseUnix
+                        : prevEndSec;
+                    long startSec = Math.Max(prevEndSec, rawStart);
+
+                    long nextStart = (i + 1 < rows.Count && rows[i + 1].UnixSeconds > 0 && baseUnix > 0)
+                        ? rows[i + 1].UnixSeconds - baseUnix
+                        : -1;
+                    long endSec = nextStart >= 0
+                        ? Math.Clamp(nextStart, startSec + 1, startSec + 8)
+                        : startSec + 4;
+                    prevEndSec = endSec;
+
+                    string startStamp = FormatSrtTimestamp(startSec);
+                    string endStamp = FormatSrtTimestamp(endSec);
+                    var entry = rows[i].Entry;
+
+                    string speakerTag = FormatSpeakerTag(entry);
+                    await writer.WriteLineAsync((i + 1).ToString(CultureInfo.InvariantCulture));
+                    await writer.WriteLineAsync($"{startStamp} --> {endStamp}");
+                    await writer.WriteLineAsync(string.IsNullOrEmpty(speakerTag)
+                        ? entry.TranslatedText
+                        : $"{speakerTag} {entry.TranslatedText}");
+                    if (!string.IsNullOrWhiteSpace(entry.SourceText) &&
+                        !string.Equals(entry.SourceText, entry.TranslatedText, StringComparison.Ordinal))
+                        await writer.WriteLineAsync(entry.SourceText);
+                    await writer.WriteLineAsync();
+                }
+            }, token);
+
+        private static string FormatSrtTimestamp(long totalSeconds)
+        {
+            long safe = Math.Max(0, totalSeconds);
+            long hours = safe / 3600;
+            long minutes = (safe % 3600) / 60;
+            long seconds = safe % 60;
+            return string.Create(CultureInfo.InvariantCulture, $"{hours:00}:{minutes:00}:{seconds:00},000");
         }
 
         private static string FormatSpeakerTag(TranslationHistoryEntry entry)
@@ -482,21 +499,9 @@ namespace LiveCaptionsTranslator.utils
                 using var reader = await command.ExecuteReaderAsync(token);
                 while (await reader.ReadAsync(token))
                 {
-                    string unixTime = reader.GetString(reader.GetOrdinal("Timestamp"));
-                    long unixSeconds = (long)Convert.ToDouble(unixTime, CultureInfo.InvariantCulture);
-                    DateTime localTime = DateTimeOffset.FromUnixTimeSeconds(unixSeconds).LocalDateTime;
-                    var entry = new TranslationHistoryEntry
-                    {
-                        Timestamp = localTime.ToString("yyyy-MM-dd HH:mm:ss"),
-                        TimestampFull = localTime.ToString("yyyy-MM-dd HH:mm:ss"),
-                        SourceText = reader.GetString(reader.GetOrdinal("SourceText")),
-                        TranslatedText = reader.GetString(reader.GetOrdinal("TranslatedText")),
-                        TargetLanguage = reader.GetString(reader.GetOrdinal("TargetLanguage")),
-                        ApiUsed = reader.GetString(reader.GetOrdinal("ApiUsed")),
-                        SourceLanguage = reader.GetString(reader.GetOrdinal("SourceLanguage")),
-                        SpeakerSide = reader.GetString(reader.GetOrdinal("SpeakerSide"))
-                    };
-                    rows.Add((entry, unixSeconds));
+                    string rawTimestamp = reader.IsDBNull(0) ? string.Empty : reader.GetString(0);
+                    long unixSeconds = ParseOrFallbackUnixSeconds(rawTimestamp);
+                    rows.Add((ReadEntry(reader, unixSeconds, includeSecondsInTimestamp: true), unixSeconds));
                 }
                 return rows;
             }
@@ -506,34 +511,93 @@ namespace LiveCaptionsTranslator.utils
             }
         }
 
-        // DEPRECATED
-        private static async Task MigrateOldTimestampFormatUnlocked()
+        private static TranslationHistoryEntry ReadEntry(SqliteDataReader reader, long unixSeconds, bool includeSecondsInTimestamp)
+        {
+            DateTime localTime = DateTimeOffset.FromUnixTimeSeconds(unixSeconds).LocalDateTime;
+            string full = localTime.ToString("yyyy-MM-dd HH:mm:ss");
+            return new TranslationHistoryEntry
+            {
+                Timestamp = includeSecondsInTimestamp ? full : localTime.ToString("yyyy-MM-dd HH:mm"),
+                TimestampFull = full,
+                SourceText = reader.IsDBNull(1) ? string.Empty : reader.GetString(1),
+                TranslatedText = reader.IsDBNull(2) ? string.Empty : reader.GetString(2),
+                TargetLanguage = reader.IsDBNull(3) ? string.Empty : reader.GetString(3),
+                ApiUsed = reader.IsDBNull(4) ? string.Empty : reader.GetString(4),
+                SourceLanguage = reader.GetString(5),
+                SpeakerSide = reader.GetString(6)
+            };
+        }
+
+        private static bool TryParseUnixSeconds(string? raw, out long unixSeconds)
+        {
+            unixSeconds = 0;
+            if (string.IsNullOrWhiteSpace(raw))
+                return false;
+
+            if (long.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out long exact))
+            {
+                unixSeconds = Math.Clamp(exact, MinUnixSeconds, MaxUnixSeconds);
+                return true;
+            }
+
+            if (double.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out double dbl) && double.IsFinite(dbl))
+            {
+                unixSeconds = (long)Math.Clamp(dbl, MinUnixSeconds, MaxUnixSeconds);
+                return true;
+            }
+
+            return false;
+        }
+
+        private static long ParseOrFallbackUnixSeconds(string? raw)
+        {
+            if (TryParseUnixSeconds(raw, out long unixSeconds))
+                return unixSeconds;
+
+            if (!string.IsNullOrWhiteSpace(raw) &&
+                (DateTimeOffset.TryParse(raw, CultureInfo.CurrentCulture, DateTimeStyles.AssumeLocal, out var dto) ||
+                 DateTimeOffset.TryParse(raw, CultureInfo.InvariantCulture, DateTimeStyles.AssumeLocal, out dto)))
+            {
+                return Math.Clamp(dto.ToUnixTimeSeconds(), MinUnixSeconds, MaxUnixSeconds);
+            }
+
+            return 0;
+        }
+
+        private static void MigrateOldTimestampFormatUnlocked(SqliteConnection conn)
         {
             var records = new List<(long id, string timestamp)>();
-            using (var command = new SqliteCommand("SELECT Id, Timestamp FROM TranslationHistory", GetConnection()))
-            using (var reader = await command.ExecuteReaderAsync())
+            using (var command = new SqliteCommand("SELECT Id, Timestamp FROM TranslationHistory", conn))
+            using (var reader = command.ExecuteReader())
             {
-                while (await reader.ReadAsync())
+                while (reader.Read())
                 {
-                    long id = reader.GetInt64(reader.GetOrdinal("Id"));
-                    string timestamp = reader.GetString(reader.GetOrdinal("Timestamp"));
-                    records.Add((id, timestamp));
+                    long id = reader.GetInt64(0);
+                    string timestamp = reader.IsDBNull(1) ? string.Empty : reader.GetString(1);
+                    if (!TryParseUnixSeconds(timestamp, out _))
+                        records.Add((id, timestamp));
                 }
             }
 
+            if (records.Count == 0)
+                return;
+
+            using var transaction = conn.BeginTransaction();
+            using var updateCommand = new SqliteCommand(
+                "UPDATE TranslationHistory SET Timestamp = @Timestamp WHERE Id = @Id",
+                conn,
+                transaction);
+            var idParam = updateCommand.Parameters.Add("@Id", SqliteType.Integer);
+            var tsParam = updateCommand.Parameters.Add("@Timestamp", SqliteType.Text);
+
             foreach (var (id, timestamp) in records)
             {
-                if (DateTime.TryParse(timestamp, out DateTime dt))
-                {
-                    long unixTime = ((DateTimeOffset)dt).ToUnixTimeSeconds();
-                    using var updateCommand = new SqliteCommand(
-                        "UPDATE TranslationHistory SET Timestamp = @Timestamp WHERE Id = @Id",
-                        GetConnection());
-                    updateCommand.Parameters.AddWithValue("@Id", id);
-                    updateCommand.Parameters.AddWithValue("@Timestamp", unixTime.ToString());
-                    await updateCommand.ExecuteNonQueryAsync();
-                }
+                idParam.Value = id;
+                tsParam.Value = ParseOrFallbackUnixSeconds(timestamp).ToString(CultureInfo.InvariantCulture);
+                updateCommand.ExecuteNonQuery();
             }
+
+            transaction.Commit();
         }
     }
 }

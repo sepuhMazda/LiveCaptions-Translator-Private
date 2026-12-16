@@ -57,6 +57,11 @@ namespace LiveCaptionsTranslator.models
 
         private Dictionary<string, List<TranslateAPIConfig>> configs;
         private Dictionary<string, int> configIndices;
+        private string? _protectedLoadFailurePath;
+        private bool _warnedProtectedSave;
+
+        [JsonIgnore]
+        public bool HasUnbackedUpLoadFailure => !string.IsNullOrEmpty(_protectedLoadFailurePath);
 
         public int MaxIdleInterval => maxIdleInterval;
         public int MaxSyncInterval
@@ -401,29 +406,46 @@ namespace LiveCaptionsTranslator.models
         public static Setting Load(string jsonPath)
         {
             Setting setting;
+            string fullJsonPath = Path.GetFullPath(jsonPath);
 
-            // Load from JSON file if it exists; recover safely with a backup if setting.json is corrupted.
-            if (File.Exists(jsonPath))
+            // Load from JSON file if it exists; only corrupt JSON resets to defaults after a verified backup.
+            if (File.Exists(fullJsonPath))
             {
                 try
                 {
-                    using (FileStream fileStream = File.Open(jsonPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+                    for (int attempt = 0; ; attempt++)
                     {
-                        setting = JsonSerializer.Deserialize<Setting>(fileStream, SerializerOptions) ?? new Setting();
+                        try
+                        {
+                            using FileStream fileStream = File.Open(fullJsonPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+                            setting = JsonSerializer.Deserialize<Setting>(fileStream, SerializerOptions) ?? new Setting();
+                            break;
+                        }
+                        catch (IOException) when (attempt < 2 && File.Exists(fullJsonPath))
+                        {
+                            Thread.Sleep(50);
+                        }
+                    }
+                }
+                catch (JsonException ex)
+                {
+                    AppError.Log("Setting.Load.CorruptJson", ex);
+                    setting = new Setting();
+                    try
+                    {
+                        string backupPath = $"{fullJsonPath}.corrupt.{DateTime.Now:yyyyMMdd_HHmmss}.bak";
+                        File.Copy(fullJsonPath, backupPath, overwrite: true);
+                    }
+                    catch (Exception backupEx)
+                    {
+                        AppError.Log("Setting.Load.BackupFailed", backupEx);
+                        setting._protectedLoadFailurePath = fullJsonPath;
                     }
                 }
                 catch (Exception ex)
                 {
-                    AppError.Log("Setting.Load", ex);
-                    try
-                    {
-                        string backupPath = $"{jsonPath}.corrupt.{DateTime.Now:yyyyMMdd_HHmmss}.bak";
-                        File.Copy(jsonPath, backupPath, overwrite: true);
-                    }
-                    catch
-                    {
-                    }
-                    setting = new Setting();
+                    AppError.Log("Setting.Load.ReadFailed", ex);
+                    setting = new Setting { _protectedLoadFailurePath = fullJsonPath };
                 }
             }
             else
@@ -469,6 +491,9 @@ namespace LiveCaptionsTranslator.models
 
         public void RequestSave()
         {
+            if (HasUnbackedUpLoadFailure)
+                return;
+
             _pendingSaveTarget = this;
             lock (_saveLock)
             {
@@ -503,6 +528,18 @@ namespace LiveCaptionsTranslator.models
             lock (_saveLock)
             {
                 string fullPath = Path.GetFullPath(jsonPath);
+                if (!string.IsNullOrEmpty(_protectedLoadFailurePath) &&
+                    string.Equals(fullPath, _protectedLoadFailurePath, StringComparison.OrdinalIgnoreCase))
+                {
+                    if (!_warnedProtectedSave)
+                    {
+                        _warnedProtectedSave = true;
+                        AppError.LogWarn("Setting.Save",
+                            $"Skipped overwriting '{fullPath}' because initial load failed without a backup.");
+                    }
+                    return;
+                }
+
                 string? dir = Path.GetDirectoryName(fullPath);
                 if (!string.IsNullOrEmpty(dir))
                     Directory.CreateDirectory(dir);

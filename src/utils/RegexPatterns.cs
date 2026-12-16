@@ -20,10 +20,10 @@ namespace LiveCaptionsTranslator.utils
         [GeneratedRegex(@"\s*([。！？，、])\s*")]
         public static partial Regex CJPunctuationSpace();
 
-        [GeneratedRegex(@"^(\[.+\] )?(.*)$")]
+        [GeneratedRegex(@"^(\[[^\r\n\]]+\] )?(.*)$", RegexOptions.Singleline)]
         public static partial Regex NoticePrefixAndTranslation();
 
-        [GeneratedRegex(@"^\[.+\] ")]
+        [GeneratedRegex(@"^\[[^\r\n\]]+\] ")]
         public static partial Regex NoticePrefix();
 
         [GeneratedRegex(@"^(https?:\/\/)")]
