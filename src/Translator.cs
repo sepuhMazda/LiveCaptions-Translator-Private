@@ -330,6 +330,7 @@ namespace LiveCaptionsTranslator
 
                 if (mode == TranslationDirectionMode.TwoWay)
                 {
+                    ResetPendingOneWayWork();
                     oneWaySttFallbackActive = false;
                     twoWay.Enabled = true;
                     ClearContexts();
@@ -342,6 +343,7 @@ namespace LiveCaptionsTranslator
                 string spoken = reversed ? twoWay.LanguageB : twoWay.LanguageA;
                 string target = reversed ? twoWay.LanguageA : twoWay.LanguageB;
 
+                ResetPendingOneWayWork();
                 setting.OneWayReversed = reversed;
                 setting.OneWaySourceLanguage = spoken;
                 if (!string.IsNullOrWhiteSpace(target) &&
@@ -396,16 +398,99 @@ namespace LiveCaptionsTranslator
                 return (false, string.Empty);
 
             var (nextA, nextB) = ResolveSlotUpdate(twoWay, isLeftA, languageTag);
+            bool changed = !string.Equals(twoWay.LanguageA, nextA, StringComparison.OrdinalIgnoreCase) ||
+                           !string.Equals(twoWay.LanguageB, nextB, StringComparison.OrdinalIgnoreCase);
             twoWay.LanguageA = nextA;
             twoWay.LanguageB = nextB;
 
             if (twoWay.Enabled)
             {
+                if (changed)
+                {
+                    ResetPendingOneWayWork();
+                    ClearContexts();
+                }
+                return (false, string.Empty);
+            }
+
+            return ApplyTranslationMode(GetDirectionMode());
+        }
+
+        public static (bool UsedSttFallback, string SpokenLanguage) SwapLanguageSlots()
+        {
+            var twoWay = setting?.TwoWay;
+            if (setting == null || twoWay == null)
+                return (false, string.Empty);
+
+            (twoWay.LanguageA, twoWay.LanguageB) = (twoWay.LanguageB, twoWay.LanguageA);
+            if (twoWay.Enabled)
+            {
+                ResetPendingOneWayWork();
                 ClearContexts();
                 return (false, string.Empty);
             }
 
             return ApplyTranslationMode(GetDirectionMode());
+        }
+
+        public static void ResetPendingOneWayWork()
+        {
+            while (pendingTextQueue.TryDequeue(out _))
+            {
+            }
+            translationTaskQueue.Reset();
+        }
+
+        public static void ClearSession()
+        {
+            ResetPendingOneWayWork();
+            twoWayPipeline?.ResetBufferedAudio();
+            Caption?.ClearSessionFeed();
+            ClearContexts();
+        }
+
+        public static void SetPaused(bool paused)
+        {
+            if (LogOnlyFlag == paused)
+                return;
+
+            LogOnlyFlag = paused;
+            ResetPendingOneWayWork();
+            twoWayPipeline?.ResetBufferedAudio();
+            ClearContexts();
+
+            if (Caption == null)
+                return;
+
+            if (paused)
+            {
+                Caption.CurrentStatus = TranslatorStatus.Paused;
+                Caption.TranslatedCaption = string.Empty;
+                Caption.DisplayTranslatedCaption = "[Paused]";
+                Caption.OverlayNoticePrefix = "[Paused]";
+                Caption.OverlayCurrentTranslation = string.Empty;
+                return;
+            }
+
+            string restored = Caption.LatestSessionTranslation;
+            Caption.TranslatedCaption = restored;
+            Caption.DisplayTranslatedCaption = string.IsNullOrEmpty(restored)
+                ? string.Empty
+                : TextUtil.ShortenDisplaySentence(restored, TextUtil.VERYLONG_THRESHOLD);
+            Caption.OverlayNoticePrefix = string.Empty;
+            Caption.OverlayCurrentTranslation = restored;
+            Caption.CurrentStatus = ResolveActiveIdleStatus();
+        }
+
+        internal static TranslatorStatus ResolveActiveIdleStatus()
+        {
+            if (LogOnlyFlag)
+                return TranslatorStatus.Paused;
+            if (IsAudioPipelineActive)
+                return twoWayPipeline?.IsRunning == true ? TranslatorStatus.Listening : TranslatorStatus.Standby;
+            if (Window != null)
+                return TranslatorStatus.Listening;
+            return liveCaptionsRestartGuard.IsTripped ? TranslatorStatus.Standby : TranslatorStatus.Reconnecting;
         }
 
         public static (bool UsedSttFallback, string SpokenLanguage) SetOneWaySourceLanguage(string languageTag)
@@ -873,6 +958,10 @@ namespace LiveCaptionsTranslator
         {
             int idleCount = 0;
             int syncCount = 0;
+            AutomationElement? lastWindow = null;
+            string lastRawFullText = string.Empty;
+            int lastDisplaySentences = -1;
+            int lastContextCount = -1;
 
             while (true)
             {
@@ -880,6 +969,7 @@ namespace LiveCaptionsTranslator
                 {
                     if (IsAudioPipelineActive)
                     {
+                        lastRawFullText = string.Empty;
                         var pipeline = twoWayPipeline;
                         if (!LogOnlyFlag && Caption != null && pipeline != null &&
                             pipeline.IsRunning && !pipeline.IsSpeaking &&
@@ -896,8 +986,16 @@ namespace LiveCaptionsTranslator
                     var currentWindow = Window;
                     if (currentWindow == null)
                     {
+                        lastWindow = null;
+                        lastRawFullText = string.Empty;
                         Thread.Sleep(500);
                         continue;
+                    }
+
+                    if (!ReferenceEquals(currentWindow, lastWindow))
+                    {
+                        lastWindow = currentWindow;
+                        lastRawFullText = string.Empty;
                     }
 
                     string fullText = string.Empty;
@@ -914,17 +1012,45 @@ namespace LiveCaptionsTranslator
                                                (!ReferenceEquals(Window, currentWindow) &&
                                                 ex is COMException or ArgumentOutOfRangeException))
                     {
+                        lastRawFullText = string.Empty;
                         Interlocked.CompareExchange(ref window, null, currentWindow);
                         continue;
                     }
                     if (string.IsNullOrEmpty(fullText))
                     {
+                        lastRawFullText = string.Empty;
                         idleCount++;
                         if (!LogOnlyFlag && Caption != null && idleCount >= Setting.MaxIdleInterval)
                             Caption.CurrentStatus = TranslatorStatus.Standby;
                         Thread.Sleep(25);
                         continue;
                     }
+
+                    // Fast path: skip 5 regexes + string splits at 40 Hz while LiveCaptions buffer is unchanged.
+                    int curDisplaySentences = Setting.DisplaySentences;
+                    int curContextCount = Caption.ContextCount;
+                    if (string.CompareOrdinal(fullText, lastRawFullText) == 0 &&
+                        curDisplaySentences == lastDisplaySentences &&
+                        curContextCount == lastContextCount)
+                    {
+                        idleCount++;
+                        if (!LogOnlyFlag && idleCount >= Setting.MaxIdleInterval)
+                            Caption.CurrentStatus = TranslatorStatus.Standby;
+
+                        if ((syncCount > Setting.MaxSyncInterval || idleCount == Setting.MaxIdleInterval) &&
+                            !string.IsNullOrEmpty(Caption.OriginalCaption))
+                        {
+                            syncCount = 0;
+                            pendingTextQueue.Enqueue(Caption.OriginalCaption);
+                        }
+
+                        Thread.Sleep(25);
+                        continue;
+                    }
+
+                    lastRawFullText = fullText;
+                    lastDisplaySentences = curDisplaySentences;
+                    lastContextCount = curContextCount;
 
                     // Preprocess
                     fullText = RegexPatterns.Acronym().Replace(fullText, "$1$2");
@@ -1136,8 +1262,6 @@ namespace LiveCaptionsTranslator
             {
                 try
                 {
-                    var (translatedText, isChoke) = translationTaskQueue.Output;
-
                     if (LogOnlyFlag)
                     {
                         Caption.CurrentStatus = TranslatorStatus.Paused;
@@ -1145,10 +1269,20 @@ namespace LiveCaptionsTranslator
                         Caption.DisplayTranslatedCaption = "[Paused]";
                         Caption.OverlayNoticePrefix = "[Paused]";
                         Caption.OverlayCurrentTranslation = string.Empty;
+                        await Task.Delay(100);
+                        continue;
                     }
-                    else if (!string.IsNullOrEmpty(RegexPatterns.NoticePrefix().Replace(
-                                 translatedText, string.Empty).Trim()) &&
-                             string.CompareOrdinal(Caption.TranslatedCaption, translatedText) != 0)
+
+                    if (IsAudioPipelineActive)
+                    {
+                        await Task.Delay(200);
+                        continue;
+                    }
+
+                    var (translatedText, isChoke) = translationTaskQueue.Output;
+                    if (!string.IsNullOrEmpty(RegexPatterns.NoticePrefix().Replace(
+                            translatedText, string.Empty).Trim()) &&
+                        string.CompareOrdinal(Caption.TranslatedCaption, translatedText) != 0)
                     {
                         // Main page
                         Caption.TranslatedCaption = translatedText;
@@ -1231,23 +1365,26 @@ namespace LiveCaptionsTranslator
         public static async Task Log(string originalText, string translatedText,
             bool isOverwrite = false, CancellationToken token = default)
         {
-            string targetLanguage, apiName;
+            string targetLanguage, apiName, sourceLanguage;
             if (Setting != null)
             {
                 targetLanguage = Setting.TargetLanguage;
                 apiName = Setting.ApiName;
+                sourceLanguage = GetEffectiveOneWaySourceLanguage();
             }
             else
             {
                 targetLanguage = "N/A";
                 apiName = "N/A";
+                sourceLanguage = string.Empty;
             }
 
             try
             {
                 if (isOverwrite)
                     await SQLiteHistoryLogger.DeleteLastTranslation(token);
-                await SQLiteHistoryLogger.LogTranslation(originalText, translatedText, targetLanguage, apiName);
+                await SQLiteHistoryLogger.LogTranslation(
+                    originalText, translatedText, targetLanguage, apiName, sourceLanguage, string.Empty, token);
                 TranslationLogged?.Invoke();
             }
             catch (OperationCanceledException)
@@ -1268,7 +1405,8 @@ namespace LiveCaptionsTranslator
             {
                 if (isOverwrite)
                     await SQLiteHistoryLogger.DeleteLastTranslation(token);
-                await SQLiteHistoryLogger.LogTranslation(originalText, "N/A", "N/A", "LogOnly");
+                await SQLiteHistoryLogger.LogTranslation(
+                    originalText, "N/A", "N/A", "LogOnly", GetEffectiveOneWaySourceLanguage(), string.Empty, token);
                 TranslationLogged?.Invoke();
             }
             catch (OperationCanceledException)
@@ -1297,6 +1435,7 @@ namespace LiveCaptionsTranslator
         public static void ClearContexts()
         {
             Caption?.ClearContexts();
+            Caption?.ClearDialogueContext();
 
             Caption?.OnPropertyChanged("DisplayLogCards");
             Caption?.OnPropertyChanged("OverlayPreviousTranslation");

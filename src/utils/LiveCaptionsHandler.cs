@@ -391,27 +391,6 @@ namespace LiveCaptionsTranslator.utils
             }
         }
 
-        public static void PrintAllElementsAId(AutomationElement window)
-        {
-            var treeWalker = TreeWalker.RawViewWalker;
-            var stack = new Stack<AutomationElement>();
-            stack.Push(window);
-
-            while (stack.Count > 0)
-            {
-                var element = stack.Pop();
-                if (!string.IsNullOrEmpty(element.Current.AutomationId))
-                    Console.WriteLine(element.Current.AutomationId);
-
-                var child = treeWalker.GetFirstChild(element);
-                while (child != null)
-                {
-                    stack.Push(child);
-                    child = treeWalker.GetNextSibling(child);
-                }
-            }
-        }
-
         public static bool ClickSettingsButton(AutomationElement window)
         {
             var settingsButton = FindElementByAId(window, "SettingsButton");

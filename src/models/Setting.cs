@@ -18,6 +18,14 @@ namespace LiveCaptionsTranslator.models
         public static readonly string FILENAME = "setting.json";
         public static string DefaultFilePath => Path.Combine(AppError.GetAppDirectory(), FILENAME);
         private static readonly object _saveLock = new();
+        private static readonly JsonSerializerOptions SerializerOptions = new()
+        {
+            WriteIndented = true,
+            Converters = { new ConfigDictConverter() }
+        };
+        private const int AutoSaveDebounceMs = 250;
+        private static Timer? _autoSaveTimer;
+        private static volatile Setting? _pendingSaveTarget;
 
         public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -401,12 +409,7 @@ namespace LiveCaptionsTranslator.models
                 {
                     using (FileStream fileStream = File.Open(jsonPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
                     {
-                        var options = new JsonSerializerOptions
-                        {
-                            WriteIndented = true,
-                            Converters = { new ConfigDictConverter() }
-                        };
-                        setting = JsonSerializer.Deserialize<Setting>(fileStream, options) ?? new Setting();
+                        setting = JsonSerializer.Deserialize<Setting>(fileStream, SerializerOptions) ?? new Setting();
                     }
                 }
                 catch (Exception ex)
@@ -464,10 +467,29 @@ namespace LiveCaptionsTranslator.models
             return setting;
         }
 
+        public void RequestSave()
+        {
+            _pendingSaveTarget = this;
+            lock (_saveLock)
+            {
+                if (_autoSaveTimer == null)
+                    _autoSaveTimer = new Timer(static _ => FlushPendingSave(), null, AutoSaveDebounceMs, Timeout.Infinite);
+                else
+                    _autoSaveTimer.Change(AutoSaveDebounceMs, Timeout.Infinite);
+            }
+        }
+
+        public static void FlushPendingSave()
+        {
+            var target = Interlocked.Exchange(ref _pendingSaveTarget, null);
+            target?.Save();
+        }
+
         public void Save()
         {
             try
             {
+                Interlocked.CompareExchange(ref _pendingSaveTarget, null, this);
                 Save(DefaultFilePath);
             }
             catch (Exception ex)
@@ -487,15 +509,9 @@ namespace LiveCaptionsTranslator.models
 
                 // Write to a sibling temp file first so crashes or concurrent saves never truncate setting.json.
                 string tempPath = fullPath + ".tmp";
-                var options = new JsonSerializerOptions
-                {
-                    WriteIndented = true,
-                    Converters = { new ConfigDictConverter() }
-                };
-
                 using (FileStream fileStream = File.Open(tempPath, FileMode.Create, FileAccess.Write, FileShare.None))
                 {
-                    JsonSerializer.Serialize(fileStream, this, options);
+                    JsonSerializer.Serialize(fileStream, this, SerializerOptions);
                     fileStream.Flush(flushToDisk: true);
                 }
 
@@ -506,7 +522,8 @@ namespace LiveCaptionsTranslator.models
         public void OnPropertyChanged([CallerMemberName] string? propName = null)
         {
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propName));
-            Translator.Setting?.Save();
+            if (ReferenceEquals(Translator.Setting, this))
+                RequestSave();
         }
 
         public static bool IsConfigExist() => File.Exists(DefaultFilePath);

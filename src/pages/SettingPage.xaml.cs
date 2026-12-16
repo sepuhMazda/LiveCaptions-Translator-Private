@@ -589,14 +589,8 @@ namespace LiveCaptionsTranslator
             }
         }
 
-        private void SwapTwoWayLangButton_Click(object sender, RoutedEventArgs e)
-        {
-            var twoWay = Translator.Setting?.TwoWay;
-            if (twoWay == null)
-                return;
-
-            (twoWay.LanguageA, twoWay.LanguageB) = (twoWay.LanguageB, twoWay.LanguageA);
-        }
+        private void SwapTwoWayLangButton_Click(object sender, RoutedEventArgs e) =>
+            Translator.SwapLanguageSlots();
 
         private void TwoWayLangBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
@@ -604,9 +598,9 @@ namespace LiveCaptionsTranslator
                 return;
 
             if (ReferenceEquals(sender, TwoWayLangABox) && TwoWayLangABox.SelectedItem is string a)
-                Translator.Setting.TwoWay.LanguageA = a;
+                Translator.SetLanguageSlot(isLeftA: true, a);
             else if (ReferenceEquals(sender, TwoWayLangBBox) && TwoWayLangBBox.SelectedItem is string b)
-                Translator.Setting.TwoWay.LanguageB = b;
+                Translator.SetLanguageSlot(isLeftA: false, b);
         }
 
         private void TwoWayLangBox_LostFocus(object sender, RoutedEventArgs e)
@@ -615,9 +609,9 @@ namespace LiveCaptionsTranslator
                 return;
 
             if (ReferenceEquals(sender, TwoWayLangABox) && !string.IsNullOrWhiteSpace(TwoWayLangABox.Text))
-                Translator.Setting.TwoWay.LanguageA = TwoWayLangABox.Text.Trim();
+                Translator.SetLanguageSlot(isLeftA: true, TwoWayLangABox.Text.Trim());
             else if (ReferenceEquals(sender, TwoWayLangBBox) && !string.IsNullOrWhiteSpace(TwoWayLangBBox.Text))
-                Translator.Setting.TwoWay.LanguageB = TwoWayLangBBox.Text.Trim();
+                Translator.SetLanguageSlot(isLeftA: false, TwoWayLangBBox.Text.Trim());
         }
 
         private void TwoWayTopologyBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -655,7 +649,11 @@ namespace LiveCaptionsTranslator
             if (isInitializing || Translator.Setting == null || TwoWayEngineBox.SelectedIndex < 0)
                 return;
 
-            Translator.Setting.TwoWay.EngineProvider = (TwoWayEngineProvider)TwoWayEngineBox.SelectedIndex;
+            var nextProvider = (TwoWayEngineProvider)TwoWayEngineBox.SelectedIndex;
+            Translator.Setting.TwoWay.EngineProvider = nextProvider;
+            if (nextProvider != TwoWayEngineProvider.LocalWhisper)
+                LocalWhisperManager.StopServer();
+
             UpdateTwoWayEnginePanels();
             UpdateWhisperStatusDisplay();
         }
@@ -1208,12 +1206,22 @@ namespace LiveCaptionsTranslator
 
             var supportedLanguages = TranslateAPIConfig.GetSupportedLanguages(
                 Translator.Setting[Translator.Setting.ApiName]);
-            TargetLangBox.ItemsSource = supportedLanguages.Keys;
-
+            var keys = new List<string>(supportedLanguages.Keys);
             string targetLang = Translator.Setting.TargetLanguage;
-            if (!supportedLanguages.ContainsKey(targetLang))
-                supportedLanguages[targetLang] = targetLang;
-            TargetLangBox.SelectedItem = targetLang;
+            if (!string.IsNullOrWhiteSpace(targetLang) && !keys.Contains(targetLang))
+                keys.Add(targetLang);
+
+            bool prevInit = isInitializing;
+            isInitializing = true;
+            try
+            {
+                TargetLangBox.ItemsSource = keys;
+                TargetLangBox.SelectedItem = targetLang;
+            }
+            finally
+            {
+                isInitializing = prevInit;
+            }
         }
     }
 }

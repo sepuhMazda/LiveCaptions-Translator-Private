@@ -1,5 +1,4 @@
-﻿using System.Text.RegularExpressions;
-using System.Windows;
+﻿using System.Windows;
 
 using LiveCaptionsTranslator.models;
 
@@ -11,12 +10,19 @@ namespace LiveCaptionsTranslator.utils
         {
             if (window == null || setting == null)
                 return Rect.Empty;
+
+            Rect b = window.RestoreBounds;
+            if (b.IsEmpty || !double.IsFinite(b.Left) || !double.IsFinite(b.Top))
+                return b;
+
             string windowName = window.GetType().Name;
-            setting.WindowBounds[windowName] = Regex.Replace(
-                window.RestoreBounds.ToString(System.Globalization.CultureInfo.InvariantCulture),
-                @"(\d+\.\d{1})\d+", "$1");
-            setting.Save();
-            return window.RestoreBounds;
+            string serialized = FormattableString.Invariant($"{b.Left:0.#},{b.Top:0.#},{b.Width:0.#},{b.Height:0.#}");
+            if (!setting.WindowBounds.TryGetValue(windowName, out string? prev) || prev != serialized)
+            {
+                setting.WindowBounds[windowName] = serialized;
+                setting.RequestSave();
+            }
+            return b;
         }
 
         public static Rect LoadState(Window? window, Setting? setting)
@@ -24,8 +30,9 @@ namespace LiveCaptionsTranslator.utils
             if (window == null || setting == null)
                 return Rect.Empty;
             string windowName = window.GetType().Name;
-            Rect bound = Rect.Parse(setting.WindowBounds[windowName]);
-            return bound;
+            return setting.WindowBounds.TryGetValue(windowName, out string? raw) && !string.IsNullOrWhiteSpace(raw)
+                ? Rect.Parse(raw)
+                : Rect.Empty;
         }
 
         public static void RestoreState(Window? window, Rect bound)

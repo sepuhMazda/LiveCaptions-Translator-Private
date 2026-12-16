@@ -15,7 +15,7 @@ namespace LiveCaptionsTranslator.models
          * (See the definition of `DeepLConfig` for an example)
          */
         [JsonIgnore]
-        public static Dictionary<string, string> SupportedLanguages => new()
+        public static Dictionary<string, string> SupportedLanguages { get; } = new()
         {
             { "zh-CN", "zh-CN" },
             { "zh-TW", "zh-TW" },
@@ -33,9 +33,19 @@ namespace LiveCaptionsTranslator.models
             { "ar-SA", "ar-SA" },
         };
 
-        public static Dictionary<string, string> GetSupportedLanguages(TranslateAPIConfig? config)
+        public static Dictionary<string, string> GetSupportedLanguages(TranslateAPIConfig? config) => config switch
         {
-            var configType = config?.GetType();
+            DeepLConfig => DeepLConfig.SupportedLanguages,
+            YoudaoConfig => YoudaoConfig.SupportedLanguages,
+            MTranServerConfig => MTranServerConfig.SupportedLanguages,
+            BaiduConfig => BaiduConfig.SupportedLanguages,
+            LibreTranslateConfig => LibreTranslateConfig.SupportedLanguages,
+            null => SupportedLanguages,
+            _ => GetSupportedLanguagesByReflection(config.GetType())
+        };
+
+        private static Dictionary<string, string> GetSupportedLanguagesByReflection(Type? configType)
+        {
             PropertyInfo? languagesProp = null;
             while (configType != null && languagesProp == null)
             {
@@ -43,10 +53,7 @@ namespace LiveCaptionsTranslator.models
                     nameof(SupportedLanguages), BindingFlags.Public | BindingFlags.Static);
                 configType = configType.BaseType;
             }
-            languagesProp ??= typeof(TranslateAPIConfig).GetProperty(
-                nameof(SupportedLanguages), BindingFlags.Public | BindingFlags.Static);
-
-            return (Dictionary<string, string>)languagesProp!.GetValue(null)!;
+            return languagesProp?.GetValue(null) as Dictionary<string, string> ?? SupportedLanguages;
         }
 
         public event PropertyChangedEventHandler? PropertyChanged;
@@ -54,7 +61,7 @@ namespace LiveCaptionsTranslator.models
         public void OnPropertyChanged([CallerMemberName] string propName = "")
         {
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propName));
-            Translator.Setting?.Save();
+            Translator.Setting?.RequestSave();
         }
     }
 
@@ -131,32 +138,6 @@ namespace LiveCaptionsTranslator.models
 
     public class OpenAIConfig : BaseLLMConfig
     {
-        public class Choice
-        {
-            public int index { get; set; }
-            public Message message { get; set; }
-            public string logprobs { get; set; }
-            public string finish_reason { get; set; }
-        }
-        public class Usage
-        {
-            public int prompt_tokens { get; set; }
-            public int completion_tokens { get; set; }
-            public int total_tokens { get; set; }
-            public int prompt_cache_hit_tokens { get; set; }
-            public int prompt_cache_miss_tokens { get; set; }
-        }
-        public class Response
-        {
-            public string id { get; set; }
-            public string @object { get; set; }
-            public int created { get; set; }
-            public string model { get; set; }
-            public List<Choice> choices { get; set; }
-            public Usage usage { get; set; }
-            public string system_fingerprint { get; set; }
-        }
-
         private string apiKey = "";
         private string apiUrl = "";
 
@@ -242,12 +223,6 @@ namespace LiveCaptionsTranslator.models
 
     public class LMStudioConfig : BaseLLMConfig
     {
-        public class Response
-        {
-            public string model { get; set; }
-            public string output { get; set; }
-        }
-
         private string apiUrl = "http://localhost:1234/api/v1";
 
         public string ApiUrl
@@ -264,7 +239,7 @@ namespace LiveCaptionsTranslator.models
     public class DeepLConfig : TranslateAPIConfig
     {
         [JsonIgnore]
-        public new static Dictionary<string, string> SupportedLanguages => new()
+        public new static Dictionary<string, string> SupportedLanguages { get; } = new()
         {
             { "zh-CN", "ZH-HANS" },
             { "zh-TW", "ZH-HANT" },
@@ -318,7 +293,7 @@ namespace LiveCaptionsTranslator.models
         }
 
         [JsonIgnore]
-        public new static Dictionary<string, string> SupportedLanguages => new()
+        public new static Dictionary<string, string> SupportedLanguages { get; } = new()
         {
             { "zh-CN", "zh-CHS" },
             { "zh-TW", "zh-CHT" },
@@ -375,7 +350,7 @@ namespace LiveCaptionsTranslator.models
     public class MTranServerConfig : TranslateAPIConfig
     {
         [JsonIgnore]
-        public new static Dictionary<string, string> SupportedLanguages => new()
+        public new static Dictionary<string, string> SupportedLanguages { get; } = new()
         {
             { "zh-CN", "zh" },
             { "zh-TW", "zh" },
@@ -450,7 +425,7 @@ namespace LiveCaptionsTranslator.models
         }
 
         [JsonIgnore]
-        public new static Dictionary<string, string> SupportedLanguages => new()
+        public new static Dictionary<string, string> SupportedLanguages { get; } = new()
         {
             { "zh-CN", "zh" },
             { "zh-TW", "cht" },
@@ -507,7 +482,7 @@ namespace LiveCaptionsTranslator.models
     public class LibreTranslateConfig : TranslateAPIConfig
     {
         [JsonIgnore]
-        public new static Dictionary<string, string> SupportedLanguages => new()
+        public new static Dictionary<string, string> SupportedLanguages { get; } = new()
         {
             { "zh-CN", "zh" },
             { "zh-TW", "zh" },

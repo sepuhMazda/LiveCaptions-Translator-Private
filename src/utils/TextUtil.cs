@@ -1,4 +1,5 @@
-﻿using System.Text;
+﻿using System.Buffers;
+using System.Text;
 
 namespace LiveCaptionsTranslator.utils
 {
@@ -6,6 +7,7 @@ namespace LiveCaptionsTranslator.utils
     {
         public static readonly char[] PUNC_EOS = ".?!。？！".ToCharArray();
         public static readonly char[] PUNC_COMMA = ",，、—\n".ToCharArray();
+        private static readonly SearchValues<char> PuncAllSearch = SearchValues.Create(".?!。？！,，、—\n");
 
         public const int SHORT_THRESHOLD = 10;
         public const int MEDIUM_THRESHOLD = 40;
@@ -16,32 +18,40 @@ namespace LiveCaptionsTranslator.utils
 
         public static string ShortenDisplaySentence(string text, int maxByteLength)
         {
-            while (Encoding.UTF8.GetByteCount(text) >= maxByteLength)
+            if (string.IsNullOrEmpty(text) || Encoding.UTF8.GetByteCount(text) < maxByteLength)
+                return text;
+
+            ReadOnlySpan<char> span = text.AsSpan();
+            while (Encoding.UTF8.GetByteCount(span) >= maxByteLength)
             {
-                int puncIndex = text.IndexOfAny(PUNC_EOS.Concat(PUNC_COMMA).ToArray());
-                if (puncIndex < 0 || puncIndex + 1 >= text.Length)
+                int puncIndex = span.IndexOfAny(PuncAllSearch);
+                if (puncIndex < 0 || puncIndex + 1 >= span.Length)
                     break;
-                text = text.Substring(puncIndex + 1);
+                span = span.Slice(puncIndex + 1);
             }
-            return text;
+            return span.Length == text.Length ? text : span.ToString();
         }
 
         public static string ReplaceNewlines(string text, int byteThreshold)
         {
-            string[] splits = text.Split('\n');
-            for (int i = 0; i < splits.Length; i++)
-            {
-                splits[i] = splits[i].Trim();
-                if (i == splits.Length - 1)
-                    continue;
+            if (text.IndexOf('\n') < 0)
+                return text;
 
+            string[] splits = text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            if (splits.Length == 0)
+                return string.Empty;
+            if (splits.Length == 1)
+                return splits[0];
+
+            for (int i = 0; i < splits.Length - 1; i++)
+            {
                 char lastChar = splits[i][^1];
                 if (Encoding.UTF8.GetByteCount(splits[i]) >= byteThreshold)
                     splits[i] += isCJChar(lastChar) ? "。" : ". ";
                 else
                     splits[i] += isCJChar(lastChar) ? "——" : "—";
             }
-            return string.Join("", splits);
+            return string.Concat(splits);
         }
 
         public static bool isCJChar(char ch)

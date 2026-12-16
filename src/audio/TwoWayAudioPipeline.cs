@@ -132,6 +132,21 @@ namespace LiveCaptionsTranslator.audio
                 StopCore(flushPending);
         }
 
+        public void ResetBufferedAudio()
+        {
+            lock (_lifecycleLock)
+            {
+                _micSegmenter?.Reset();
+                _loopbackSegmenter?.Reset();
+            }
+
+            while (_utteranceChannel.Reader.TryRead(out _))
+            {
+            }
+
+            AudioLevelChanged?.Invoke(0.0);
+        }
+
         private void StopCore(bool flushPending)
         {
             _isRunning = false;
@@ -179,9 +194,12 @@ namespace LiveCaptionsTranslator.audio
 
         private void OnMicDataAvailable(object? sender, WaveInEventArgs e)
         {
+            if (Translator.LogOnlyFlag || e.BytesRecorded <= 0)
+                return;
+
             var capture = _micCapture;
             var segmenter = _micSegmenter;
-            if (capture == null || segmenter == null || e.BytesRecorded <= 0)
+            if (capture == null || segmenter == null)
                 return;
 
             try
@@ -196,9 +214,12 @@ namespace LiveCaptionsTranslator.audio
 
         private void OnLoopbackDataAvailable(object? sender, WaveInEventArgs e)
         {
+            if (Translator.LogOnlyFlag || e.BytesRecorded <= 0)
+                return;
+
             var capture = _loopbackCapture;
             var segmenter = _loopbackSegmenter;
-            if (capture == null || segmenter == null || e.BytesRecorded <= 0)
+            if (capture == null || segmenter == null)
                 return;
 
             try

@@ -248,7 +248,7 @@ namespace LiveCaptionsTranslator.utils
                            COALESCE(SpeakerSide, '') AS SpeakerSide
                     FROM TranslationHistory
                     WHERE SourceText LIKE @search OR TranslatedText LIKE @search
-                    ORDER BY Timestamp DESC
+                    ORDER BY Id DESC
                     LIMIT @maxRow OFFSET @offset", GetConnection()))
                 {
                     command.Parameters.AddWithValue("@search", $"%{searchText}%");
@@ -293,7 +293,7 @@ namespace LiveCaptionsTranslator.utils
                 _dbGate.Release();
             }
 
-            return await LoadHistoryAsync(page, maxRow, string.Empty, token);
+            return await LoadHistoryAsync(page, maxRow, searchText, token);
         }
 
         public static async Task ClearHistory(CancellationToken token = default)

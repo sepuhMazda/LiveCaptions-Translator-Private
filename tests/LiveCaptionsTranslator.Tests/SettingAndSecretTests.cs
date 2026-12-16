@@ -394,6 +394,99 @@ namespace LiveCaptionsTranslator.Tests
             caption.ClearSessionFeed();
         }
 
+        [Fact]
+        public void TextUtil_ReplaceNewlines_HandlesConsecutiveNewlines_AndShortenDisplaySentenceTruncatesCleanly()
+        {
+            // Consecutive and leading/trailing newlines must never throw IndexOutOfRangeException.
+            Assert.Equal("Hello—World", TextUtil.ReplaceNewlines("\nHello\n\nWorld\n", TextUtil.MEDIUM_THRESHOLD));
+            Assert.Equal("Single line", TextUtil.ReplaceNewlines("Single line", TextUtil.MEDIUM_THRESHOLD));
+
+            string longSentence = "First clause is quite long, second clause continues here. Final short part.";
+            string shortened = TextUtil.ShortenDisplaySentence(longSentence, 45);
+            Assert.True(System.Text.Encoding.UTF8.GetByteCount(shortened) < 45);
+            Assert.EndsWith("Final short part.", shortened, StringComparison.Ordinal);
+        }
+
+        [Fact]
+        public void TranslateAPI_BuildChatMessages_PreservesChronologicalContextOrder()
+        {
+            var setting = Translator.Setting!;
+            var caption = Caption.GetInstance();
+            bool prevContextAware = setting.ContextAware;
+            int prevNumContexts = setting.NumContexts;
+
+            try
+            {
+                caption.ClearContexts();
+                setting.ContextAware = true;
+                setting.NumContexts = 3;
+
+                caption.AddContext(new TranslationHistoryEntry
+                {
+                    Timestamp = "12:01",
+                    TimestampFull = "2026-12-16 12:01:00",
+                    SourceText = "First sentence",
+                    TranslatedText = "[ 120 ms] Kalimat pertama",
+                    TargetLanguage = "id-ID",
+                    ApiUsed = "OpenAI"
+                });
+                caption.AddContext(new TranslationHistoryEntry
+                {
+                    Timestamp = "12:02",
+                    TimestampFull = "2026-12-16 12:02:00",
+                    SourceText = "Second sentence",
+                    TranslatedText = "Kalimat kedua",
+                    TargetLanguage = "id-ID",
+                    ApiUsed = "OpenAI"
+                });
+
+                var messages = TranslateAPI.BuildChatMessages("Third sentence", "id-ID");
+                Assert.Equal(6, messages.Count);
+                Assert.Equal("system", messages[0].role);
+                Assert.Equal("🔤 First sentence 🔤", messages[1].content);
+                Assert.Equal("Kalimat pertama", messages[2].content);
+                Assert.Equal("🔤 Second sentence 🔤", messages[3].content);
+                Assert.Equal("Kalimat kedua", messages[4].content);
+                Assert.Equal("🔤 Third sentence 🔤", messages[5].content);
+            }
+            finally
+            {
+                setting.ContextAware = prevContextAware;
+                setting.NumContexts = prevNumContexts;
+                caption.ClearContexts();
+            }
+        }
+
+        [Fact]
+        public void Translator_SetPaused_AndClearContexts_KeepOneWayAndTwoWayConsistent()
+        {
+            var caption = Caption.GetInstance();
+            try
+            {
+                caption.ClearSessionFeed();
+                caption.UpsertSessionEntry("你好", "Halo", isOverwrite: false, isFinal: true,
+                    SpeakerSide.SpeakerA, "zh-CN", "id-ID");
+                Assert.NotEmpty(caption.GetBidirectionalContextSummary(4));
+
+                Translator.SetPaused(true);
+                Assert.True(Translator.LogOnlyFlag);
+                Assert.Equal(TranslatorStatus.Paused, caption.CurrentStatus);
+                Assert.Equal("[Paused]", caption.DisplayTranslatedCaption);
+                // Pausing resets both 1-Way and 2-Way dialogue context cleanly.
+                Assert.Equal(string.Empty, caption.GetBidirectionalContextSummary(4));
+
+                Translator.SetPaused(false);
+                Assert.False(Translator.LogOnlyFlag);
+                // Stay-Active invariant: resuming restores the last session translation instead of leaving "[Paused]".
+                Assert.Equal("Halo", caption.DisplayTranslatedCaption);
+            }
+            finally
+            {
+                Translator.SetPaused(false);
+                caption.ClearSessionFeed();
+            }
+        }
+
         private sealed class SecretHolder
         {
             [System.Text.Json.Serialization.JsonConverter(typeof(ProtectedSecretConverter))]

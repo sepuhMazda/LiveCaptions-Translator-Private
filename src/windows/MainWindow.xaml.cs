@@ -240,18 +240,12 @@ namespace LiveCaptionsTranslator
 
         public void TogglePauseState()
         {
-            Translator.LogOnlyFlag = !Translator.LogOnlyFlag;
+            Translator.SetPaused(!Translator.LogOnlyFlag);
             if (LogOnlyButton.Icon is SymbolIcon symbolIcon)
             {
                 symbolIcon.Symbol = Translator.LogOnlyFlag ? SymbolRegular.Play16 : SymbolRegular.Pause16;
                 symbolIcon.Filled = Translator.LogOnlyFlag;
             }
-
-            if (Translator.Caption != null)
-                Translator.Caption.CurrentStatus =
-                    Translator.LogOnlyFlag ? TranslatorStatus.Paused : TranslatorStatus.Listening;
-
-            Translator.ClearContexts();
         }
 
         private void CaptionLogButton_Click(object sender, RoutedEventArgs e)

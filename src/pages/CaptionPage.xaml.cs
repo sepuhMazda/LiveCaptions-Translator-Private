@@ -648,11 +648,8 @@ namespace LiveCaptionsTranslator
             Translator.Setting.TwoWay.LayoutMode = (TwoWayLayoutMode)Math.Clamp(index, 0, 3);
         }
 
-        private void ClearSessionButton_Click(object sender, RoutedEventArgs e)
-        {
-            Translator.Caption?.ClearSessionFeed();
-            Translator.ClearContexts();
-        }
+        private void ClearSessionButton_Click(object sender, RoutedEventArgs e) =>
+            Translator.ClearSession();
 
         internal static void CopyTextBlock(object sender)
         {

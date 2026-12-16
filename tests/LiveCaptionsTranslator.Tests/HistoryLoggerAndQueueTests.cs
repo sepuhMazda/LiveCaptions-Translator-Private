@@ -131,5 +131,53 @@ namespace LiveCaptionsTranslator.Tests
                 }
             }
         }
+
+        [Fact]
+        public async Task TranslationTaskQueue_Reset_CancelsInFlightWork_AndBlocksLateCompletionLeak()
+        {
+            string tempDir = Path.Combine(Path.GetTempPath(), $"lct_reset_test_{Guid.NewGuid():N}");
+            Directory.CreateDirectory(tempDir);
+            string originalDbDir = Translator.Setting?.DatabaseDirectory ?? string.Empty;
+
+            try
+            {
+                await SQLiteHistoryLogger.SwitchDatabaseDirectoryAsync(tempDir, copyExistingDb: false);
+                Translator.Caption?.ClearSessionFeed();
+
+                var queue = new TranslationTaskQueue();
+                var releaseInFlight = new TaskCompletionSource<(string, bool)>(TaskCreationOptions.RunContinuationsAsynchronously);
+                bool tokenCancelled = false;
+
+                queue.Enqueue(async ct =>
+                {
+                    ct.Register(() => tokenCancelled = true);
+                    return await releaseInFlight.Task;
+                }, "Stale 1-Way sentence.");
+
+                // Resetting (as on mode switch, Clear, or Pause) cancels token and clears Output immediately.
+                queue.Reset();
+                Assert.True(tokenCancelled);
+                Assert.Equal(string.Empty, queue.Output.translatedText);
+
+                // Even if the HTTP task ignores cancellation and finishes later, generation guard drops it.
+                releaseInFlight.SetResult(("Late 1-Way translation", true));
+                await Task.Delay(100);
+
+                Assert.Equal(string.Empty, queue.Output.translatedText);
+                Assert.Empty(Translator.Caption!.SessionFeed);
+                var (rows, _) = await SQLiteHistoryLogger.LoadHistoryAsync(1, 10, string.Empty);
+                Assert.Empty(rows);
+            }
+            finally
+            {
+                Translator.Caption?.ClearSessionFeed();
+                await SQLiteHistoryLogger.SwitchDatabaseDirectoryAsync(originalDbDir, copyExistingDb: false);
+                SqliteConnection.ClearAllPools();
+                if (Directory.Exists(tempDir))
+                {
+                    try { Directory.Delete(tempDir, recursive: true); } catch { }
+                }
+            }
+        }
     }
 }

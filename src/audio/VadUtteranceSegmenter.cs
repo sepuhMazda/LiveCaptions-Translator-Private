@@ -44,6 +44,8 @@ namespace LiveCaptionsTranslator.audio
         private readonly object _sync = new();
         private readonly List<short> _framePending = new(FrameSamples * 2);
         private readonly List<short> _utteranceSamples = new(TargetSampleRate * 4);
+        private float[] _monoScratch = Array.Empty<float>();
+        private short[] _resampleScratch = Array.Empty<short>();
         private short[] _preRollBuffer = Array.Empty<short>();
         private int _preRollWritePos;
         private int _preRollCount;
@@ -83,16 +85,24 @@ namespace LiveCaptionsTranslator.audio
             if (bytesRecorded <= 0 || format.Channels <= 0 || format.SampleRate <= 0)
                 return;
 
-            float[] mono = DecodeToMonoFloat(buffer, bytesRecorded, format);
-            if (mono.Length == 0)
-                return;
+            List<UtteranceChunk>? emitted;
+            bool? speakingEvent;
+            double? levelEvent;
 
-            short[] pcm16k;
             lock (_sync)
-                pcm16k = ResampleTo16kPcm(mono, format.SampleRate);
+            {
+                int monoCount = DecodeToMonoFloat(buffer, bytesRecorded, format);
+                if (monoCount <= 0)
+                    return;
 
-            if (pcm16k.Length > 0)
-                ProcessPcm16k(pcm16k);
+                int pcmCount = ResampleTo16kPcm(_monoScratch.AsSpan(0, monoCount), format.SampleRate);
+                if (pcmCount <= 0)
+                    return;
+
+                ProcessPcm16kUnlocked(_resampleScratch.AsSpan(0, pcmCount), out emitted, out speakingEvent, out levelEvent);
+            }
+
+            DispatchEvents(emitted, speakingEvent, levelEvent);
         }
 
         public void ProcessPcm16k(ReadOnlySpan<short> samples)
@@ -100,37 +110,53 @@ namespace LiveCaptionsTranslator.audio
             if (samples.IsEmpty)
                 return;
 
-            List<UtteranceChunk>? emitted = null;
-            bool? speakingEvent = null;
-            double? levelEvent = null;
+            List<UtteranceChunk>? emitted;
+            bool? speakingEvent;
+            double? levelEvent;
 
             lock (_sync)
+                ProcessPcm16kUnlocked(samples, out emitted, out speakingEvent, out levelEvent);
+
+            DispatchEvents(emitted, speakingEvent, levelEvent);
+        }
+
+        private void ProcessPcm16kUnlocked(
+            ReadOnlySpan<short> samples,
+            out List<UtteranceChunk>? emitted,
+            out bool? speakingEvent,
+            out double? levelEvent)
+        {
+            emitted = null;
+            speakingEvent = null;
+            levelEvent = null;
+
+            var cfg = _configProvider();
+            EnsurePreRollCapacity(cfg.PreRollMs);
+
+            for (int i = 0; i < samples.Length; i++)
+                _framePending.Add(samples[i]);
+
+            int offset = 0;
+            while (_framePending.Count - offset >= FrameSamples)
             {
-                var cfg = _configProvider();
-                EnsurePreRollCapacity(cfg.PreRollMs);
-
-                for (int i = 0; i < samples.Length; i++)
-                    _framePending.Add(samples[i]);
-
-                int offset = 0;
-                while (_framePending.Count - offset >= FrameSamples)
+                var (chunk, speakChanged, level) = ProcessSingleFrame(offset, cfg);
+                levelEvent = level;
+                if (speakChanged.HasValue)
+                    speakingEvent = speakChanged.Value;
+                if (chunk != null)
                 {
-                    var (chunk, speakChanged, level) = ProcessSingleFrame(offset, cfg);
-                    levelEvent = level;
-                    if (speakChanged.HasValue)
-                        speakingEvent = speakChanged.Value;
-                    if (chunk != null)
-                    {
-                        emitted ??= new List<UtteranceChunk>(1);
-                        emitted.Add(chunk);
-                    }
-                    offset += FrameSamples;
+                    emitted ??= new List<UtteranceChunk>(1);
+                    emitted.Add(chunk);
                 }
-
-                if (offset > 0)
-                    _framePending.RemoveRange(0, offset);
+                offset += FrameSamples;
             }
 
+            if (offset > 0)
+                _framePending.RemoveRange(0, offset);
+        }
+
+        private void DispatchEvents(List<UtteranceChunk>? emitted, bool? speakingEvent, double? levelEvent)
+        {
             if (levelEvent.HasValue)
                 _onLevelChanged?.Invoke(levelEvent.Value);
             if (speakingEvent.HasValue)
@@ -360,22 +386,24 @@ namespace LiveCaptionsTranslator.audio
             _utteranceSamples.Clear();
         }
 
-        private static float[] DecodeToMonoFloat(byte[] buffer, int bytesRecorded, WaveFormat format)
+        private int DecodeToMonoFloat(byte[] buffer, int bytesRecorded, WaveFormat format)
         {
             int channels = format.Channels;
             int bytesPerSample = format.BitsPerSample / 8;
             int frameBytes = channels * bytesPerSample;
             if (frameBytes <= 0)
-                return Array.Empty<float>();
+                return 0;
 
             int frameCount = bytesRecorded / frameBytes;
             if (frameCount <= 0)
-                return Array.Empty<float>();
+                return 0;
 
             bool isFloat = format.Encoding == WaveFormatEncoding.IeeeFloat ||
                            (format is WaveFormatExtensible ext && ext.SubFormat == AudioSubtypes.IeeeFloat);
 
-            var mono = new float[frameCount];
+            if (_monoScratch.Length < frameCount)
+                _monoScratch = new float[frameCount];
+
             for (int f = 0; f < frameCount; f++)
             {
                 double acc = 0;
@@ -401,28 +429,31 @@ namespace LiveCaptionsTranslator.audio
                         acc += BinaryPrimitives.ReadInt32LittleEndian(buffer.AsSpan(sampleIdx, 4)) / 2147483648.0;
                     }
                 }
-                mono[f] = (float)(acc / channels);
+                _monoScratch[f] = (float)(acc / channels);
             }
 
-            return mono;
+            return frameCount;
         }
 
-        private short[] ResampleTo16kPcm(float[] mono, int inputRate)
+        private int ResampleTo16kPcm(ReadOnlySpan<float> mono, int inputRate)
         {
             if (inputRate == TargetSampleRate)
             {
-                var direct = new short[mono.Length];
+                if (_resampleScratch.Length < mono.Length)
+                    _resampleScratch = new short[mono.Length];
                 for (int i = 0; i < mono.Length; i++)
-                    direct[i] = FloatToPcm16(mono[i]);
+                    _resampleScratch[i] = FloatToPcm16(mono[i]);
                 _lastSample = mono[^1];
                 _hasLastSample = true;
-                return direct;
+                return mono.Length;
             }
 
             double step = (double)inputRate / TargetSampleRate;
-            int estimated = (int)Math.Ceiling(mono.Length / step) + 2;
-            var output = new List<short>(estimated);
+            int estimated = (int)Math.Ceiling(mono.Length / step) + 4;
+            if (_resampleScratch.Length < estimated)
+                _resampleScratch = new short[estimated];
 
+            int count = 0;
             double pos = _resamplePhase;
             while (pos < mono.Length)
             {
@@ -433,14 +464,16 @@ namespace LiveCaptionsTranslator.audio
                     : mono[idx];
                 float s1 = idx + 1 < mono.Length ? mono[idx + 1] : mono[^1];
                 float interpolated = (float)(s0 + (s1 - s0) * frac);
-                output.Add(FloatToPcm16(interpolated));
+                if (count >= _resampleScratch.Length)
+                    Array.Resize(ref _resampleScratch, _resampleScratch.Length * 2);
+                _resampleScratch[count++] = FloatToPcm16(interpolated);
                 pos += step;
             }
 
             _resamplePhase = pos - mono.Length;
             _lastSample = mono[^1];
             _hasLastSample = true;
-            return output.ToArray();
+            return count;
         }
 
         private static short FloatToPcm16(float sample)

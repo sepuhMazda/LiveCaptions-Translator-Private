@@ -47,22 +47,42 @@ namespace LiveCaptionsTranslator
             InitializeComponent();
             DataContext = Translator.Caption;
 
-            Loaded += (s, e) => Translator.Caption.PropertyChanged += TranslatedChanged;
-            Unloaded += (s, e) => Translator.Caption.PropertyChanged -= TranslatedChanged;
+            Loaded += (_, _) =>
+            {
+                if (Translator.Setting?.OverlayWindow != null)
+                {
+                    Translator.Setting.OverlayWindow.PropertyChanged -= OnOverlaySettingChanged;
+                    Translator.Setting.OverlayWindow.PropertyChanged += OnOverlaySettingChanged;
+                }
+            };
+            Closed += (_, _) =>
+            {
+                if (Translator.Setting?.OverlayWindow != null)
+                    Translator.Setting.OverlayWindow.PropertyChanged -= OnOverlaySettingChanged;
+            };
 
-            OriginalCaption.FontWeight = Translator.Setting.OverlayWindow.FontBold == Utils.FontBold.Both ?
+            ApplyOverlayStyle();
+        }
+
+        private void OnOverlaySettingChanged(object? sender, PropertyChangedEventArgs e) =>
+            Dispatcher.InvokeAsync(ApplyOverlayStyle);
+
+        private void ApplyOverlayStyle()
+        {
+            var ov = Translator.Setting.OverlayWindow;
+            OriginalCaption.FontWeight = ov.FontBold == Utils.FontBold.Both ?
                 FontWeights.Bold : FontWeights.Regular;
-            TranslatedCaption.FontWeight = Translator.Setting.OverlayWindow.FontBold >= Utils.FontBold.TranslationOnly ?
+            TranslatedCaption.FontWeight = ov.FontBold >= Utils.FontBold.TranslationOnly ?
                 FontWeights.Bold : FontWeights.Regular;
 
-            OriginalCaptionDecorator.StrokeThickness = Translator.Setting.OverlayWindow.FontStroke;
-            TranslatedCaptionDecorator.StrokeThickness = Translator.Setting.OverlayWindow.FontStroke;
+            OriginalCaptionDecorator.StrokeThickness = ov.FontStroke;
+            TranslatedCaptionDecorator.StrokeThickness = ov.FontStroke;
 
-            OriginalCaption.Foreground = colorMap[Translator.Setting.OverlayWindow.FontColor];
-            UpdateTranslationColor(colorMap[Translator.Setting.OverlayWindow.FontColor]);
+            OriginalCaption.Foreground = colorMap[ov.FontColor];
+            UpdateTranslationColor(colorMap[ov.FontColor]);
 
-            BorderBackground.Background = colorMap[Translator.Setting.OverlayWindow.BackgroundColor];
-            BorderBackground.Opacity = Translator.Setting.OverlayWindow.Opacity;
+            BorderBackground.Background = colorMap[ov.BackgroundColor];
+            BorderBackground.Opacity = ov.Opacity;
 
             ApplyFontSize();
             ApplyBackgroundOpacity();
@@ -138,11 +158,6 @@ namespace LiveCaptionsTranslator
         {
             BottomThumb_OnDragDelta(sender, e);
             RightThumb_OnDragDelta(sender, e);
-        }
-
-        private void TranslatedChanged(object sender, PropertyChangedEventArgs e)
-        {
-            ApplyFontSize();
         }
 
         private void Window_MouseEnter(object sender, MouseEventArgs e)

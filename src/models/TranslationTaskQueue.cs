@@ -8,6 +8,7 @@ namespace LiveCaptionsTranslator.models
         private readonly object _lock = new object();
         private readonly SemaphoreSlim _completionLock = new(1, 1);
         private readonly List<TranslationTask> tasks;
+        private long _generation;
 
         private (string translatedText, bool isChoke) output;
         public (string translatedText, bool isChoke) Output => output;
@@ -16,6 +17,31 @@ namespace LiveCaptionsTranslator.models
         {
             tasks = new List<TranslationTask>();
             output = (string.Empty, false);
+        }
+
+        public void Reset()
+        {
+            List<CancellationTokenSource>? pendingCts = null;
+            lock (_lock)
+            {
+                _generation++;
+                if (tasks.Count > 0)
+                {
+                    pendingCts = new List<CancellationTokenSource>(tasks.Count);
+                    foreach (var t in tasks)
+                        pendingCts.Add(t.CTS);
+                    tasks.Clear();
+                }
+                output = (string.Empty, false);
+            }
+
+            if (pendingCts != null)
+            {
+                foreach (var cts in pendingCts)
+                {
+                    try { cts.Cancel(); } catch (ObjectDisposedException) { }
+                }
+            }
         }
 
         public void Enqueue(Func<CancellationToken, Task<(string, bool)>> worker, string originalText)
@@ -39,10 +65,7 @@ namespace LiveCaptionsTranslator.models
                         {
                             AppError.NotifyOperator("TranslationTaskQueue.OnTaskCompleted", ex);
                             if (Translator.Caption != null)
-                            {
-                                Translator.Caption.CurrentStatus =
-                                    Translator.LogOnlyFlag ? TranslatorStatus.Paused : TranslatorStatus.Listening;
-                            }
+                                Translator.Caption.CurrentStatus = Translator.ResolveActiveIdleStatus();
                         }
                         return;
                     }
@@ -60,6 +83,7 @@ namespace LiveCaptionsTranslator.models
         private async Task OnTaskCompleted(TranslationTask translationTask)
         {
             List<CancellationTokenSource>? staleCts = null;
+            long capturedGen;
             lock (_lock)
             {
                 var index = tasks.IndexOf(translationTask);
@@ -69,6 +93,7 @@ namespace LiveCaptionsTranslator.models
                     return;
                 }
 
+                capturedGen = _generation;
                 if (index > 0)
                 {
                     staleCts = new List<CancellationTokenSource>(index);
@@ -90,21 +115,31 @@ namespace LiveCaptionsTranslator.models
 
             translationTask.CTS.Dispose();
 
-            output = translationTask.Task.Result;
-            var translatedText = output.Item1;
-
             await _completionLock.WaitAsync();
             try
             {
+                lock (_lock)
+                {
+                    if (_generation != capturedGen)
+                        return;
+                    output = translationTask.Task.Result;
+                }
+                var translatedText = output.Item1;
+
                 // Serialize IsOverwrite + Upsert + SQLite log so rapid completions don't duplicate active rows.
                 bool isOverwrite = await Translator.IsOverwrite(translationTask.OriginalText);
+                lock (_lock)
+                {
+                    if (_generation != capturedGen)
+                        return;
+                }
+
                 bool isFinal = !string.IsNullOrEmpty(translationTask.OriginalText) &&
                                Array.IndexOf(TextUtil.PUNC_EOS, translationTask.OriginalText[^1]) != -1;
                 Translator.Caption?.UpsertSessionEntry(
                     translationTask.OriginalText, translatedText, isOverwrite, isFinal);
                 if (Translator.Caption != null)
-                    Translator.Caption.CurrentStatus =
-                        Translator.LogOnlyFlag ? TranslatorStatus.Paused : TranslatorStatus.Listening;
+                    Translator.Caption.CurrentStatus = Translator.ResolveActiveIdleStatus();
 
                 if (!isOverwrite)
                     await Translator.AddContexts();

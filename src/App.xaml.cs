@@ -126,6 +126,7 @@ namespace LiveCaptionsTranslator
             if (!_ownsInstance)
                 return;
 
+            models.Setting.FlushPendingSave();
             Translator.ShutdownTwoWayPipeline();
 
             if (Translator.Window != null)

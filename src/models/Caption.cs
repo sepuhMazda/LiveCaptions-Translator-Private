@@ -60,6 +60,12 @@ namespace LiveCaptionsTranslator.models
             lock (_contextsLock)
                 Contexts.Clear();
         }
+
+        public void ClearDialogueContext()
+        {
+            lock (_dialogueLock)
+                _recentDialogue.Clear();
+        }
         private readonly List<(SpeakerSide Side, string SourceLang, string TargetLang, string SourceText, string TranslatedText)> _recentDialogue = new();
 
         public SpeakerSide LastSpeakerSide
@@ -82,6 +88,8 @@ namespace LiveCaptionsTranslator.models
             get => displayOriginalCaption;
             set
             {
+                if (string.CompareOrdinal(displayOriginalCaption, value) == 0)
+                    return;
                 displayOriginalCaption = value;
                 OnPropertyChanged("DisplayOriginalCaption");
             }
@@ -91,6 +99,8 @@ namespace LiveCaptionsTranslator.models
             get => displayTranslatedCaption;
             set
             {
+                if (string.CompareOrdinal(displayTranslatedCaption, value) == 0)
+                    return;
                 displayTranslatedCaption = value;
                 OnPropertyChanged("DisplayTranslatedCaption");
             }
@@ -101,6 +111,8 @@ namespace LiveCaptionsTranslator.models
             get => overlayOriginalCaption;
             set
             {
+                if (string.CompareOrdinal(overlayOriginalCaption, value) == 0)
+                    return;
                 overlayOriginalCaption = value;
                 OnPropertyChanged("OverlayOriginalCaption");
             }
@@ -110,6 +122,8 @@ namespace LiveCaptionsTranslator.models
             get => overlayNoticePrefix;
             set
             {
+                if (string.CompareOrdinal(overlayNoticePrefix, value) == 0)
+                    return;
                 overlayNoticePrefix = value;
                 OnPropertyChanged("OverlayNoticePrefix");
             }
@@ -119,6 +133,8 @@ namespace LiveCaptionsTranslator.models
             get => overlayCurrentTranslation;
             set
             {
+                if (string.CompareOrdinal(overlayCurrentTranslation, value) == 0)
+                    return;
                 overlayCurrentTranslation = value;
                 OnPropertyChanged("OverlayCurrentTranslation");
             }
@@ -322,11 +338,14 @@ namespace LiveCaptionsTranslator.models
         {
             OperatorAlertMessage = string.Empty;
             LatestSessionTranslation = string.Empty;
+            TranslatedCaption = string.Empty;
             DisplayOriginalCaption = string.Empty;
             DisplayTranslatedCaption = string.Empty;
+            OverlayOriginalCaption = " ";
+            OverlayNoticePrefix = " ";
+            OverlayCurrentTranslation = " ";
 
-            lock (_dialogueLock)
-                _recentDialogue.Clear();
+            ClearDialogueContext();
 
             RunOnUI(() => SessionFeed.Clear());
         }

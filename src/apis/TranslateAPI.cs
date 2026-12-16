@@ -130,6 +130,10 @@ namespace LiveCaptionsTranslator.apis
             }
         }
 
+        private const string TimeoutErrorMessage =
+            "[ERROR] Translation Failed: The request was canceled due to timeout (> 8 seconds), " +
+            "please use a faster API or check network connection.";
+
         // Per-request HttpRequestMessage avoids racing on shared HttpClient.DefaultRequestHeaders.
         private static async Task<HttpResponseMessage> PostAsync(
             string url, HttpContent content, CancellationToken token, string? authHeader = null)
@@ -140,158 +144,166 @@ namespace LiveCaptionsTranslator.apis
             return await client.SendAsync(request, token);
         }
 
-        public static async Task<string> OpenAI(string text, CancellationToken token = default)
+        private static async Task<string> ExecuteRequestAsync(
+            Func<CancellationToken, Task<HttpResponseMessage>> sendAsync,
+            Func<string, string> parseBody,
+            CancellationToken token,
+            bool includeErrorBody = false)
         {
-            var config = Translator.Setting["OpenAI"] as OpenAIConfig;
-            string language = ResolveTargetLanguage(OpenAIConfig.SupportedLanguages);
-
-            var messages = new List<BaseLLMConfig.Message>
+            HttpResponseMessage response;
+            try
             {
-                new BaseLLMConfig.Message { role = "system", content = BuildSystemPrompt(language) },
-                new BaseLLMConfig.Message { role = "user", content = $"🔤 {text} 🔤" }
+                response = await sendAsync(token);
+            }
+            catch (OperationCanceledException) when (!token.IsCancellationRequested)
+            {
+                return TimeoutErrorMessage;
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                return $"[ERROR] Translation Failed: {ex.Message}";
+            }
+
+            using (response)
+            {
+                string body = await response.Content.ReadAsStringAsync(token);
+                if (!response.IsSuccessStatusCode)
+                {
+                    return includeErrorBody && !string.IsNullOrWhiteSpace(body)
+                        ? $"[ERROR] Translation Failed: HTTP Error - {response.StatusCode}: {body}"
+                        : $"[ERROR] Translation Failed: HTTP Error - {response.StatusCode}";
+                }
+
+                try
+                {
+                    return parseBody(body);
+                }
+                catch (Exception ex)
+                {
+                    return $"[ERROR] Translation Failed: {ex.Message}";
+                }
+            }
+        }
+
+        internal static List<BaseLLMConfig.Message> BuildChatMessages(string text, string resolvedTargetLanguage)
+        {
+            var messages = new List<BaseLLMConfig.Message>(8)
+            {
+                new() { role = "system", content = BuildSystemPrompt(resolvedTargetLanguage) }
             };
 
-            if (ShouldUseLegacyContexts())
+            if (ShouldUseLegacyContexts() && Translator.Caption != null)
             {
                 foreach (var entry in Translator.Caption.AwareContexts)
                 {
                     string translatedText = entry.TranslatedText;
                     if (translatedText.Contains("[ERROR]") || translatedText.Contains("[WARNING]"))
                         continue;
-                    translatedText = RegexPatterns.NoticePrefix().Replace(translatedText, "");
-
-                    messages.InsertRange(1, [
-                        new BaseLLMConfig.Message { role = "user", content = $"🔤 {entry.SourceText} 🔤" },
-                        new BaseLLMConfig.Message { role = "assistant", content = $"{translatedText}" }
-                    ]);
+                    translatedText = RegexPatterns.NoticePrefix().Replace(translatedText, string.Empty);
+                    messages.Add(new BaseLLMConfig.Message { role = "user", content = $"🔤 {entry.SourceText} 🔤" });
+                    messages.Add(new BaseLLMConfig.Message { role = "assistant", content = translatedText });
                 }
             }
 
+            messages.Add(new BaseLLMConfig.Message { role = "user", content = $"🔤 {text} 🔤" });
+            return messages;
+        }
+
+        private static string ExtractChatChoicesContent(string responseJson)
+        {
+            using var doc = JsonDocument.Parse(responseJson);
+            if (doc.RootElement.TryGetProperty("choices", out var choices) &&
+                choices.ValueKind == JsonValueKind.Array &&
+                choices.GetArrayLength() > 0 &&
+                choices[0].TryGetProperty("message", out var msg) &&
+                msg.TryGetProperty("content", out var contentProp) &&
+                contentProp.ValueKind == JsonValueKind.String)
+            {
+                return RegexPatterns.ModelThinking().Replace(contentProp.GetString() ?? string.Empty, string.Empty);
+            }
+            return "[ERROR] Translation Failed: Unexpected LLM response format";
+        }
+
+        public static Task<string> OpenAI(string text, CancellationToken token = default)
+        {
+            var config = Translator.Setting["OpenAI"] as OpenAIConfig ?? new OpenAIConfig();
+            string language = ResolveTargetLanguage(OpenAIConfig.SupportedLanguages);
+            var messages = BuildChatMessages(text, language);
             string authHeader = $"Bearer {config.ApiKey}";
             string apiUrl = TextUtil.NormalizeUrl(config.ApiUrl);
 
-            HttpResponseMessage response;
-            try
-            {
-                while (true)
+            return ExecuteRequestAsync(
+                async ct =>
                 {
-                    var requestData = LLMRequestDataFactory.Create(openai_fallback_index,
-                        config.ModelName, messages, config.Temperature);
-                    string jsonContent = JsonSerializer.Serialize(requestData, requestData.GetType());
-                    using var content = new StringContent(jsonContent, Encoding.UTF8, "application/json");
-
-                    response = await PostAsync(apiUrl, content, token, authHeader);
-                    if (response.StatusCode != HttpStatusCode.BadRequest &&
-                        response.StatusCode != HttpStatusCode.UnprocessableEntity)
-                        break;
-                    response.Dispose();
-                    Thread.Sleep(15);
-
-                    openai_fallback_index++;
-                    if (openai_fallback_index >= LLMRequestDataFactory.FallbackCount)
+                    while (true)
                     {
-                        openai_fallback_index = 0;
-                        break;
-                    }
-                }
-            }
-            catch (OperationCanceledException ex)
-            {
-                if (ex.Message.StartsWith("The request"))
-                    return $"[ERROR] Translation Failed: The request was canceled due to timeout (> 8 seconds), " +
-                           $"please use a faster API or check network connection.";
-                throw;
-            }
-            catch (Exception ex)
-            {
-                return $"[ERROR] Translation Failed: {ex.Message}";
-            }
+                        var requestData = LLMRequestDataFactory.Create(
+                            openai_fallback_index, config.ModelName, messages, config.Temperature);
+                        string jsonContent = JsonSerializer.Serialize(requestData, requestData.GetType());
+                        using var content = new StringContent(jsonContent, Encoding.UTF8, "application/json");
 
-            using var _responseGuard = response;
-            if (response.IsSuccessStatusCode)
-            {
-                string responseString = await response.Content.ReadAsStringAsync();
-                var responseObj = JsonSerializer.Deserialize<OpenAIConfig.Response>(responseString);
-                var output = responseObj.choices[0].message.content;
-                return RegexPatterns.ModelThinking().Replace(output, "");
-            }
-            else
-                return $"[ERROR] Translation Failed: HTTP Error - {response.StatusCode}";
+                        var response = await PostAsync(apiUrl, content, ct, authHeader);
+                        if (response.StatusCode is not (HttpStatusCode.BadRequest or HttpStatusCode.UnprocessableEntity))
+                            return response;
+
+                        openai_fallback_index++;
+                        if (openai_fallback_index >= LLMRequestDataFactory.FallbackCount)
+                        {
+                            openai_fallback_index = 0;
+                            return response;
+                        }
+
+                        response.Dispose();
+                        await Task.Delay(15, ct);
+                    }
+                },
+                ExtractChatChoicesContent,
+                token);
         }
 
-        public static async Task<string> Ollama(string text, CancellationToken token = default)
+        public static Task<string> Ollama(string text, CancellationToken token = default)
         {
-            var config = Translator.Setting["Ollama"] as OllamaConfig;
+            var config = Translator.Setting["Ollama"] as OllamaConfig ?? new OllamaConfig();
             string language = ResolveTargetLanguage(OllamaConfig.SupportedLanguages);
             string apiUrl = TextUtil.NormalizeUrl(config.ApiUrl + "/api/chat");
+            var messages = BuildChatMessages(text, language);
 
-            var messages = new List<BaseLLMConfig.Message>
+            var requestData = new OllamaRequestData(config.ModelName, messages, config.Temperature)
             {
-                new BaseLLMConfig.Message { role = "system", content = BuildSystemPrompt(language) },
-                new BaseLLMConfig.Message { role = "user", content = $"🔤 {text} 🔤" }
+                keep_alive = config.keep_alive
             };
+            string jsonContent = JsonSerializer.Serialize(requestData);
 
-            if (ShouldUseLegacyContexts())
-            {
-                foreach (var entry in Translator.Caption.AwareContexts)
+            return ExecuteRequestAsync(
+                async ct =>
                 {
-                    string translatedText = entry.TranslatedText;
-                    if (translatedText.Contains("[ERROR]") || translatedText.Contains("[WARNING]"))
-                        continue;
-                    translatedText = RegexPatterns.NoticePrefix().Replace(translatedText, "");
-
-                    messages.InsertRange(1, [
-                        new BaseLLMConfig.Message { role = "user", content = $"🔤 {entry.SourceText} 🔤" },
-                        new BaseLLMConfig.Message { role = "assistant", content = $"{translatedText}" }
-                    ]);
-                }
-            }
-
-            var requestData = LLMRequestDataFactory.Create("Ollama", config.ModelName, messages, config.Temperature);
-            requestData.keep_alive = config.keep_alive;
-            string jsonContent = JsonSerializer.Serialize(requestData, requestData.GetType());
-            using var content = new StringContent(jsonContent, Encoding.UTF8, "application/json");
-
-            HttpResponseMessage response;
-            try
-            {
-                response = await PostAsync(apiUrl, content, token);
-            }
-            catch (OperationCanceledException ex)
-            {
-                if (ex.Message.StartsWith("The request"))
-                    return $"[ERROR] Translation Failed: The request was canceled due to timeout (> 8 seconds), " +
-                           $"please use a faster API or check network connection.";
-                throw;
-            }
-            catch (Exception ex)
-            {
-                return $"[ERROR] Translation Failed: {ex.Message}";
-            }
-
-            using var _responseGuard = response;
-            if (response.IsSuccessStatusCode)
-            {
-                string responseString = await response.Content.ReadAsStringAsync();
-                var responseObj = JsonSerializer.Deserialize<OllamaConfig.Response>(responseString);
-                var output = responseObj.message.content;
-                return RegexPatterns.ModelThinking().Replace(output, "");
-            }
-            else
-                return $"[ERROR] Translation Failed: HTTP Error - {response.StatusCode}";
+                    using var content = new StringContent(jsonContent, Encoding.UTF8, "application/json");
+                    return await PostAsync(apiUrl, content, ct);
+                },
+                body =>
+                {
+                    var responseObj = JsonSerializer.Deserialize<OllamaConfig.Response>(body);
+                    string? output = responseObj?.message?.content;
+                    return output != null
+                        ? RegexPatterns.ModelThinking().Replace(output, string.Empty)
+                        : "[ERROR] Translation Failed: Unexpected Ollama response format";
+                },
+                token);
         }
 
-        public static async Task<string> LMStudio(string text, CancellationToken token = default)
+        public static Task<string> LMStudio(string text, CancellationToken token = default)
         {
-            var config = Translator.Setting["LMStudio"] as LMStudioConfig;
+            var config = Translator.Setting["LMStudio"] as LMStudioConfig ?? new LMStudioConfig();
             string language = ResolveTargetLanguage(LMStudioConfig.SupportedLanguages);
             string apiUrl = TextUtil.NormalizeUrl(config.ApiUrl) + "/chat";
-
             string systemPrompt = BuildSystemPrompt(language);
 
-            // Build input with optional context
             string input = $"🔤 {text} 🔤";
-            if (ShouldUseLegacyContexts())
+            if (ShouldUseLegacyContexts() && Translator.Caption != null)
             {
                 var contextLines = new List<string>();
                 foreach (var entry in Translator.Caption.AwareContexts)
@@ -299,300 +311,167 @@ namespace LiveCaptionsTranslator.apis
                     string translatedText = entry.TranslatedText;
                     if (translatedText.Contains("[ERROR]") || translatedText.Contains("[WARNING]"))
                         continue;
-                    translatedText = RegexPatterns.NoticePrefix().Replace(translatedText, "");
+                    translatedText = RegexPatterns.NoticePrefix().Replace(translatedText, string.Empty);
                     contextLines.Add($"🔤 {entry.SourceText} 🔤 → {translatedText}");
                 }
                 if (contextLines.Count > 0)
                     input = string.Join("\n", contextLines) + "\n" + input;
             }
 
-            var requestData = new
+            string jsonContent = JsonSerializer.Serialize(new
             {
                 model = config.ModelName,
                 system_prompt = systemPrompt,
                 input = input,
                 temperature = config.Temperature
-            };
+            });
 
-            string jsonContent = JsonSerializer.Serialize(requestData);
-            using var content = new StringContent(jsonContent, Encoding.UTF8, "application/json");
-
-            HttpResponseMessage response;
-            try
-            {
-                response = await PostAsync(apiUrl, content, token);
-            }
-            catch (OperationCanceledException ex)
-            {
-                if (ex.Message.StartsWith("The request"))
-                    return $"[ERROR] Translation Failed: The request was canceled due to timeout (> 8 seconds), " +
-                           $"please use a faster API or check network connection.";
-                throw;
-            }
-            catch (Exception ex)
-            {
-                return $"[ERROR] Translation Failed: {ex.Message}";
-            }
-
-            using var _responseGuard = response;
-            if (response.IsSuccessStatusCode)
-            {
-                string responseString = await response.Content.ReadAsStringAsync();
-                using var doc = JsonDocument.Parse(responseString);
-                var root = doc.RootElement;
-
-                // LMStudio native /api/v1/chat response:
-                // { "output": [ { "type": "message", "content": "..." }, ... ] }
-                if (root.TryGetProperty("output", out var outputArray) &&
-                    outputArray.ValueKind == JsonValueKind.Array)
+            return ExecuteRequestAsync(
+                async ct =>
                 {
-                    foreach (var item in outputArray.EnumerateArray())
+                    using var content = new StringContent(jsonContent, Encoding.UTF8, "application/json");
+                    return await PostAsync(apiUrl, content, ct);
+                },
+                body =>
+                {
+                    using var doc = JsonDocument.Parse(body);
+                    if (doc.RootElement.TryGetProperty("output", out var outputArray) &&
+                        outputArray.ValueKind == JsonValueKind.Array)
                     {
-                        if (item.TryGetProperty("type", out var typeProp) &&
-                            typeProp.GetString() == "message" &&
-                            item.TryGetProperty("content", out var contentProp))
+                        foreach (var item in outputArray.EnumerateArray())
                         {
-                            return RegexPatterns.ModelThinking().Replace(contentProp.GetString() ?? "", "");
+                            if (item.TryGetProperty("type", out var typeProp) &&
+                                typeProp.GetString() == "message" &&
+                                item.TryGetProperty("content", out var contentProp))
+                            {
+                                return RegexPatterns.ModelThinking().Replace(contentProp.GetString() ?? string.Empty, string.Empty);
+                            }
                         }
                     }
-                }
-
-                return "[ERROR] Translation Failed: Unexpected response format";
-            }
-            else
-            {
-                string body = await response.Content.ReadAsStringAsync();
-                return $"[ERROR] Translation Failed: HTTP Error - {response.StatusCode}: {body}";
-            }
+                    return "[ERROR] Translation Failed: Unexpected response format";
+                },
+                token,
+                includeErrorBody: true);
         }
 
-        public static async Task<string> OpenRouter(string text, CancellationToken token = default)
+        public static Task<string> OpenRouter(string text, CancellationToken token = default)
         {
             var config = Translator.Setting["OpenRouter"] as OpenRouterConfig;
             string language = ResolveTargetLanguage(OpenRouterConfig.SupportedLanguages);
             string apiUrl = TextUtil.NormalizeUrl(string.IsNullOrWhiteSpace(config?.ApiUrl)
                 ? OpenRouterConfig.DefaultApiUrl
                 : config.ApiUrl);
+            var messages = BuildChatMessages(text, language);
+            var requestData = new OpenRouterRequestData(config?.ModelName ?? string.Empty, messages, config?.Temperature ?? 1.0);
+            string jsonContent = JsonSerializer.Serialize(requestData);
+            string authHeader = $"Bearer {config?.ApiKey}";
 
-            var messages = new List<BaseLLMConfig.Message>
-            {
-                new BaseLLMConfig.Message { role = "system", content = BuildSystemPrompt(language) },
-                new BaseLLMConfig.Message { role = "user", content = $"🔤 {text} 🔤" }
-            };
-
-            if (ShouldUseLegacyContexts())
-            {
-                foreach (var entry in Translator.Caption.AwareContexts)
+            return ExecuteRequestAsync(
+                async ct =>
                 {
-                    string translatedText = entry.TranslatedText;
-                    if (translatedText.Contains("[ERROR]") || translatedText.Contains("[WARNING]"))
-                        continue;
-                    translatedText = RegexPatterns.NoticePrefix().Replace(translatedText, "");
-
-                    messages.InsertRange(1, [
-                        new BaseLLMConfig.Message { role = "user", content = $"🔤 {entry.SourceText} 🔤" },
-                        new BaseLLMConfig.Message { role = "assistant", content = $"{translatedText}" }
-                    ]);
-                }
-            }
-
-            var requestData = LLMRequestDataFactory.Create("OpenRouter", config.ModelName, messages, config.Temperature);
-
-            string jsonContent = JsonSerializer.Serialize(requestData, requestData.GetType());
-            using var content = new StringContent(jsonContent, Encoding.UTF8, "application/json");
-
-            HttpResponseMessage response;
-            try
-            {
-                response = await PostAsync(apiUrl, content, token, $"Bearer {config?.ApiKey}");
-            }
-            catch (OperationCanceledException ex)
-            {
-                if (ex.Message.StartsWith("The request"))
-                    return $"[ERROR] Translation Failed: The request was canceled due to timeout (> 8 seconds), " +
-                           $"please use a faster API or check network connection.";
-                throw;
-            }
-            catch (Exception ex)
-            {
-                return $"[ERROR] Translation Failed: {ex.Message}";
-            }
-
-            using var _responseGuard = response;
-            if (response.IsSuccessStatusCode)
-            {
-                var responseContent = await response.Content.ReadAsStringAsync();
-                var jsonResponse = JsonSerializer.Deserialize<JsonElement>(responseContent);
-                var output = jsonResponse.GetProperty("choices")[0]
-                                         .GetProperty("message")
-                                         .GetProperty("content")
-                                         .GetString() ?? string.Empty;
-                return RegexPatterns.ModelThinking().Replace(output, "");
-            }
-            else
-                return $"[ERROR] Translation Failed: HTTP Error - {response.StatusCode}";
+                    using var content = new StringContent(jsonContent, Encoding.UTF8, "application/json");
+                    return await PostAsync(apiUrl, content, ct, authHeader);
+                },
+                ExtractChatChoicesContent,
+                token);
         }
 
-        public static async Task<string> Google(string text, CancellationToken token = default)
+        public static Task<string> Google(string text, CancellationToken token = default)
         {
             string language = ResolveTargetLanguage();
             string sourceLanguage = ResolveSourceLanguage("auto");
+            string url = $"https://clients5.google.com/translate_a/t?" +
+                         $"client=dict-chrome-ex&sl={Uri.EscapeDataString(sourceLanguage)}&" +
+                         $"tl={Uri.EscapeDataString(language)}&" +
+                         $"q={Uri.EscapeDataString(text)}";
 
-            string encodedText = Uri.EscapeDataString(text);
-            var url = $"https://clients5.google.com/translate_a/t?" +
-                      $"client=dict-chrome-ex&sl={Uri.EscapeDataString(sourceLanguage)}&" +
-                      $"tl={Uri.EscapeDataString(language)}&" +
-                      $"q={encodedText}";
-
-            HttpResponseMessage response;
-            try
-            {
-                response = await client.GetAsync(url, token);
-            }
-            catch (OperationCanceledException ex)
-            {
-                if (ex.Message.StartsWith("The request"))
-                    return $"[ERROR] Translation Failed: The request was canceled due to timeout (> 8 seconds), " +
-                           $"please use a faster API or check network connection.";
-                throw;
-            }
-            catch (Exception ex)
-            {
-                return $"[ERROR] Translation Failed: {ex.Message}";
-            }
-
-            using var _responseGuard = response;
-            if (response.IsSuccessStatusCode)
-            {
-                string responseString = await response.Content.ReadAsStringAsync();
-                using var doc = JsonDocument.Parse(responseString);
-                var root = doc.RootElement;
-                if (root.ValueKind == JsonValueKind.Array && root.GetArrayLength() > 0)
+            return ExecuteRequestAsync(
+                ct => client.GetAsync(url, ct),
+                body =>
                 {
-                    var first = root[0];
-                    if (first.ValueKind == JsonValueKind.String)
-                        return first.GetString() ?? string.Empty;
-                    if (first.ValueKind == JsonValueKind.Array && first.GetArrayLength() > 0 &&
-                        first[0].ValueKind == JsonValueKind.String)
-                        return first[0].GetString() ?? string.Empty;
-                }
-                return "[ERROR] Translation Failed: Unexpected Google response format";
-            }
-            else
-                return $"[ERROR] Translation Failed: HTTP Error - {response.StatusCode}";
+                    using var doc = JsonDocument.Parse(body);
+                    var root = doc.RootElement;
+                    if (root.ValueKind == JsonValueKind.Array && root.GetArrayLength() > 0)
+                    {
+                        var first = root[0];
+                        if (first.ValueKind == JsonValueKind.String)
+                            return first.GetString() ?? string.Empty;
+                        if (first.ValueKind == JsonValueKind.Array && first.GetArrayLength() > 0 &&
+                            first[0].ValueKind == JsonValueKind.String)
+                            return first[0].GetString() ?? string.Empty;
+                    }
+                    return "[ERROR] Translation Failed: Unexpected Google response format";
+                },
+                token);
         }
 
-        public static async Task<string> Google2(string text, CancellationToken token = default)
+        public static Task<string> Google2(string text, CancellationToken token = default)
         {
             var config = Translator.Setting["Google2"] as Google2Config;
             string apiKey = string.IsNullOrWhiteSpace(config?.ApiKey) ? Google2Config.DefaultApiKey : config.ApiKey;
             string baseUrl = string.IsNullOrWhiteSpace(config?.ApiUrl) ? Google2Config.DefaultApiUrl : config.ApiUrl.Trim();
             string language = ResolveTargetLanguage();
-            string strategy = "2";
-
-            string encodedText = Uri.EscapeDataString(text);
             string url = $"{baseUrl}?" +
                          $"language={Uri.EscapeDataString(language)}&" +
                          $"key={Uri.EscapeDataString(apiKey)}&" +
-                         $"term={encodedText}&" +
-                         $"strategy={strategy}";
+                         $"term={Uri.EscapeDataString(text)}&" +
+                         $"strategy=2";
 
-            using var request = new HttpRequestMessage(HttpMethod.Get, url);
-            request.Headers.Add("x-referer", "chrome-extension://mgijmajocgfcbeboacabfgobmjgjcoja");
-
-            HttpResponseMessage response;
-            try
-            {
-                response = await client.SendAsync(request, token);
-            }
-            catch (OperationCanceledException ex)
-            {
-                if (ex.Message.StartsWith("The request"))
-                    return $"[ERROR] Translation Failed: The request was canceled due to timeout (> 8 seconds), " +
-                           $"please use a faster API or check network connection.";
-                throw;
-            }
-            catch (Exception ex)
-            {
-                return $"[ERROR] Translation Failed: {ex.Message}";
-            }
-
-            using var _responseGuard = response;
-            if (response.IsSuccessStatusCode)
-            {
-                string responseBody = await response.Content.ReadAsStringAsync();
-
-                using var jsonDoc = JsonDocument.Parse(responseBody);
-                var root = jsonDoc.RootElement;
-
-                if (root.TryGetProperty("translateResponse", out JsonElement translateResponse))
+            return ExecuteRequestAsync(
+                async ct =>
                 {
-                    string translatedText = translateResponse.GetProperty("translateText").GetString();
-                    return translatedText;
-                }
-                else
+                    using var request = new HttpRequestMessage(HttpMethod.Get, url);
+                    request.Headers.Add("x-referer", "chrome-extension://mgijmajocgfcbeboacabfgobmjgjcoja");
+                    return await client.SendAsync(request, ct);
+                },
+                body =>
+                {
+                    using var jsonDoc = JsonDocument.Parse(body);
+                    if (jsonDoc.RootElement.TryGetProperty("translateResponse", out var translateResponse) &&
+                        translateResponse.TryGetProperty("translateText", out var textProp) &&
+                        textProp.ValueKind == JsonValueKind.String)
+                    {
+                        return textProp.GetString() ?? string.Empty;
+                    }
                     return "[ERROR] Translation Failed: Unexpected API response format";
-            }
-            else
-                return $"[ERROR] Translation Failed: HTTP Error - {response.StatusCode}";
+                },
+                token);
         }
 
-        public static async Task<string> DeepL(string text, CancellationToken token = default)
+        public static Task<string> DeepL(string text, CancellationToken token = default)
         {
             var config = Translator.Setting["DeepL"] as DeepLConfig;
             string language = ResolveTargetLanguage(DeepLConfig.SupportedLanguages);
-            string apiUrl = TextUtil.NormalizeUrl(config.ApiUrl);
+            string apiUrl = TextUtil.NormalizeUrl(config?.ApiUrl ?? string.Empty);
+            string jsonContent = JsonSerializer.Serialize(new { text = new[] { text }, target_lang = language });
+            string authHeader = $"DeepL-Auth-Key {config?.ApiKey}";
 
-            var requestData = new
-            {
-                text = new[] { text },
-                target_lang = language
-            };
-
-            string jsonContent = JsonSerializer.Serialize(requestData);
-            using var content = new StringContent(jsonContent, Encoding.UTF8, "application/json");
-
-            HttpResponseMessage response;
-            try
-            {
-                response = await PostAsync(apiUrl, content, token, $"DeepL-Auth-Key {config?.ApiKey}");
-            }
-            catch (OperationCanceledException ex)
-            {
-                if (ex.Message.StartsWith("The request"))
-                    return $"[ERROR] Translation Failed: The request was canceled due to timeout (> 8 seconds), " +
-                           $"please use a faster API or check network connection.";
-                throw;
-            }
-            catch (Exception ex)
-            {
-                return $"[ERROR] Translation Failed: {ex.Message}";
-            }
-
-            using var _responseGuard = response;
-            if (response.IsSuccessStatusCode)
-            {
-                string responseString = await response.Content.ReadAsStringAsync();
-                using var doc = JsonDocument.Parse(responseString);
-
-                if (doc.RootElement.TryGetProperty("translations", out var translations) &&
-                    translations.ValueKind == JsonValueKind.Array && translations.GetArrayLength() > 0)
+            return ExecuteRequestAsync(
+                async ct =>
                 {
-                    return translations[0].GetProperty("text").GetString();
-                }
-                return "[ERROR] Translation Failed: No valid feedback";
-            }
-            else
-                return $"[ERROR] Translation Failed: HTTP Error - {response.StatusCode}";
+                    using var content = new StringContent(jsonContent, Encoding.UTF8, "application/json");
+                    return await PostAsync(apiUrl, content, ct, authHeader);
+                },
+                body =>
+                {
+                    using var doc = JsonDocument.Parse(body);
+                    if (doc.RootElement.TryGetProperty("translations", out var translations) &&
+                        translations.ValueKind == JsonValueKind.Array &&
+                        translations.GetArrayLength() > 0 &&
+                        translations[0].TryGetProperty("text", out var textProp))
+                    {
+                        return textProp.GetString() ?? string.Empty;
+                    }
+                    return "[ERROR] Translation Failed: No valid feedback";
+                },
+                token);
         }
 
-
-        public static async Task<string> Youdao(string text, CancellationToken token = default)
+        public static Task<string> Youdao(string text, CancellationToken token = default)
         {
-            var config = Translator.Setting["Youdao"] as YoudaoConfig;
+            var config = Translator.Setting["Youdao"] as YoudaoConfig ?? new YoudaoConfig();
             string language = ResolveTargetLanguage(YoudaoConfig.SupportedLanguages);
             string sourceLanguage = ResolveSourceLanguage("auto", YoudaoConfig.SupportedLanguages);
-
             string salt = DateTime.Now.Millisecond.ToString();
             string sign = Convert.ToHexString(
                 MD5.HashData(Encoding.UTF8.GetBytes($"{config.AppKey}{text}{salt}{config.AppSecret}"))).ToLowerInvariant();
@@ -607,93 +486,49 @@ namespace LiveCaptionsTranslator.apis
                 ["sign"] = sign
             };
 
-            using var content = new FormUrlEncodedContent(parameters);
-
-            HttpResponseMessage response;
-            try
-            {
-                response = await PostAsync(config.ApiUrl, content, token);
-            }
-            catch (OperationCanceledException ex)
-            {
-                if (ex.Message.StartsWith("The request"))
-                    return $"[ERROR] Translation Failed: The request was canceled due to timeout (> 8 seconds), " +
-                           $"please use a faster API or check network connection.";
-                throw;
-            }
-            catch (Exception ex)
-            {
-                return $"[ERROR] Translation Failed: {ex.Message}";
-            }
-
-            using var _responseGuard = response;
-            if (response.IsSuccessStatusCode)
-            {
-                string responseString = await response.Content.ReadAsStringAsync();
-                var responseObj = JsonSerializer.Deserialize<YoudaoConfig.TranslationResult>(responseString);
-
-                if (responseObj.errorCode != "0")
-                    return $"[ERROR] Translation Failed: Youdao Error - {responseObj.errorCode}";
-
-                return responseObj.translation?.FirstOrDefault() ?? "[ERROR] Translation Failed: No content";
-            }
-            else
-            {
-                return $"[ERROR] Translation Failed: HTTP Error - {response.StatusCode}";
-            }
+            return ExecuteRequestAsync(
+                async ct =>
+                {
+                    using var content = new FormUrlEncodedContent(parameters);
+                    return await PostAsync(config.ApiUrl, content, ct);
+                },
+                body =>
+                {
+                    var responseObj = JsonSerializer.Deserialize<YoudaoConfig.TranslationResult>(body);
+                    if (responseObj == null)
+                        return "[ERROR] Translation Failed: Empty Youdao response";
+                    if (responseObj.errorCode != "0")
+                        return $"[ERROR] Translation Failed: Youdao Error - {responseObj.errorCode}";
+                    return responseObj.translation?.FirstOrDefault() ?? "[ERROR] Translation Failed: No content";
+                },
+                token);
         }
 
-        public static async Task<string> MTranServer(string text, CancellationToken token = default)
+        public static Task<string> MTranServer(string text, CancellationToken token = default)
         {
-            var config = Translator.Setting["MTranServer"] as MTranServerConfig;
+            var config = Translator.Setting["MTranServer"] as MTranServerConfig ?? new MTranServerConfig();
             string targetLanguage = ResolveTargetLanguage(MTranServerConfig.SupportedLanguages);
             string sourceLanguage = ResolveSourceLanguage(config.SourceLanguage, MTranServerConfig.SupportedLanguages);
             string apiUrl = TextUtil.NormalizeUrl(config.ApiUrl);
+            string jsonContent = JsonSerializer.Serialize(new { text = text, to = targetLanguage, from = sourceLanguage });
+            string authHeader = $"Bearer {config.ApiKey}";
 
-            var requestData = new
-            {
-                text = text,
-                to = targetLanguage,
-                from = sourceLanguage
-            };
-
-            string jsonContent = JsonSerializer.Serialize(requestData);
-            using var content = new StringContent(jsonContent, Encoding.UTF8, "application/json");
-
-            HttpResponseMessage response;
-            try
-            {
-                response = await PostAsync(apiUrl, content, token, $"Bearer {config?.ApiKey}");
-            }
-            catch (OperationCanceledException ex)
-            {
-                if (ex.Message.StartsWith("The request"))
-                    return $"[ERROR] Translation Failed: The request was canceled due to timeout (> 8 seconds), " +
-                           $"please use a faster API or check network connection.";
-                throw;
-            }
-            catch (Exception ex)
-            {
-                return $"[ERROR] Translation Failed: {ex.Message}";
-            }
-
-            using var _responseGuard = response;
-            if (response.IsSuccessStatusCode)
-            {
-                string responseString = await response.Content.ReadAsStringAsync();
-                var responseObj = JsonSerializer.Deserialize<MTranServerConfig.Response>(responseString);
-                return responseObj.result;
-            }
-            else
-                return $"[ERROR] Translation Failed: HTTP Error - {response.StatusCode}";
+            return ExecuteRequestAsync(
+                async ct =>
+                {
+                    using var content = new StringContent(jsonContent, Encoding.UTF8, "application/json");
+                    return await PostAsync(apiUrl, content, ct, authHeader);
+                },
+                body => JsonSerializer.Deserialize<MTranServerConfig.Response>(body)?.result
+                        ?? "[ERROR] Translation Failed: Empty MTranServer response",
+                token);
         }
 
-        public static async Task<string> Baidu(string text, CancellationToken token = default)
+        public static Task<string> Baidu(string text, CancellationToken token = default)
         {
-            var config = Translator.Setting["Baidu"] as BaiduConfig;
+            var config = Translator.Setting["Baidu"] as BaiduConfig ?? new BaiduConfig();
             string language = ResolveTargetLanguage(BaiduConfig.SupportedLanguages);
             string sourceLanguage = ResolveSourceLanguage("auto", BaiduConfig.SupportedLanguages);
-
             string salt = DateTime.Now.Millisecond.ToString();
             string sign = Convert.ToHexString(
                 MD5.HashData(Encoding.UTF8.GetBytes($"{config.AppId}{text}{salt}{config.AppSecret}"))).ToLowerInvariant();
@@ -708,87 +543,48 @@ namespace LiveCaptionsTranslator.apis
                 ["sign"] = sign
             };
 
-            using var content = new FormUrlEncodedContent(parameters);
-
-            HttpResponseMessage response;
-            try
-            {
-                response = await PostAsync(config.ApiUrl, content, token);
-            }
-            catch (OperationCanceledException ex)
-            {
-                if (ex.Message.StartsWith("The request"))
-                    return $"[ERROR] Translation Failed: The request was canceled due to timeout (> 8 seconds), " +
-                           $"please use a faster API or check network connection.";
-                throw;
-            }
-            catch (Exception ex)
-            {
-                return $"[ERROR] Translation Failed: {ex.Message}";
-            }
-
-            using var _responseGuard = response;
-            if (response.IsSuccessStatusCode)
-            {
-                string responseString = await response.Content.ReadAsStringAsync();
-                var responseObj = JsonSerializer.Deserialize<BaiduConfig.TranslationResult>(responseString);
-
-                if (responseObj.error_code is not null && responseObj.error_code != "0")
-                    return $"[ERROR] Translation Failed: Baidu Error - {responseObj.error_code}";
-
-                return responseObj.trans_result?.FirstOrDefault()?.dst ?? "[ERROR] Translation Failed: No content";
-            }
-            else
-            {
-                return $"[ERROR] Translation Failed: HTTP Error - {response.StatusCode}";
-            }
+            return ExecuteRequestAsync(
+                async ct =>
+                {
+                    using var content = new FormUrlEncodedContent(parameters);
+                    return await PostAsync(config.ApiUrl, content, ct);
+                },
+                body =>
+                {
+                    var responseObj = JsonSerializer.Deserialize<BaiduConfig.TranslationResult>(body);
+                    if (responseObj == null)
+                        return "[ERROR] Translation Failed: Empty Baidu response";
+                    if (responseObj.error_code is not null && responseObj.error_code != "0")
+                        return $"[ERROR] Translation Failed: Baidu Error - {responseObj.error_code}";
+                    return responseObj.trans_result?.FirstOrDefault()?.dst ?? "[ERROR] Translation Failed: No content";
+                },
+                token);
         }
 
-        public static async Task<string> LibreTranslate(string text, CancellationToken token = default)
+        public static Task<string> LibreTranslate(string text, CancellationToken token = default)
         {
             var config = Translator.Setting["LibreTranslate"] as LibreTranslateConfig;
             string targetLanguage = ResolveTargetLanguage(LibreTranslateConfig.SupportedLanguages);
             string sourceLanguage = ResolveSourceLanguage("auto", LibreTranslateConfig.SupportedLanguages);
-            string apiUrl = TextUtil.NormalizeUrl(config.ApiUrl);
-
-            var requestData = new
+            string apiUrl = TextUtil.NormalizeUrl(config?.ApiUrl ?? string.Empty);
+            string jsonContent = JsonSerializer.Serialize(new
             {
                 q = text,
                 target = targetLanguage,
                 source = sourceLanguage,
                 format = "text",
                 api_key = config?.ApiKey
-            };
+            });
 
-            string jsonContent = JsonSerializer.Serialize(requestData);
-            using var content = new StringContent(jsonContent, Encoding.UTF8, "application/json");
-
-            HttpResponseMessage response;
-            try
-            {
-                response = await PostAsync(apiUrl, content, token);
-            }
-            catch (OperationCanceledException ex)
-            {
-                if (ex.Message.StartsWith("The request"))
-                    return $"[ERROR] Translation Failed: The request was canceled due to timeout (> 8 seconds), " +
-                           $"please use a faster API or check network connection.";
-                throw;
-            }
-            catch (Exception ex)
-            {
-                return $"[ERROR] Translation Failed: {ex.Message}";
-            }
-
-            using var _responseGuard = response;
-            if (response.IsSuccessStatusCode)
-            {
-                string responseString = await response.Content.ReadAsStringAsync();
-                var responseObj = JsonSerializer.Deserialize<LibreTranslateConfig.Response>(responseString);
-                return responseObj.translatedText;
-            }
-            else
-                return $"[ERROR] Translation Failed: HTTP Error - {response.StatusCode}";
+            return ExecuteRequestAsync(
+                async ct =>
+                {
+                    using var content = new StringContent(jsonContent, Encoding.UTF8, "application/json");
+                    return await PostAsync(apiUrl, content, ct);
+                },
+                body => JsonSerializer.Deserialize<LibreTranslateConfig.Response>(body)?.translatedText
+                        ?? "[ERROR] Translation Failed: Empty LibreTranslate response",
+                token);
         }
     }
 
