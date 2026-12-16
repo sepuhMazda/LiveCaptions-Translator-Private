@@ -383,7 +383,7 @@ namespace LiveCaptionsTranslator
                     twoWay.EngineProvider = TwoWayEngineProvider.LocalWhisper;
                 }
 
-                if (!LocalWhisperManager.GetStatus(twoWay).IsReady)
+                if (!LocalWhisperManager.GetStatus(twoWay, includeTotalBytes: false).IsReady)
                 {
                     bool downloaded = await RunFriendlyTwoWaySetupDialogAsync(twoWay);
                     if (!downloaded)

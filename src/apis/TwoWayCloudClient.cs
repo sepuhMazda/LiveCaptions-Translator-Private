@@ -33,7 +33,7 @@ namespace LiveCaptionsTranslator.apis
             if (string.IsNullOrWhiteSpace(setting.GeminiApiKey))
                 throw new InvalidOperationException("Gemini API key is not configured (Power User Mode).");
 
-            string baseUrl = ValidateHttpUrl(setting.GeminiApiBaseUrl, nameof(setting.GeminiApiBaseUrl)).TrimEnd('/');
+            string baseUrl = LocalWhisperManager.ValidateHttpUrl(setting.GeminiApiBaseUrl, nameof(setting.GeminiApiBaseUrl)).TrimEnd('/');
             string model = NormalizeGeminiModelId(setting.GeminiModel);
             string url = $"{baseUrl}/models/{Uri.EscapeDataString(model)}:generateContent";
 
@@ -89,7 +89,7 @@ namespace LiveCaptionsTranslator.apis
             if (string.IsNullOrWhiteSpace(setting.SttApiKey))
                 throw new InvalidOperationException("STT API key is not configured (Power User Mode).");
 
-            string url = ValidateHttpUrl(setting.SttApiUrl, nameof(setting.SttApiUrl));
+            string url = LocalWhisperManager.ValidateHttpUrl(setting.SttApiUrl, nameof(setting.SttApiUrl));
             string model = string.IsNullOrWhiteSpace(setting.SttModel)
                 ? TwoWaySetting.DefaultSttModel
                 : setting.SttModel.Trim();
@@ -116,7 +116,7 @@ namespace LiveCaptionsTranslator.apis
             if (string.IsNullOrWhiteSpace(setting.GeminiApiKey))
                 throw new InvalidOperationException("Gemini API key is required to fetch models.");
 
-            string baseUrl = ValidateHttpUrl(setting.GeminiApiBaseUrl, nameof(setting.GeminiApiBaseUrl)).TrimEnd('/');
+            string baseUrl = LocalWhisperManager.ValidateHttpUrl(setting.GeminiApiBaseUrl, nameof(setting.GeminiApiBaseUrl)).TrimEnd('/');
             string url = $"{baseUrl}/models";
 
             using var request = new HttpRequestMessage(HttpMethod.Get, url);
@@ -160,7 +160,7 @@ namespace LiveCaptionsTranslator.apis
             if (string.IsNullOrWhiteSpace(setting.SttApiKey))
                 throw new InvalidOperationException("STT API key is required to fetch models.");
 
-            string url = ValidateHttpUrl(setting.SttModelsUrl, nameof(setting.SttModelsUrl));
+            string url = LocalWhisperManager.ValidateHttpUrl(setting.SttModelsUrl, nameof(setting.SttModelsUrl));
             using var request = new HttpRequestMessage(HttpMethod.Get, url);
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", setting.SttApiKey.Trim());
 
@@ -304,17 +304,6 @@ namespace LiveCaptionsTranslator.apis
             if (id.StartsWith("models/", StringComparison.OrdinalIgnoreCase))
                 id = id.Substring("models/".Length);
             return id;
-        }
-
-        private static string ValidateHttpUrl(string? url, string paramName)
-        {
-            if (string.IsNullOrWhiteSpace(url) ||
-                !Uri.TryCreate(url.Trim(), UriKind.Absolute, out var uri) ||
-                (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
-            {
-                throw new ArgumentException($"Invalid HTTP/HTTPS URL in {paramName}.", paramName);
-            }
-            return uri.ToString();
         }
 
         private static string Truncate(string text, int maxLen) =>

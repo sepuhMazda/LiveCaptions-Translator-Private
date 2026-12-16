@@ -117,8 +117,6 @@
     <sys:String x:Key="Loc.Error.LiveCaptionsTimeout">Windows 实时字幕响应超时。请重试启动应用，或先按 Win + Ctrl + L 完成一次实时字幕初始设置。</sys:String>
     <sys:String x:Key="Loc.Error.LogHint">错误详情已保存至：</sys:String>
 
-    <sys:String x:Key="Loc.TwoWay.ToggleTip">在单向实时字幕与双向双说话人模式之间切换</sys:String>
-    <sys:String x:Key="Loc.TwoWay.OffLabel">⇄ 双向</sys:String>
     <sys:String x:Key="Loc.TwoWay.NotConfiguredTitle">双向模式尚未就绪</sys:String>
     <sys:String x:Key="Loc.TwoWay.NotConfiguredMsg">请高级用户在“设置 → 高级用户模式”中配置双向引擎。</sys:String>
     <sys:String x:Key="Loc.TwoWay.LayoutBubbles">对话气泡（左右分布）</sys:String>
@@ -186,8 +184,6 @@
     <sys:String x:Key="Loc.Mode.OneWay">单向（收听）</sys:String>
     <sys:String x:Key="Loc.Mode.TwoWay">双向（对话）</sys:String>
     <sys:String x:Key="Loc.TwoWay.SwapTip">交换说话人 A 与 B 的语言</sys:String>
-    <sys:String x:Key="Loc.Mode.PillOneWayTip">单向模式 — 点击切换到双向对话</sys:String>
-    <sys:String x:Key="Loc.Mode.PillTwoWayTip">双向对话模式 — 点击返回单向模式</sys:String>
     <sys:String x:Key="Loc.Mode.SpeechPackFallbackTitle">未安装 Windows 语音包</sys:String>
     <sys:String x:Key="Loc.Mode.SpeechPackFallbackMsg">尚未安装 {0} 的 Windows 语音包 — 单向模式已自动改用离线 Whisper 引擎。</sys:String>
     <sys:String x:Key="Loc.Mode.ClickToReverseTip">单向 (→) — 点击反转方向 (←)</sys:String>

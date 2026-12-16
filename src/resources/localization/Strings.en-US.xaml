@@ -117,8 +117,6 @@
     <sys:String x:Key="Loc.Error.LiveCaptionsTimeout">Windows LiveCaptions did not respond in time. Please try restarting the app or opening Windows Live Captions (Win + Ctrl + L) once to finish initial setup.</sys:String>
     <sys:String x:Key="Loc.Error.LogHint">Error details saved to:</sys:String>
 
-    <sys:String x:Key="Loc.TwoWay.ToggleTip">Switch between 1-Way LiveCaptions and 2-Way Dual-Speaker mode</sys:String>
-    <sys:String x:Key="Loc.TwoWay.OffLabel">⇄ 2-Way</sys:String>
     <sys:String x:Key="Loc.TwoWay.NotConfiguredTitle">Two-Way Mode Not Ready</sys:String>
     <sys:String x:Key="Loc.TwoWay.NotConfiguredMsg">Ask a Power User to configure the Two-Way engine in Settings → Power User Mode.</sys:String>
     <sys:String x:Key="Loc.TwoWay.LayoutBubbles">Chat Bubbles (Left/Right)</sys:String>
@@ -186,8 +184,6 @@
     <sys:String x:Key="Loc.Mode.OneWay">1-Way (Listen)</sys:String>
     <sys:String x:Key="Loc.Mode.TwoWay">2-Way (Conversation)</sys:String>
     <sys:String x:Key="Loc.TwoWay.SwapTip">Swap Speaker A &amp; Speaker B languages</sys:String>
-    <sys:String x:Key="Loc.Mode.PillOneWayTip">1-Way Mode — Click to switch to 2-Way Conversation</sys:String>
-    <sys:String x:Key="Loc.Mode.PillTwoWayTip">2-Way Conversation — Click to return to 1-Way Mode</sys:String>
     <sys:String x:Key="Loc.Mode.SpeechPackFallbackTitle">Windows Speech Pack Not Installed</sys:String>
     <sys:String x:Key="Loc.Mode.SpeechPackFallbackMsg">Windows Speech Pack for {0} is not installed — using offline Whisper fallback for 1-Way mode.</sys:String>
     <sys:String x:Key="Loc.Mode.ClickToReverseTip">1-Way (→) — Click to reverse direction (←)</sys:String>

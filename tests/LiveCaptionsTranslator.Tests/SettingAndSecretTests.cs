@@ -1,7 +1,9 @@
 using System.IO;
 using System.Text.Json;
+using LiveCaptionsTranslator.apis;
 using LiveCaptionsTranslator.models;
 using LiveCaptionsTranslator.utils;
+using LiveCaptionsTranslator.Utils;
 using Xunit;
 
 namespace LiveCaptionsTranslator.Tests
@@ -202,41 +204,6 @@ namespace LiveCaptionsTranslator.Tests
         }
 
         [Fact]
-        public void ResolveOneWayLanguagesFromTwoWay_AlignsWithInstalledLiveCaptionsPacks()
-        {
-            string[] installed = ["en-US", "zh-CN"];
-
-            // Case 1: LanguageA is installed -> Source = LanguageA, Target = LanguageB.
-            var pair1 = new TwoWaySetting { LanguageA = "zh-CN", LanguageB = "id-ID" };
-            var res1 = Translator.ResolveOneWayLanguagesFromTwoWay(pair1, installed, "en-US");
-            Assert.Equal("zh-CN", res1.SourceToApply);
-            Assert.Equal("id-ID", res1.TargetToApply);
-
-            // Case 2: LanguageA (id-ID) is not installed, LanguageB (zh-CN) is -> flips cleanly.
-            var pair2 = new TwoWaySetting { LanguageA = "id-ID", LanguageB = "zh-CN" };
-            var res2 = Translator.ResolveOneWayLanguagesFromTwoWay(pair2, installed, "en-US");
-            Assert.Equal("zh-CN", res2.SourceToApply);
-            Assert.Equal("id-ID", res2.TargetToApply);
-
-            // Case 3: Primary-subtag match ("en" -> "en-US") and zh-TW <-> zh-CN avoiding same-language pair.
-            var pair3 = new TwoWaySetting { LanguageA = "en", LanguageB = "id-ID" };
-            var res3 = Translator.ResolveOneWayLanguagesFromTwoWay(pair3, installed, "zh-CN");
-            Assert.Equal("en-US", res3.SourceToApply);
-            Assert.Equal("id-ID", res3.TargetToApply);
-
-            var pairZh = new TwoWaySetting { LanguageA = "zh-TW", LanguageB = "zh-CN" };
-            var resZh = Translator.ResolveOneWayLanguagesFromTwoWay(pairZh, installed, "en-US");
-            Assert.Equal("zh-CN", resZh.SourceToApply);
-            Assert.Equal("zh-TW", resZh.TargetToApply);
-
-            // Case 4: Neither language installed -> keep OS source untouched (null), sync target cleanly.
-            var pair4 = new TwoWaySetting { LanguageA = "ja-JP", LanguageB = "id-ID" };
-            var res4 = Translator.ResolveOneWayLanguagesFromTwoWay(pair4, installed, "en-US");
-            Assert.Null(res4.SourceToApply);
-            Assert.Equal("id-ID", res4.TargetToApply);
-        }
-
-        [Fact]
         public void DirectionCycle_SlotAutoSwap_AndSpeechPackFallbackDetection_WorkConsistently()
         {
             // Direct click cycle: A -> B  ==>  A <- B  ==>  A <-> B  ==>  A -> B.
@@ -330,6 +297,101 @@ namespace LiveCaptionsTranslator.Tests
 
             await Task.WhenAll(writer, reader);
             caption.ClearContexts();
+        }
+
+        [Fact]
+        public void TwoWayCloudClient_ParseGeminiTurnResponse_StripsCodeFences_HandlesSilenceAndChannelHints()
+        {
+            var twoWay = new TwoWaySetting { LanguageA = "zh-CN", LanguageB = "id-ID" };
+
+            string fencedApiJson = """
+                {
+                  "candidates": [{
+                    "content": {
+                      "parts": [{
+                        "text": "```json\n{\"lang\":\"zh-CN\",\"source\":\"你好，你叫什么名字？\",\"translation\":\"Halo, siapa namamu?\"}\n```"
+                      }]
+                    }
+                  }]
+                }
+                """;
+
+            var turn = TwoWayCloudClient.ParseGeminiTurnResponse(
+                fencedApiJson, SpeakerSide.None, twoWay, SpeakerSide.None);
+            Assert.NotNull(turn);
+            Assert.Equal(SpeakerSide.SpeakerA, turn!.SpeakerSide);
+            Assert.Equal("zh-CN", turn.SourceLanguage);
+            Assert.Equal("id-ID", turn.TargetLanguage);
+            Assert.Equal("Halo, siapa namamu?", turn.TranslatedText);
+
+            // Online channel hint overrides detection deterministically.
+            var forcedB = TwoWayCloudClient.ParseGeminiTurnResponse(
+                fencedApiJson, SpeakerSide.SpeakerB, twoWay, SpeakerSide.SpeakerA);
+            Assert.NotNull(forcedB);
+            Assert.Equal(SpeakerSide.SpeakerB, forcedB!.SpeakerSide);
+            Assert.Equal("id-ID", forcedB.SourceLanguage);
+            Assert.Equal("zh-CN", forcedB.TargetLanguage);
+
+            // Empty/silence payload returns null cleanly.
+            string silenceJson = """
+                {
+                  "candidates": [{
+                    "content": { "parts": [{ "text": "{\"lang\":\"\",\"source\":\"\",\"translation\":\"\"}" }] }
+                  }]
+                }
+                """;
+            Assert.Null(TwoWayCloudClient.ParseGeminiTurnResponse(silenceJson, SpeakerSide.None, twoWay, SpeakerSide.None));
+
+            // Malformed inner JSON throws JsonException clearly.
+            string badInnerJson = """
+                {
+                  "candidates": [{
+                    "content": { "parts": [{ "text": "NOT VALID JSON {{" }] }
+                  }]
+                }
+                """;
+            Assert.ThrowsAny<JsonException>(() =>
+                TwoWayCloudClient.ParseGeminiTurnResponse(badInnerJson, SpeakerSide.None, twoWay, SpeakerSide.None));
+        }
+
+        [Fact]
+        public void Caption_SessionFeed_PreviewToFinal_ErrorIsolation_AndDiscardWorkCleanly()
+        {
+            var caption = Caption.GetInstance();
+            caption.ClearSessionFeed();
+
+            // 1. Interim preview ("…") enters SessionFeed as interim without polluting dialogue context.
+            caption.UpsertSessionEntry("Hello", "…", isOverwrite: false, isFinal: false,
+                SpeakerSide.SpeakerA, "en-US", "id-ID");
+            Assert.Single(caption.SessionFeed);
+            Assert.True(caption.SessionFeed[0].IsInterim);
+            Assert.Equal(string.Empty, caption.LatestSessionTranslation);
+            Assert.Equal(string.Empty, caption.GetBidirectionalContextSummary(4));
+
+            // 2. Final overwrite replaces interim cleanly and populates dialogue context.
+            caption.UpsertSessionEntry("Hello", "[120 ms] Halo", isOverwrite: true, isFinal: true,
+                SpeakerSide.SpeakerA, "en-US", "id-ID");
+            Assert.Single(caption.SessionFeed);
+            Assert.False(caption.SessionFeed[0].IsInterim);
+            Assert.Equal("Halo", caption.SessionFeed[0].TranslatedText);
+            Assert.Equal("Halo", caption.LatestSessionTranslation);
+            Assert.Contains("Halo", caption.GetBidirectionalContextSummary(4), StringComparison.Ordinal);
+
+            // 3. Technical errors never enter SessionFeed; they route strictly to OperatorAlertMessage.
+            caption.UpsertSessionEntry("Hi", "[ERROR] HTTP 429", isOverwrite: false, isFinal: true);
+            Assert.Single(caption.SessionFeed);
+            Assert.Equal("[ERROR] HTTP 429", caption.OperatorAlertMessage);
+
+            // 4. Failed interim preview is discarded cleanly and previous entry becomes active again.
+            caption.UpsertSessionEntry("Next", "…", isOverwrite: false, isFinal: false,
+                SpeakerSide.SpeakerB, "id-ID", "en-US");
+            Assert.Equal(2, caption.SessionFeed.Count);
+            Assert.False(caption.SessionFeed[0].IsActive);
+            caption.DiscardLastInterimEntry();
+            Assert.Single(caption.SessionFeed);
+            Assert.True(caption.SessionFeed[0].IsActive);
+
+            caption.ClearSessionFeed();
         }
 
         private sealed class SecretHolder

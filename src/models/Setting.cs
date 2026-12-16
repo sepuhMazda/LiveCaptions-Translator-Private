@@ -379,24 +379,9 @@ namespace LiveCaptionsTranslator.models
 
         public static Setting Load()
         {
-            string jsonPath = DefaultFilePath;
             try
             {
-                return Load(jsonPath);
-            }
-            catch (JsonException ex)
-            {
-                AppError.Log("Setting.Load", ex);
-                try
-                {
-                    string backupPath = jsonPath + ".bak";
-                    File.Move(jsonPath, backupPath, overwrite: true);
-                }
-                catch (Exception moveEx)
-                {
-                    AppError.Log("Setting.BackupCorrupt", moveEx);
-                }
-                return new Setting();
+                return Load(DefaultFilePath);
             }
             catch (Exception ex)
             {

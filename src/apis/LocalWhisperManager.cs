@@ -61,7 +61,7 @@ namespace LiveCaptionsTranslator.apis
         private static int _runningPort;
         private static int _runningThreads;
 
-        public static LocalWhisperStatus GetStatus(TwoWaySetting setting)
+        public static LocalWhisperStatus GetStatus(TwoWaySetting setting, bool includeTotalBytes = true)
         {
             string rootDir = setting.ResolveLocalWhisperDirectory();
             string serverExe = FindServerExecutable(rootDir);
@@ -71,7 +71,7 @@ namespace LiveCaptionsTranslator.apis
             bool modelOk = File.Exists(modelPath) && new FileInfo(modelPath).Length > 0;
             long totalBytes = 0;
 
-            if (Directory.Exists(rootDir))
+            if (includeTotalBytes && Directory.Exists(rootDir))
             {
                 try
                 {
@@ -101,7 +101,7 @@ namespace LiveCaptionsTranslator.apis
             Directory.CreateDirectory(binDir);
             Directory.CreateDirectory(modelsDir);
 
-            var status = GetStatus(setting);
+            var status = GetStatus(setting, includeTotalBytes: false);
 
             if (!status.ServerInstalled)
             {
@@ -193,7 +193,15 @@ namespace LiveCaptionsTranslator.apis
                 CopySubdirIfExists(Path.Combine(oldDir, "models"), Path.Combine(resolvedNewDir, "models"));
 
                 // Remove old files only after copy succeeds across drives (e.g. C: -> D:).
-                try { Directory.Delete(oldDir, recursive: true); } catch { }
+                try
+                {
+                    Directory.Delete(oldDir, recursive: true);
+                }
+                catch (Exception ex)
+                {
+                    AppError.LogWarn("LocalWhisperManager.SwitchDirectory",
+                        $"Copied Whisper files to '{resolvedNewDir}', but could not remove old folder '{oldDir}': {ex.Message}");
+                }
             }
 
             setting.LocalWhisperDirectory = normalizedTarget;
@@ -388,7 +396,7 @@ namespace LiveCaptionsTranslator.apis
 
         private static async Task<int> EnsureServerRunningAsync(TwoWaySetting setting, CancellationToken token)
         {
-            var status = GetStatus(setting);
+            var status = GetStatus(setting, includeTotalBytes: false);
             if (!status.IsReady)
             {
                 throw new InvalidOperationException(
@@ -708,7 +716,7 @@ namespace LiveCaptionsTranslator.apis
             return clean;
         }
 
-        private static string ValidateHttpUrl(string? url, string paramName)
+        internal static string ValidateHttpUrl(string? url, string paramName)
         {
             if (string.IsNullOrWhiteSpace(url) ||
                 !Uri.TryCreate(url.Trim(), UriKind.Absolute, out var uri) ||

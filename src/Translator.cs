@@ -115,22 +115,6 @@ namespace LiveCaptionsTranslator
             }
         }
 
-        public static void SwitchCaptionLanguage(string languageTag)
-        {
-            Interlocked.Increment(ref liveCaptionsTransitioning);
-            try
-            {
-                liveCaptionsRestartGuard.Reset();
-                LiveCaptionsHandler.SetCaptionLanguage(languageTag);
-                CaptionLanguageChanged?.Invoke();
-                InitializeLiveCaptions();
-            }
-            finally
-            {
-                Interlocked.Decrement(ref liveCaptionsTransitioning);
-            }
-        }
-
         internal static void SyncTwoWayLanguagesFromOneWay(Setting setting, string? currentSourceLanguage)
         {
             var twoWay = setting.TwoWay;
@@ -162,40 +146,6 @@ namespace LiveCaptionsTranslator
             {
                 twoWay.LanguageB = target;
             }
-        }
-
-        /// <summary>
-        /// Resolves synced 1-Way (Source, Target) languages from 2-Way (LanguageA, LanguageB),
-        /// respecting which Windows LiveCaptions speech packs are actually installed.
-        /// </summary>
-        internal static (string? SourceToApply, string TargetToApply) ResolveOneWayLanguagesFromTwoWay(
-            TwoWaySetting twoWay,
-            IReadOnlyList<string> installedSourceTags,
-            string? currentSourceTag)
-        {
-            string langA = (twoWay.LanguageA ?? string.Empty).Trim();
-            string langB = (twoWay.LanguageB ?? string.Empty).Trim();
-            string currentSrc = (currentSourceTag ?? string.Empty).Trim();
-
-            string? matchA = FindInstalledLanguageMatch(langA, installedSourceTags);
-            string? matchB = FindInstalledLanguageMatch(langB, installedSourceTags);
-
-            if (matchA != null && !string.IsNullOrEmpty(langB) &&
-                !string.Equals(matchA, langB, StringComparison.OrdinalIgnoreCase))
-                return (matchA, langB);
-
-            // If Speaker A isn't installed in Windows LiveCaptions (e.g. id-ID) but Speaker B is (e.g. zh-CN / en-US),
-            // flip cleanly so 1-Way listens to the installed language and translates into the other.
-            if (matchB != null && !string.IsNullOrEmpty(langA) &&
-                !string.Equals(matchB, langA, StringComparison.OrdinalIgnoreCase))
-                return (matchB, langA);
-
-            // Neither language is installed in Windows LiveCaptions: keep OS source untouched, sync target cleanly.
-            string fallbackTarget = !string.IsNullOrEmpty(langB) &&
-                                    !string.Equals(langB, currentSrc, StringComparison.OrdinalIgnoreCase)
-                ? langB
-                : (!string.IsNullOrEmpty(langA) ? langA : langB);
-            return (null, fallbackTarget);
         }
 
         private static string? FindInstalledLanguageMatch(string candidate, IReadOnlyList<string> installed)
@@ -310,13 +260,23 @@ namespace LiveCaptionsTranslator
                 return;
 
             var twoWay = setting.TwoWay;
+            string osSource = LiveCaptionsHandler.GetCurrentCaptionLanguage();
+
             if (twoWay.Enabled)
             {
                 oneWaySttFallbackActive = false;
+                if (IsTwoWayEngineReady(twoWay))
+                    return;
+
+                // Saved 2-Way engine is missing (e.g. portable move or deleted whisper folder): degrade cleanly to 1-Way OS.
+                AppError.LogWarn("Startup.TwoWayDegrade",
+                    $"Saved 2-Way engine ({twoWay.EngineProvider}) is not ready on startup; reverting cleanly to 1-Way LiveCaptions.");
+                twoWay.Enabled = false;
+                setting.OneWayReversed = false;
+                setting.OneWaySourceLanguage = osSource;
+                SyncTwoWayLanguagesFromOneWay(setting, osSource);
                 return;
             }
-
-            string osSource = LiveCaptionsHandler.GetCurrentCaptionLanguage();
             if (string.IsNullOrWhiteSpace(setting.OneWaySourceLanguage))
             {
                 setting.OneWaySourceLanguage = osSource;
@@ -492,7 +452,7 @@ namespace LiveCaptionsTranslator
 
             return twoWay.EngineProvider switch
             {
-                TwoWayEngineProvider.LocalWhisper => LocalWhisperManager.GetStatus(twoWay).IsReady,
+                TwoWayEngineProvider.LocalWhisper => LocalWhisperManager.GetStatus(twoWay, includeTotalBytes: false).IsReady,
                 TwoWayEngineProvider.GeminiAudio => !string.IsNullOrWhiteSpace(twoWay.GeminiApiKey),
                 TwoWayEngineProvider.OpenAiCompatibleStt => !string.IsNullOrWhiteSpace(twoWay.SttApiKey),
                 _ => false
@@ -1159,7 +1119,7 @@ namespace LiveCaptionsTranslator
                         }
                     }
 
-                    Thread.Sleep(40);
+                    await Task.Delay(40);
                 }
                 catch (Exception ex)
                 {
@@ -1214,13 +1174,13 @@ namespace LiveCaptionsTranslator
 
                     // If the original sentence is a complete sentence, choke for better visual experience.
                     if (isChoke)
-                        Thread.Sleep(720);
-                    Thread.Sleep(40);
+                        await Task.Delay(720);
+                    await Task.Delay(40);
                 }
                 catch (Exception ex)
                 {
                     AppError.NotifyOperator("DisplayLoop", ex);
-                    Thread.Sleep(200);
+                    await Task.Delay(200);
                 }
             }
         }

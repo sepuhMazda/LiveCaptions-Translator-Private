@@ -56,8 +56,54 @@ namespace LiveCaptionsTranslator.views.modes
                 Dispatcher.InvokeAsync(UpdateHeaders);
         }
 
-        private void SessionFeed_CollectionChanged(object? sender, NotifyCollectionChangedEventArgs e) =>
+        private void SessionFeed_CollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
+        {
+            if (e.Action == NotifyCollectionChangedAction.Add && e.NewItems != null)
+            {
+                var added = e.NewItems.OfType<ConversationEntry>().ToList();
+                Dispatcher.InvokeAsync(() =>
+                {
+                    bool touchedA = false, touchedB = false;
+                    foreach (var entry in added)
+                    {
+                        if (entry.SpeakerSide == SpeakerSide.SpeakerB)
+                        {
+                            SpeakerBFeed.Add(entry);
+                            touchedB = true;
+                        }
+                        else
+                        {
+                            SpeakerAFeed.Add(entry);
+                            touchedA = true;
+                        }
+                    }
+
+                    if (touchedA)
+                        LeftScrollViewer.ScrollToEnd();
+                    if (touchedB)
+                        RightScrollViewer.ScrollToEnd();
+                });
+                return;
+            }
+
+            if (e.Action == NotifyCollectionChangedAction.Remove && e.OldItems != null)
+            {
+                var removed = e.OldItems.OfType<ConversationEntry>().ToList();
+                Dispatcher.InvokeAsync(() =>
+                {
+                    foreach (var entry in removed)
+                    {
+                        if (entry.SpeakerSide == SpeakerSide.SpeakerB)
+                            SpeakerBFeed.Remove(entry);
+                        else
+                            SpeakerAFeed.Remove(entry);
+                    }
+                });
+                return;
+            }
+
             Dispatcher.InvokeAsync(SyncColumns);
+        }
 
         private void UpdateHeaders()
         {

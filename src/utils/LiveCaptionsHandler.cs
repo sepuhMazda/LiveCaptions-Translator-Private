@@ -162,6 +162,7 @@ namespace LiveCaptionsTranslator.utils
             }
             catch (Exception ex) when (ex is ElementNotAvailableException or COMException or InvalidOperationException)
             {
+                AppError.LogThrottled("LiveCaptionsHandler.Hide", ex.Message, ex, cooldownSeconds: 15);
             }
         }
 
@@ -199,6 +200,7 @@ namespace LiveCaptionsTranslator.utils
             }
             catch (Exception ex) when (ex is ElementNotAvailableException or COMException or InvalidOperationException)
             {
+                AppError.LogThrottled("LiveCaptionsHandler.Restore", ex.Message, ex, cooldownSeconds: 15);
             }
         }
 
@@ -231,6 +233,7 @@ namespace LiveCaptionsTranslator.utils
             }
             catch (Exception ex) when (ex is ElementNotAvailableException or COMException or InvalidOperationException)
             {
+                AppError.LogThrottled("LiveCaptionsHandler.EnsureHidden", ex.Message, ex, cooldownSeconds: 15);
             }
         }
 
@@ -259,6 +262,7 @@ namespace LiveCaptionsTranslator.utils
             }
             catch (Exception ex) when (ex is ElementNotAvailableException or COMException or InvalidOperationException)
             {
+                AppError.LogThrottled("LiveCaptionsHandler.IsHidden", ex.Message, ex, cooldownSeconds: 15);
                 return true;
             }
         }

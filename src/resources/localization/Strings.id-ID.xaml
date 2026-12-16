@@ -117,8 +117,6 @@
     <sys:String x:Key="Loc.Error.LiveCaptionsTimeout">Windows LiveCaptions tidak merespons tepat waktu. Silakan mulai ulang aplikasi atau tekan Win + Ctrl + L sekali untuk menyelesaikan penyiapan awal Live Captions.</sys:String>
     <sys:String x:Key="Loc.Error.LogHint">Detail error disimpan di:</sys:String>
 
-    <sys:String x:Key="Loc.TwoWay.ToggleTip">Beralih antara Mode 1-Arah LiveCaptions dan Mode 2-Arah Dual-Speaker</sys:String>
-    <sys:String x:Key="Loc.TwoWay.OffLabel">⇄ 2-Arah</sys:String>
     <sys:String x:Key="Loc.TwoWay.NotConfiguredTitle">Mode 2-Arah Belum Siap</sys:String>
     <sys:String x:Key="Loc.TwoWay.NotConfiguredMsg">Minta Power User mengatur engine 2-Arah di Pengaturan → Mode Power User.</sys:String>
     <sys:String x:Key="Loc.TwoWay.LayoutBubbles">Chat Kiri–Kanan</sys:String>
@@ -186,8 +184,6 @@
     <sys:String x:Key="Loc.Mode.OneWay">1-Arah (Dengar)</sys:String>
     <sys:String x:Key="Loc.Mode.TwoWay">2-Arah (Percakapan)</sys:String>
     <sys:String x:Key="Loc.TwoWay.SwapTip">Tukar Bahasa Pembicara A &amp; B</sys:String>
-    <sys:String x:Key="Loc.Mode.PillOneWayTip">Mode 1-Arah — Klik untuk pindah ke Percakapan 2-Arah</sys:String>
-    <sys:String x:Key="Loc.Mode.PillTwoWayTip">Mode 2-Arah — Klik untuk kembali ke Mode 1-Arah</sys:String>
     <sys:String x:Key="Loc.Mode.SpeechPackFallbackTitle">Paket Suara Windows Belum Terpasang</sys:String>
     <sys:String x:Key="Loc.Mode.SpeechPackFallbackMsg">Paket Suara Windows untuk {0} belum terpasang — otomatis menggunakan Whisper offline untuk Mode 1-Arah.</sys:String>
     <sys:String x:Key="Loc.Mode.ClickToReverseTip">1-Arah (→) — Klik untuk balik arah (←)</sys:String>

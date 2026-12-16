@@ -56,14 +56,19 @@ namespace LiveCaptionsTranslator.utils
             {
                 Marshal.Copy(inputBytes, 0, inBlob.pbData, inputBytes.Length);
                 if (!CryptProtectData(ref inBlob, null, nint.Zero, nint.Zero, nint.Zero, CryptProtectUiForbidden, out outBlob))
+                {
+                    AppError.LogWarn("SecretProtector.Protect",
+                        $"DPAPI CryptProtectData failed (Win32={Marshal.GetLastWin32Error()}); falling back to unprotected value.");
                     return plainText;
+                }
 
                 var protectedBytes = new byte[outBlob.cbData];
                 Marshal.Copy(outBlob.pbData, protectedBytes, 0, outBlob.cbData);
                 return Prefix + Convert.ToBase64String(protectedBytes);
             }
-            catch
+            catch (Exception ex)
             {
+                AppError.Log("SecretProtector.Protect", ex);
                 return plainText;
             }
             finally
@@ -101,14 +106,19 @@ namespace LiveCaptionsTranslator.utils
             {
                 Marshal.Copy(encryptedBytes, 0, inBlob.pbData, encryptedBytes.Length);
                 if (!CryptUnprotectData(ref inBlob, nint.Zero, nint.Zero, nint.Zero, nint.Zero, CryptProtectUiForbidden, out outBlob))
+                {
+                    AppError.LogThrottled("SecretProtector.Unprotect",
+                        $"DPAPI CryptUnprotectData failed (Win32={Marshal.GetLastWin32Error()}); cleared unreadable secret.");
                     return string.Empty;
+                }
 
                 var plainBytes = new byte[outBlob.cbData];
                 Marshal.Copy(outBlob.pbData, plainBytes, 0, outBlob.cbData);
                 return Encoding.UTF8.GetString(plainBytes);
             }
-            catch
+            catch (Exception ex)
             {
+                AppError.LogThrottled("SecretProtector.Unprotect", ex.Message, ex);
                 return string.Empty;
             }
             finally
