@@ -196,6 +196,41 @@ namespace LiveCaptionsTranslator.Tests
             Assert.NotEqual(setting.TwoWay.LanguageA, setting.TwoWay.LanguageB);
         }
 
+        [Fact]
+        public void ResolveOneWayLanguagesFromTwoWay_AlignsWithInstalledLiveCaptionsPacks()
+        {
+            string[] installed = ["en-US", "zh-CN"];
+
+            // Case 1: LanguageA is installed -> Source = LanguageA, Target = LanguageB.
+            var pair1 = new TwoWaySetting { LanguageA = "zh-CN", LanguageB = "id-ID" };
+            var res1 = Translator.ResolveOneWayLanguagesFromTwoWay(pair1, installed, "en-US");
+            Assert.Equal("zh-CN", res1.SourceToApply);
+            Assert.Equal("id-ID", res1.TargetToApply);
+
+            // Case 2: LanguageA (id-ID) is not installed, LanguageB (zh-CN) is -> flips cleanly.
+            var pair2 = new TwoWaySetting { LanguageA = "id-ID", LanguageB = "zh-CN" };
+            var res2 = Translator.ResolveOneWayLanguagesFromTwoWay(pair2, installed, "en-US");
+            Assert.Equal("zh-CN", res2.SourceToApply);
+            Assert.Equal("id-ID", res2.TargetToApply);
+
+            // Case 3: Primary-subtag match ("en" -> "en-US") and zh-TW <-> zh-CN avoiding same-language pair.
+            var pair3 = new TwoWaySetting { LanguageA = "en", LanguageB = "id-ID" };
+            var res3 = Translator.ResolveOneWayLanguagesFromTwoWay(pair3, installed, "zh-CN");
+            Assert.Equal("en-US", res3.SourceToApply);
+            Assert.Equal("id-ID", res3.TargetToApply);
+
+            var pairZh = new TwoWaySetting { LanguageA = "zh-TW", LanguageB = "zh-CN" };
+            var resZh = Translator.ResolveOneWayLanguagesFromTwoWay(pairZh, installed, "en-US");
+            Assert.Equal("zh-CN", resZh.SourceToApply);
+            Assert.Equal("zh-TW", resZh.TargetToApply);
+
+            // Case 4: Neither language installed -> keep OS source untouched (null), sync target cleanly.
+            var pair4 = new TwoWaySetting { LanguageA = "ja-JP", LanguageB = "id-ID" };
+            var res4 = Translator.ResolveOneWayLanguagesFromTwoWay(pair4, installed, "en-US");
+            Assert.Null(res4.SourceToApply);
+            Assert.Equal("id-ID", res4.TargetToApply);
+        }
+
         private sealed class SecretHolder
         {
             [System.Text.Json.Serialization.JsonConverter(typeof(ProtectedSecretConverter))]

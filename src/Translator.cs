@@ -161,6 +161,64 @@ namespace LiveCaptionsTranslator
         }
 
         /// <summary>
+        /// Resolves synced 1-Way (Source, Target) languages from 2-Way (LanguageA, LanguageB),
+        /// respecting which Windows LiveCaptions speech packs are actually installed.
+        /// </summary>
+        internal static (string? SourceToApply, string TargetToApply) ResolveOneWayLanguagesFromTwoWay(
+            TwoWaySetting twoWay,
+            IReadOnlyList<string> installedSourceTags,
+            string? currentSourceTag)
+        {
+            string langA = (twoWay.LanguageA ?? string.Empty).Trim();
+            string langB = (twoWay.LanguageB ?? string.Empty).Trim();
+            string currentSrc = (currentSourceTag ?? string.Empty).Trim();
+
+            string? matchA = FindInstalledLanguageMatch(langA, installedSourceTags);
+            string? matchB = FindInstalledLanguageMatch(langB, installedSourceTags);
+
+            if (matchA != null && !string.IsNullOrEmpty(langB) &&
+                !string.Equals(matchA, langB, StringComparison.OrdinalIgnoreCase))
+                return (matchA, langB);
+
+            // If Speaker A isn't installed in Windows LiveCaptions (e.g. id-ID) but Speaker B is (e.g. zh-CN / en-US),
+            // flip cleanly so 1-Way listens to the installed language and translates into the other.
+            if (matchB != null && !string.IsNullOrEmpty(langA) &&
+                !string.Equals(matchB, langA, StringComparison.OrdinalIgnoreCase))
+                return (matchB, langA);
+
+            // Neither language is installed in Windows LiveCaptions: keep OS source untouched, sync target cleanly.
+            string fallbackTarget = !string.IsNullOrEmpty(langB) &&
+                                    !string.Equals(langB, currentSrc, StringComparison.OrdinalIgnoreCase)
+                ? langB
+                : (!string.IsNullOrEmpty(langA) ? langA : langB);
+            return (null, fallbackTarget);
+        }
+
+        private static string? FindInstalledLanguageMatch(string candidate, IReadOnlyList<string> installed)
+        {
+            if (string.IsNullOrWhiteSpace(candidate) || installed.Count == 0)
+                return null;
+
+            foreach (string tag in installed)
+            {
+                if (string.Equals(tag, candidate, StringComparison.OrdinalIgnoreCase))
+                    return tag;
+            }
+
+            string? candidatePrimary = LanguagePairRouter.ExtractPrimarySubtag(candidate);
+            if (string.IsNullOrEmpty(candidatePrimary))
+                return null;
+
+            foreach (string tag in installed)
+            {
+                if (string.Equals(LanguagePairRouter.ExtractPrimarySubtag(tag), candidatePrimary, StringComparison.OrdinalIgnoreCase))
+                    return tag;
+            }
+
+            return null;
+        }
+
+        /// <summary>
         /// Atomic mode switch between 1-Way (Windows LiveCaptions) and 2-Way (WASAPI/STT) without false crash warnings.
         /// </summary>
         public static void SetTwoWayEnabled(bool enabled)
@@ -173,7 +231,37 @@ namespace LiveCaptionsTranslator
             try
             {
                 if (enabled && !twoWay.Enabled)
+                {
                     SyncTwoWayLanguagesFromOneWay(setting, LiveCaptionsHandler.GetCurrentCaptionLanguage());
+                }
+                else if (!enabled && twoWay.Enabled)
+                {
+                    var installed = LiveCaptionsHandler.GetInstalledCaptionLanguages().Select(o => o.Tag).ToList();
+                    string currentSrc = LiveCaptionsHandler.GetCurrentCaptionLanguage();
+                    var (srcToApply, targetToApply) = ResolveOneWayLanguagesFromTwoWay(twoWay, installed, currentSrc);
+
+                    if (!string.IsNullOrWhiteSpace(srcToApply) &&
+                        !string.Equals(srcToApply, currentSrc, StringComparison.OrdinalIgnoreCase))
+                    {
+                        try
+                        {
+                            LiveCaptionsHandler.SetCaptionLanguage(srcToApply);
+                            CaptionLanguageChanged?.Invoke();
+                            if (Window != null)
+                                StopLiveCaptions();
+                        }
+                        catch (Exception ex)
+                        {
+                            AppError.Log("SyncOneWaySourceLanguage", ex);
+                        }
+                    }
+
+                    if (!string.IsNullOrWhiteSpace(targetToApply) &&
+                        !string.Equals(setting.TargetLanguage, targetToApply, StringComparison.OrdinalIgnoreCase))
+                    {
+                        setting.TargetLanguage = targetToApply;
+                    }
+                }
 
                 if (Caption != null && IsLiveCaptionsAlert(Caption.OperatorAlertMessage))
                     Caption.OperatorAlertMessage = string.Empty;

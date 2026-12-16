@@ -46,9 +46,13 @@ namespace LiveCaptionsTranslator
                     maxHeight: (int)Application.Current.MainWindow.MinHeight);
                 if (Translator.Setting != null)
                 {
+                    Translator.Setting.PropertyChanged -= OnSettingPropertyChanged;
                     Translator.Setting.PropertyChanged += OnSettingPropertyChanged;
+                    Translator.Setting.TwoWay.PropertyChanged -= OnTwoWayPropertyChanged;
                     Translator.Setting.TwoWay.PropertyChanged += OnTwoWayPropertyChanged;
                 }
+                Translator.CaptionLanguageChanged -= OnCaptionLanguageChanged;
+                Translator.CaptionLanguageChanged += OnCaptionLanguageChanged;
                 RefreshControlsState();
             };
             Unloaded += (_, _) =>
@@ -58,6 +62,7 @@ namespace LiveCaptionsTranslator
                     Translator.Setting.PropertyChanged -= OnSettingPropertyChanged;
                     Translator.Setting.TwoWay.PropertyChanged -= OnTwoWayPropertyChanged;
                 }
+                Translator.CaptionLanguageChanged -= OnCaptionLanguageChanged;
             };
 
             UILangBox.ItemsSource = LocalizationManager.SupportedUILanguages;
@@ -96,6 +101,7 @@ namespace LiveCaptionsTranslator
 
                 RefreshMonitorList();
                 RefreshSourceLanguageList();
+                SyncTargetLanguageBox();
                 RefreshAudioDeviceLists();
                 UpdateLiveCaptionsButtonLabel();
                 UpdateDbPathDisplay();
@@ -271,27 +277,84 @@ namespace LiveCaptionsTranslator
 
         private void TargetLangBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
-            if (TargetLangBox.SelectedItem != null && Translator.Setting != null)
-                Translator.Setting.TargetLanguage = TargetLangBox.SelectedItem.ToString()!;
+            if (isInitializing || TargetLangBox.SelectedItem == null || Translator.Setting == null)
+                return;
+            Translator.Setting.TargetLanguage = TargetLangBox.SelectedItem.ToString()!;
         }
 
         private void TargetLangBox_LostFocus(object sender, RoutedEventArgs e)
         {
-            if (Translator.Setting != null && !string.IsNullOrWhiteSpace(TargetLangBox.Text))
-                Translator.Setting.TargetLanguage = TargetLangBox.Text;
+            if (isInitializing || Translator.Setting == null || string.IsNullOrWhiteSpace(TargetLangBox.Text))
+                return;
+            Translator.Setting.TargetLanguage = TargetLangBox.Text;
+        }
+
+        private void SyncTargetLanguageBox()
+        {
+            if (Translator.Setting == null)
+                return;
+
+            string targetLang = Translator.Setting.TargetLanguage;
+            if (TargetLangBox.ItemsSource is IEnumerable<string> keys && keys.Contains(targetLang))
+                TargetLangBox.SelectedItem = targetLang;
+            else
+                TargetLangBox.Text = targetLang;
+        }
+
+        private void OnCaptionLanguageChanged()
+        {
+            Dispatcher.InvokeAsync(() =>
+            {
+                bool prevInit = isInitializing;
+                isInitializing = true;
+                try
+                {
+                    RefreshSourceLanguageList();
+                }
+                finally
+                {
+                    isInitializing = prevInit;
+                }
+            });
         }
 
         private void OnSettingPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
         {
-            if (e.PropertyName != nameof(Setting.AppTheme) || Translator.Setting == null)
+            if (Translator.Setting == null)
                 return;
 
-            Dispatcher.InvokeAsync(() =>
+            if (e.PropertyName == nameof(Setting.AppTheme))
             {
-                isInitializing = true;
-                AppThemeBox.SelectedIndex = Math.Clamp((int)Translator.Setting.AppTheme, 0, 2);
-                isInitializing = false;
-            });
+                Dispatcher.InvokeAsync(() =>
+                {
+                    bool prevInit = isInitializing;
+                    isInitializing = true;
+                    try
+                    {
+                        AppThemeBox.SelectedIndex = Math.Clamp((int)Translator.Setting.AppTheme, 0, 2);
+                    }
+                    finally
+                    {
+                        isInitializing = prevInit;
+                    }
+                });
+            }
+            else if (e.PropertyName == nameof(Setting.TargetLanguage))
+            {
+                Dispatcher.InvokeAsync(() =>
+                {
+                    bool prevInit = isInitializing;
+                    isInitializing = true;
+                    try
+                    {
+                        SyncTargetLanguageBox();
+                    }
+                    finally
+                    {
+                        isInitializing = prevInit;
+                    }
+                });
+            }
         }
 
         private void OnTwoWayPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
