@@ -8,6 +8,9 @@ namespace LiveCaptionsTranslator.apis
 
         public const int WS_EX_TRANSPARENT = 0x00000020;
         public const int WS_EX_TOOLWINDOW = 0x00000080;
+        public const int WS_EX_LAYERED = 0x00080000;
+        public const int WS_EX_NOACTIVATE = 0x08000000;
+        public const uint LWA_ALPHA = 0x00000002;
 
         public const int SW_MINIMIZE = 6;
         public const int SW_RESTORE = 9;
@@ -20,6 +23,9 @@ namespace LiveCaptionsTranslator.apis
 
         [DllImport("user32.dll", SetLastError = true)]
         public static extern int SetWindowLong(nint hWnd, int nIndex, int dwNewLong);
+
+        [DllImport("user32.dll", SetLastError = true)]
+        public static extern bool SetLayeredWindowAttributes(nint hWnd, uint crKey, byte bAlpha, uint dwFlags);
 
         [DllImport("user32.dll", SetLastError = true)]
         public static extern int GetWindowThreadProcessId(nint hWnd, out int lpdwProcessId);

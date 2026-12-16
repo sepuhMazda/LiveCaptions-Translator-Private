@@ -115,6 +115,9 @@ namespace LiveCaptionsTranslator.utils
             }
         }
 
+        private const int HiddenExStyleMask =
+            WindowsAPI.WS_EX_TOOLWINDOW | WindowsAPI.WS_EX_TRANSPARENT | WindowsAPI.WS_EX_NOACTIVATE;
+
         public static void HideLiveCaptions(AutomationElement? window)
         {
             if (window == null)
@@ -125,8 +128,10 @@ namespace LiveCaptionsTranslator.utils
                 nint hWnd = new nint((long)window.Current.NativeWindowHandle);
                 int exStyle = WindowsAPI.GetWindowLong(hWnd, WindowsAPI.GWL_EXSTYLE);
 
-                WindowsAPI.ShowWindow(hWnd, WindowsAPI.SW_MINIMIZE);
-                WindowsAPI.SetWindowLong(hWnd, WindowsAPI.GWL_EXSTYLE, exStyle | WindowsAPI.WS_EX_TOOLWINDOW);
+                // Never call SW_MINIMIZE: on Windows 11 24H2/25H2 WinUI 3 LiveCaptions crashes in CoreMessaging.dll (0xc000027b)
+                // when speech updates a minimized 0x0 XAML Island surface. Use 0-alpha click-through layered style instead.
+                WindowsAPI.SetWindowLong(hWnd, WindowsAPI.GWL_EXSTYLE, exStyle | HiddenExStyleMask | WindowsAPI.WS_EX_LAYERED);
+                WindowsAPI.SetLayeredWindowAttributes(hWnd, 0, 0, WindowsAPI.LWA_ALPHA);
             }
             catch (Exception ex) when (ex is ElementNotAvailableException or COMException or InvalidOperationException)
             {
@@ -143,12 +148,31 @@ namespace LiveCaptionsTranslator.utils
                 nint hWnd = new nint((long)window.Current.NativeWindowHandle);
                 int exStyle = WindowsAPI.GetWindowLong(hWnd, WindowsAPI.GWL_EXSTYLE);
 
-                WindowsAPI.SetWindowLong(hWnd, WindowsAPI.GWL_EXSTYLE, exStyle & ~WindowsAPI.WS_EX_TOOLWINDOW);
+                WindowsAPI.SetLayeredWindowAttributes(hWnd, 0, 255, WindowsAPI.LWA_ALPHA);
+                WindowsAPI.SetWindowLong(hWnd, WindowsAPI.GWL_EXSTYLE, exStyle & ~HiddenExStyleMask);
                 WindowsAPI.ShowWindow(hWnd, WindowsAPI.SW_RESTORE);
                 WindowsAPI.SetForegroundWindow(hWnd);
             }
             catch (Exception ex) when (ex is ElementNotAvailableException or COMException or InvalidOperationException)
             {
+            }
+        }
+
+        public static bool IsLiveCaptionsHidden(AutomationElement? window)
+        {
+            if (window == null)
+                return true;
+
+            try
+            {
+                nint hWnd = new nint((long)window.Current.NativeWindowHandle);
+                int exStyle = WindowsAPI.GetWindowLong(hWnd, WindowsAPI.GWL_EXSTYLE);
+                return (exStyle & (WindowsAPI.WS_EX_TOOLWINDOW | WindowsAPI.WS_EX_TRANSPARENT)) ==
+                       (WindowsAPI.WS_EX_TOOLWINDOW | WindowsAPI.WS_EX_TRANSPARENT);
+            }
+            catch (Exception ex) when (ex is ElementNotAvailableException or COMException or InvalidOperationException)
+            {
+                return true;
             }
         }
 

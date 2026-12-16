@@ -207,7 +207,7 @@ namespace LiveCaptionsTranslator
 
             try
             {
-                bool isHidden = Translator.Window.Current.BoundingRectangle == Rect.Empty;
+                bool isHidden = LiveCaptionsHandler.IsLiveCaptionsHidden(Translator.Window);
                 ButtonText.SetResourceReference(System.Windows.Controls.TextBlock.TextProperty,
                     isHidden ? "Loc.Setting.Show" : "Loc.Setting.Hide");
             }
@@ -238,7 +238,7 @@ namespace LiveCaptionsTranslator
 
             try
             {
-                bool isHide = Translator.Window.Current.BoundingRectangle == Rect.Empty;
+                bool isHide = LiveCaptionsHandler.IsLiveCaptionsHidden(Translator.Window);
                 if (isHide)
                     LiveCaptionsHandler.RestoreLiveCaptions(Translator.Window);
                 else
