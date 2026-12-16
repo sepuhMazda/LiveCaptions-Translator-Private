@@ -42,8 +42,9 @@ namespace LiveCaptionsTranslator
                 Translator.Setting?.AppTheme ?? Utils.AppThemeMode.System,
                 Translator.Setting?.UseSystemAccent ?? true);
             Translator.Setting?.Save();
+            Translator.InitializeLanguageSyncOnStartup();
 
-            if (!Translator.IsTwoWayActive)
+            if (!Translator.IsAudioPipelineActive)
             {
                 try
                 {

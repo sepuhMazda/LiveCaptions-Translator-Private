@@ -357,7 +357,7 @@ namespace LiveCaptionsTranslator
             }
         }
 
-        public async Task<bool> EnableTwoWayWithAutoSetupAsync()
+        public async Task<bool> EnsureSttEngineReadyAsync()
         {
             var setting = Translator.Setting;
             if (setting == null || _isAutoSettingUpTwoWay)
@@ -391,8 +391,30 @@ namespace LiveCaptionsTranslator
                 }
             }
 
+            return true;
+        }
+
+        public async Task<bool> EnableTwoWayWithAutoSetupAsync()
+        {
+            if (!await EnsureSttEngineReadyAsync())
+                return false;
+
             Translator.SetTwoWayEnabled(true);
             return true;
+        }
+
+        public static void NotifySpeechPackFallback(string spokenLanguageTag)
+        {
+            string title = AppError.Localize(
+                "Loc.Mode.SpeechPackFallbackTitle",
+                "Windows Speech Pack Not Installed");
+            string template = AppError.Localize(
+                "Loc.Mode.SpeechPackFallbackMsg",
+                "Windows Speech Pack for {0} is not installed — using offline Whisper fallback for 1-Way mode.");
+            string msg = template.Contains("{0}", StringComparison.Ordinal)
+                ? string.Format(template, spokenLanguageTag)
+                : $"{template} ({spokenLanguageTag})";
+            SnackbarHost.Show(title, msg, SnackbarType.Warning, timeout: 6, closeButton: true);
         }
 
         private async Task<bool> RunFriendlyTwoWaySetupDialogAsync(models.TwoWaySetting twoWay)

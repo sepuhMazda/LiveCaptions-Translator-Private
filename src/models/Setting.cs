@@ -29,6 +29,8 @@ namespace LiveCaptionsTranslator.models
 
         private string apiName;
         private string targetLanguage;
+        private string oneWaySourceLanguage = "";
+        private bool oneWayReversed = false;
         private string prompt;
         private string? ignoredUpdateVersion;
         private string uiLanguage = "en-US";
@@ -102,6 +104,29 @@ namespace LiveCaptionsTranslator.models
             {
                 targetLanguage = value;
                 OnPropertyChanged("TargetLanguage");
+            }
+        }
+        public string OneWaySourceLanguage
+        {
+            get => oneWaySourceLanguage;
+            set
+            {
+                string next = value ?? string.Empty;
+                if (oneWaySourceLanguage == next)
+                    return;
+                oneWaySourceLanguage = next;
+                OnPropertyChanged();
+            }
+        }
+        public bool OneWayReversed
+        {
+            get => oneWayReversed;
+            set
+            {
+                if (oneWayReversed == value)
+                    return;
+                oneWayReversed = value;
+                OnPropertyChanged();
             }
         }
         public string Prompt

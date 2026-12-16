@@ -102,7 +102,8 @@ namespace LiveCaptionsTranslator
         {
             if (e.PropertyName == nameof(Setting.ViewMode))
                 Dispatcher.InvokeAsync(ApplyActiveLayout);
-            else if (e.PropertyName is nameof(Setting.TargetLanguage) or nameof(Setting.ApiName))
+            else if (e.PropertyName is nameof(Setting.TargetLanguage) or nameof(Setting.ApiName)
+                or nameof(Setting.OneWaySourceLanguage) or nameof(Setting.OneWayReversed))
                 Dispatcher.InvokeAsync(UpdateTwoWayPill);
         }
 
@@ -159,62 +160,107 @@ namespace LiveCaptionsTranslator
         {
             var setting = Translator.Setting;
             var twoWay = setting?.TwoWay;
-            bool active = twoWay?.Enabled == true;
+            if (setting == null || twoWay == null)
+                return;
 
-            if (active && twoWay != null)
+            var mode = Translator.GetDirectionMode(setting);
+            string tagA = string.IsNullOrWhiteSpace(twoWay.LanguageA)
+                ? Translator.GetEffectiveOneWaySourceLanguage()
+                : twoWay.LanguageA;
+            string tagB = string.IsNullOrWhiteSpace(twoWay.LanguageB)
+                ? setting.TargetLanguage
+                : twoWay.LanguageB;
+
+            string shortA = string.IsNullOrWhiteSpace(tagA) ? "AUTO" : ConversationEntry.FormatShortLanguageTag(tagA);
+            string shortB = string.IsNullOrWhiteSpace(tagB) ? "EN" : ConversationEntry.FormatShortLanguageTag(tagB);
+
+            LangAButton.Content = shortA;
+            LangBButton.Content = shortB;
+
+            if (mode == TranslationDirectionMode.TwoWay)
             {
-                string a = ConversationEntry.FormatShortLanguageTag(twoWay.LanguageA);
-                string b = ConversationEntry.FormatShortLanguageTag(twoWay.LanguageB);
-                TwoWayToggleLabel.Text = $"{a} ⇄ {b}";
-                TwoWayToggleButton.Appearance = ControlAppearance.Primary;
-                TwoWayToggleButton.ToolTip = AppError.Localize(
-                    "Loc.Mode.PillTwoWayTip",
-                    "2-Way Conversation — Click to return to 1-Way Mode");
-                OneWayTargetLangButton.Visibility = Visibility.Collapsed;
+                DirectionModeButton.Content = "⇄";
+                DirectionModeButton.Appearance = ControlAppearance.Primary;
+                DirectionModeButton.ClearValue(Control.ForegroundProperty);
+                DirectionModeButton.ToolTip = AppError.Localize(
+                    "Loc.Mode.ClickToOneWayTip",
+                    "2-Way Mode — Click to return to 1-Way (→)");
+                LangAButton.ToolTip = $"{AppError.Localize("Loc.Mode.SpeakerALangTip", "Speaker A")}: {tagA}";
+                LangBButton.ToolTip = $"{AppError.Localize("Loc.Mode.SpeakerBLangTip", "Speaker B")}: {tagB}";
             }
             else
             {
-                string srcTag = LiveCaptionsHandler.GetCurrentCaptionLanguage();
-                string src = string.IsNullOrWhiteSpace(srcTag)
-                    ? "AUTO"
-                    : ConversationEntry.FormatShortLanguageTag(srcTag);
-                string targetTag = setting?.TargetLanguage ?? "en-US";
-                string dst = ConversationEntry.FormatShortLanguageTag(targetTag);
-                TwoWayToggleLabel.Text = $"{src} → {dst}";
-                TwoWayToggleButton.Appearance = ControlAppearance.Secondary;
-                TwoWayToggleButton.ToolTip = AppError.Localize(
-                    "Loc.Mode.PillOneWayTip",
-                    "1-Way Mode — Click to switch to 2-Way Conversation");
-                OneWayTargetLangButton.Visibility = Visibility.Visible;
-                string targetLabel = AppError.Localize("Loc.Setting.TargetLanguage", "Target Language");
-                OneWayTargetLangButton.ToolTip = $"{targetLabel}: {targetTag}";
-                RefreshOneWayTargetMenu();
+                bool reversed = mode == TranslationDirectionMode.OneWayReversed;
+                bool fallback = Translator.IsOneWaySttFallbackActive;
+                DirectionModeButton.Content = reversed ? "←" : "→";
+                DirectionModeButton.Appearance = fallback ? ControlAppearance.Caution : ControlAppearance.Transparent;
+                if (!fallback)
+                    DirectionModeButton.ClearValue(Control.ForegroundProperty);
+
+                string tipKey = reversed ? "Loc.Mode.ClickToTwoWayTip" : "Loc.Mode.ClickToReverseTip";
+                string tipDefault = reversed
+                    ? "1-Way Reversed (←) — Click for 2-Way Mode (⇄)"
+                    : "1-Way Mode (→) — Click to reverse direction (←)";
+                string baseTip = AppError.Localize(tipKey, tipDefault);
+                if (fallback)
+                {
+                    string fbTitle = AppError.Localize("Loc.Mode.SpeechPackFallbackTitle", "Windows Speech Pack Not Installed");
+                    DirectionModeButton.ToolTip = $"{baseTip}\n⚠ {fbTitle} (Whisper)";
+                }
+                else
+                {
+                    DirectionModeButton.ToolTip = baseTip;
+                }
+
+                string spokenLabel = AppError.Localize("Loc.Mode.SpokenLangTip", "Spoken Language");
+                string targetLabel = AppError.Localize("Loc.Mode.TargetLangTip", "Target Language");
+                LangAButton.ToolTip = reversed ? $"{targetLabel}: {tagA}" : $"{spokenLabel}: {tagA}";
+                LangBButton.ToolTip = reversed ? $"{spokenLabel}: {tagB}" : $"{targetLabel}: {tagB}";
             }
         }
 
         private static readonly string[] PriorityTargetLanguages = ["id-ID", "en-US", "zh-CN", "zh-TW"];
 
-        private void OneWayTargetMenu_Opened(object sender, RoutedEventArgs e) =>
-            RefreshOneWayTargetMenu();
+        private void LangAMenu_Opened(object sender, RoutedEventArgs e) =>
+            PopulateSlotLanguageMenu(LangAMenu, isLeftA: true);
 
-        private void RefreshOneWayTargetMenu()
+        private void LangBMenu_Opened(object sender, RoutedEventArgs e) =>
+            PopulateSlotLanguageMenu(LangBMenu, isLeftA: false);
+
+        private void PopulateSlotLanguageMenu(ContextMenu menu, bool isLeftA)
         {
             var setting = Translator.Setting;
             if (setting == null)
                 return;
 
+            var twoWay = setting.TwoWay;
+            var mode = Translator.GetDirectionMode(setting);
+            bool isSpokenSideInOneWay = (mode == TranslationDirectionMode.OneWayForward && isLeftA)
+                                        || (mode == TranslationDirectionMode.OneWayReversed && !isLeftA);
+
+            var installedTags = LiveCaptionsHandler.GetInstalledCaptionLanguages()
+                .Select(o => o.Tag)
+                .ToList();
             var supported = TranslateAPIConfig.GetSupportedLanguages(
                 setting.Configs.ContainsKey(setting.ApiName) ? setting[setting.ApiName] : null);
-            string current = setting.TargetLanguage ?? string.Empty;
+
+            string current = isLeftA ? twoWay.LanguageA : twoWay.LanguageB;
+
+            var allCandidates = new List<string>(supported.Keys);
+            foreach (string osTag in installedTags)
+            {
+                if (!allCandidates.Contains(osTag, StringComparer.OrdinalIgnoreCase))
+                    allCandidates.Add(osTag);
+            }
 
             var priority = new List<string>();
             var others = new List<string>();
             foreach (string key in PriorityTargetLanguages)
             {
-                if (supported.ContainsKey(key))
+                if (allCandidates.Contains(key, StringComparer.OrdinalIgnoreCase))
                     priority.Add(key);
             }
-            foreach (string key in supported.Keys)
+            foreach (string key in allCandidates)
             {
                 if (!priority.Contains(key, StringComparer.OrdinalIgnoreCase))
                     others.Add(key);
@@ -226,42 +272,78 @@ namespace LiveCaptionsTranslator
                 priority.Insert(0, current);
             }
 
-            OneWayTargetMenu.Items.Clear();
+            menu.Items.Clear();
             foreach (string tag in priority)
-                OneWayTargetMenu.Items.Add(CreateTargetLangMenuItem(tag, string.Equals(tag, current, StringComparison.OrdinalIgnoreCase)));
+                menu.Items.Add(CreateSlotLanguageMenuItem(tag, isLeftA, string.Equals(tag, current, StringComparison.OrdinalIgnoreCase), isSpokenSideInOneWay, installedTags));
 
             if (priority.Count > 0 && others.Count > 0)
-                OneWayTargetMenu.Items.Add(new Separator());
+                menu.Items.Add(new Separator());
 
             foreach (string tag in others)
-                OneWayTargetMenu.Items.Add(CreateTargetLangMenuItem(tag, string.Equals(tag, current, StringComparison.OrdinalIgnoreCase)));
+                menu.Items.Add(CreateSlotLanguageMenuItem(tag, isLeftA, string.Equals(tag, current, StringComparison.OrdinalIgnoreCase), isSpokenSideInOneWay, installedTags));
         }
 
-        private Wpf.Ui.Controls.MenuItem CreateTargetLangMenuItem(string tag, bool isActive)
+        private Wpf.Ui.Controls.MenuItem CreateSlotLanguageMenuItem(
+            string tag,
+            bool isLeftA,
+            bool isActive,
+            bool isSpokenSideInOneWay,
+            IReadOnlyList<string> installedTags)
         {
+            string header = FormatTargetLanguageMenuLabel(tag);
+            if (isSpokenSideInOneWay && Translator.NeedsSttFallbackForSpokenLanguage(tag, installedTags))
+                header += " (Whisper)";
+
             var item = new Wpf.Ui.Controls.MenuItem
             {
-                Header = FormatTargetLanguageMenuLabel(tag),
-                Tag = tag,
+                Header = header,
+                Tag = (isLeftA, tag),
                 FontWeight = isActive ? FontWeights.SemiBold : FontWeights.Normal,
                 Icon = isActive ? new SymbolIcon(SymbolRegular.Checkmark16) : null
             };
             if (isActive)
                 item.SetResourceReference(Control.ForegroundProperty, "AccentTextFillColorPrimaryBrush");
-            item.Click += OneWayTargetMenuItem_Click;
+            item.Click += SlotLanguageMenuItem_Click;
             return item;
         }
 
-        private void OneWayTargetMenuItem_Click(object sender, RoutedEventArgs e)
+        private async void SlotLanguageMenuItem_Click(object sender, RoutedEventArgs e)
         {
-            if (Translator.Setting == null || sender is not FrameworkElement { Tag: string tag } || string.IsNullOrWhiteSpace(tag))
+            if (Translator.Setting == null || sender is not FrameworkElement { Tag: ValueTuple<bool, string> choice })
                 return;
 
-            if (string.Equals(Translator.Setting.TargetLanguage, tag, StringComparison.OrdinalIgnoreCase))
+            var (isLeftA, tag) = choice;
+            if (string.IsNullOrWhiteSpace(tag))
                 return;
 
-            Translator.Setting.TargetLanguage = tag;
-            Translator.ClearContexts();
+            string existing = isLeftA ? Translator.Setting.TwoWay.LanguageA : Translator.Setting.TwoWay.LanguageB;
+            if (string.Equals(existing, tag, StringComparison.OrdinalIgnoreCase))
+                return;
+
+            LanguageModePill.IsEnabled = false;
+            try
+            {
+                if (Translator.NeedsSttEngineForSlot(isLeftA, tag) &&
+                    Application.Current.MainWindow is MainWindow mw)
+                {
+                    if (!await mw.EnsureSttEngineReadyAsync())
+                        return;
+                }
+
+                var (usedFallback, spoken) = Translator.SetLanguageSlot(isLeftA, tag);
+                if (usedFallback)
+                    MainWindow.NotifySpeechPackFallback(spoken);
+            }
+            catch (Exception ex)
+            {
+                AppError.NotifyOperator("CaptionPage.SlotLanguage", ex, showSnackbar: true);
+            }
+            finally
+            {
+                LanguageModePill.IsEnabled = true;
+                UpdateTwoWayPill();
+                ApplyActiveLayout();
+            }
         }
 
         private static string FormatTargetLanguageMenuLabel(string tag)
@@ -322,13 +404,13 @@ namespace LiveCaptionsTranslator
                 return;
 
             var twoWay = Translator.Setting?.TwoWay;
-            string? preferredMicId = twoWay?.Enabled == true ? twoWay.MicDeviceId : null;
+            string? preferredMicId = Translator.IsAudioPipelineActive ? twoWay?.MicDeviceId : null;
             var snapshot = passiveMicMeter?.Sample(preferredMicId) ?? new MicActivitySnapshot(false, false, 0.0, string.Empty);
 
             double rawLevel = 0.0;
             if (!Translator.LogOnlyFlag && snapshot.HasDevice && !snapshot.IsMuted)
             {
-                double twoWayLevel = twoWay?.Enabled == true ? (Translator.Caption?.AudioInputLevel ?? 0.0) : 0.0;
+                double twoWayLevel = Translator.IsAudioPipelineActive ? (Translator.Caption?.AudioInputLevel ?? 0.0) : 0.0;
                 rawLevel = Math.Max(twoWayLevel, snapshot.PeakLevel);
             }
 
@@ -404,39 +486,36 @@ namespace LiveCaptionsTranslator
             }
         }
 
-        private async void TwoWayToggleButton_Click(object sender, RoutedEventArgs e)
+        private async void DirectionModeButton_Click(object sender, RoutedEventArgs e)
         {
-            var twoWay = Translator.Setting?.TwoWay;
-            if (twoWay == null)
+            if (Translator.Setting == null)
                 return;
 
-            if (twoWay.Enabled)
+            var nextMode = Translator.NextDirectionMode(Translator.GetDirectionMode());
+            LanguageModePill.IsEnabled = false;
+            try
             {
-                Translator.SetTwoWayEnabled(false);
+                if (Translator.NeedsSttEngineForMode(nextMode) &&
+                    Application.Current.MainWindow is MainWindow mw)
+                {
+                    if (!await mw.EnsureSttEngineReadyAsync())
+                        return;
+                }
+
+                var (usedFallback, spoken) = Translator.ApplyTranslationMode(nextMode);
+                if (usedFallback)
+                    MainWindow.NotifySpeechPackFallback(spoken);
+            }
+            catch (Exception ex)
+            {
+                AppError.NotifyOperator("CaptionPage.DirectionMode", ex, showSnackbar: true);
+            }
+            finally
+            {
+                LanguageModePill.IsEnabled = true;
                 UpdateTwoWayPill();
                 ApplyActiveLayout();
-                return;
             }
-
-            if (Application.Current.MainWindow is MainWindow mw)
-            {
-                TwoWayToggleButton.IsEnabled = false;
-                try
-                {
-                    await mw.EnableTwoWayWithAutoSetupAsync();
-                }
-                catch (Exception ex)
-                {
-                    AppError.NotifyOperator("CaptionPage.TwoWayToggle", ex, showSnackbar: true);
-                }
-                finally
-                {
-                    TwoWayToggleButton.IsEnabled = true;
-                }
-            }
-
-            UpdateTwoWayPill();
-            ApplyActiveLayout();
         }
 
         private void ApplyActiveLayout()

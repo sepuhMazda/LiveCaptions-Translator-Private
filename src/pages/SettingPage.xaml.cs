@@ -136,8 +136,14 @@ namespace LiveCaptionsTranslator
         private void RefreshSourceLanguageList()
         {
             var languages = LiveCaptionsHandler.GetInstalledCaptionLanguages();
+            string current = Translator.GetEffectiveOneWaySourceLanguage();
+            if (!string.IsNullOrWhiteSpace(current) &&
+                !languages.Any(l => string.Equals(l.Tag, current, StringComparison.OrdinalIgnoreCase)))
+            {
+                languages.Insert(0, new CaptionLanguageOption(current, $"{current} (Whisper)"));
+            }
+
             SourceLangBox.ItemsSource = languages;
-            string current = LiveCaptionsHandler.GetCurrentCaptionLanguage();
             SourceLangBox.SelectedItem = languages.FirstOrDefault(l =>
                 string.Equals(l.Tag, current, StringComparison.OrdinalIgnoreCase)) ?? languages.FirstOrDefault();
         }
@@ -147,7 +153,7 @@ namespace LiveCaptionsTranslator
             if (isInitializing || isSwitchingCaptionLanguage || SourceLangBox.SelectedItem is not CaptionLanguageOption option)
                 return;
 
-            if (string.Equals(option.Tag, LiveCaptionsHandler.GetCurrentCaptionLanguage(), StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(option.Tag, Translator.GetEffectiveOneWaySourceLanguage(), StringComparison.OrdinalIgnoreCase))
                 return;
 
             isSwitchingCaptionLanguage = true;
@@ -156,11 +162,32 @@ namespace LiveCaptionsTranslator
             AddSourceLangButton.IsEnabled = false;
             try
             {
-                await Task.Run(() => Translator.SwitchCaptionLanguage(option.Tag));
+                bool isLeftA = Translator.Setting?.OneWayReversed != true;
+                if (Translator.NeedsSttEngineForSlot(isLeftA, option.Tag) &&
+                    Application.Current.MainWindow is MainWindow mw)
+                {
+                    if (!await mw.EnsureSttEngineReadyAsync())
+                    {
+                        bool prevInit = isInitializing;
+                        isInitializing = true;
+                        RefreshSourceLanguageList();
+                        isInitializing = prevInit;
+                        return;
+                    }
+                }
+
+                var (usedFallback, spoken) = Translator.SetOneWaySourceLanguage(option.Tag);
                 UpdateLiveCaptionsButtonLabel();
-                string msg = Application.Current?.TryFindResource("Loc.Setting.SourceLanguageSwitched") as string
-                             ?? "LiveCaptions language switched:";
-                SnackbarHost.Show("OK", $"{msg} {option.Label}", SnackbarType.Success);
+                if (usedFallback)
+                {
+                    MainWindow.NotifySpeechPackFallback(spoken);
+                }
+                else
+                {
+                    string msg = Application.Current?.TryFindResource("Loc.Setting.SourceLanguageSwitched") as string
+                                 ?? "LiveCaptions language switched:";
+                    SnackbarHost.Show("OK", $"{msg} {option.Label}", SnackbarType.Success);
+                }
             }
             catch (Exception ex)
             {
@@ -282,14 +309,14 @@ namespace LiveCaptionsTranslator
         {
             if (isInitializing || TargetLangBox.SelectedItem == null || Translator.Setting == null)
                 return;
-            Translator.Setting.TargetLanguage = TargetLangBox.SelectedItem.ToString()!;
+            Translator.SetOneWayTargetLanguage(TargetLangBox.SelectedItem.ToString()!);
         }
 
         private void TargetLangBox_LostFocus(object sender, RoutedEventArgs e)
         {
             if (isInitializing || Translator.Setting == null || string.IsNullOrWhiteSpace(TargetLangBox.Text))
                 return;
-            Translator.Setting.TargetLanguage = TargetLangBox.Text;
+            Translator.SetOneWayTargetLanguage(TargetLangBox.Text.Trim());
         }
 
         private void SyncTargetLanguageBox()
@@ -342,7 +369,7 @@ namespace LiveCaptionsTranslator
                     }
                 });
             }
-            else if (e.PropertyName == nameof(Setting.TargetLanguage))
+            else if (e.PropertyName is nameof(Setting.TargetLanguage) or nameof(Setting.OneWaySourceLanguage) or nameof(Setting.OneWayReversed))
             {
                 Dispatcher.InvokeAsync(() =>
                 {
@@ -350,6 +377,7 @@ namespace LiveCaptionsTranslator
                     isInitializing = true;
                     try
                     {
+                        RefreshSourceLanguageList();
                         SyncTargetLanguageBox();
                     }
                     finally
@@ -499,13 +527,40 @@ namespace LiveCaptionsTranslator
             TvTwoWayLayoutRow.Visibility = isTwoWay ? Visibility.Visible : Visibility.Collapsed;
         }
 
-        private void OneWayModeButton_Click(object sender, RoutedEventArgs e)
+        private async void OneWayModeButton_Click(object sender, RoutedEventArgs e)
         {
             if (isInitializing || Translator.Setting == null || !Translator.Setting.TwoWay.Enabled)
                 return;
 
-            Translator.SetTwoWayEnabled(false);
-            UpdateTranslationModePanels();
+            var targetMode = Translator.Setting.OneWayReversed
+                ? TranslationDirectionMode.OneWayReversed
+                : TranslationDirectionMode.OneWayForward;
+
+            OneWayModeButton.IsEnabled = false;
+            TwoWayModeButton.IsEnabled = false;
+            try
+            {
+                if (Translator.NeedsSttEngineForMode(targetMode) &&
+                    Application.Current.MainWindow is MainWindow mw)
+                {
+                    if (!await mw.EnsureSttEngineReadyAsync())
+                        return;
+                }
+
+                var (usedFallback, spoken) = Translator.ApplyTranslationMode(targetMode);
+                if (usedFallback)
+                    MainWindow.NotifySpeechPackFallback(spoken);
+            }
+            catch (Exception ex)
+            {
+                AppError.NotifyOperator("SettingPage.OneWayMode", ex, showSnackbar: true);
+            }
+            finally
+            {
+                OneWayModeButton.IsEnabled = true;
+                TwoWayModeButton.IsEnabled = true;
+                UpdateTranslationModePanels();
+            }
         }
 
         private async void TwoWayModeButton_Click(object sender, RoutedEventArgs e)
@@ -572,8 +627,8 @@ namespace LiveCaptionsTranslator
                 return;
 
             Translator.Setting.TwoWay.AudioTopology = (AudioInputTopology)TwoWayTopologyBox.SelectedIndex;
-            if (Translator.Setting.TwoWay.Enabled)
-                Translator.SyncTwoWayPipeline();
+            if (Translator.IsAudioPipelineActive)
+                Translator.SyncTwoWayPipeline(forceRestartPipeline: true);
         }
 
         private void TwoWayMicBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -582,8 +637,8 @@ namespace LiveCaptionsTranslator
                 return;
 
             Translator.Setting.TwoWay.MicDeviceId = opt.DeviceId;
-            if (Translator.Setting.TwoWay.Enabled)
-                Translator.SyncTwoWayPipeline();
+            if (Translator.IsAudioPipelineActive)
+                Translator.SyncTwoWayPipeline(forceRestartPipeline: true);
         }
 
         private void TwoWayLoopbackBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -592,8 +647,8 @@ namespace LiveCaptionsTranslator
                 return;
 
             Translator.Setting.TwoWay.LoopbackDeviceId = opt.DeviceId;
-            if (Translator.Setting.TwoWay.Enabled)
-                Translator.SyncTwoWayPipeline();
+            if (Translator.IsAudioPipelineActive)
+                Translator.SyncTwoWayPipeline(forceRestartPipeline: true);
         }
 
         private void TwoWayEngineBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -695,9 +750,17 @@ namespace LiveCaptionsTranslator
 
             try
             {
-                if (twoWay.Enabled && twoWay.EngineProvider == TwoWayEngineProvider.LocalWhisper)
+                if (Translator.IsAudioPipelineActive && twoWay.EngineProvider == TwoWayEngineProvider.LocalWhisper)
                 {
-                    Translator.SetTwoWayEnabled(false);
+                    // Revert cleanly to native Windows LiveCaptions before deleting Local Whisper files.
+                    string osLang = LiveCaptionsHandler.GetCurrentCaptionLanguage();
+                    if (!string.IsNullOrWhiteSpace(osLang) && Translator.MatchInstalledCaptionLanguage(twoWay.LanguageA) == null)
+                    {
+                        var (a, b) = Translator.ResolveSlotUpdate(twoWay, isLeftA: true, osLang);
+                        twoWay.LanguageA = a;
+                        twoWay.LanguageB = b;
+                    }
+                    Translator.ApplyTranslationMode(TranslationDirectionMode.OneWayForward);
                     UpdateTranslationModePanels();
                 }
 

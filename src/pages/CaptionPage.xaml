@@ -105,31 +105,56 @@
                     </StackPanel>
                 </Border>
 
-                <ui:Button
-                    x:Name="TwoWayToggleButton"
-                    Height="24"
+                <Border
+                    x:Name="LanguageModePill"
                     Margin="8,0,0,0"
-                    Padding="8,1"
-                    Appearance="Secondary"
-                    Click="TwoWayToggleButton_Click"
-                    FontSize="11.5"
-                    ToolTip="{DynamicResource Loc.TwoWay.ToggleTip}">
-                    <TextBlock x:Name="TwoWayToggleLabel" Text="{DynamicResource Loc.TwoWay.OffLabel}" />
-                </ui:Button>
+                    VerticalAlignment="Center"
+                    Background="{DynamicResource ControlFillColorDefaultBrush}"
+                    BorderBrush="{DynamicResource ControlElevationBorderBrush}"
+                    BorderThickness="1"
+                    CornerRadius="5">
+                    <StackPanel Orientation="Horizontal">
+                        <ui:DropDownButton
+                            x:Name="LangAButton"
+                            Height="24"
+                            Padding="7,1,4,1"
+                            Appearance="Transparent"
+                            BorderThickness="0"
+                            Content="EN"
+                            FontSize="11.5"
+                            FontWeight="SemiBold">
+                            <ui:DropDownButton.Flyout>
+                                <ContextMenu x:Name="LangAMenu" Opened="LangAMenu_Opened" />
+                            </ui:DropDownButton.Flyout>
+                        </ui:DropDownButton>
 
-                <ui:DropDownButton
-                    x:Name="OneWayTargetLangButton"
-                    Height="24"
-                    Margin="4,0,0,0"
-                    Padding="6,1,5,1"
-                    Appearance="Secondary"
-                    FontSize="11.5"
-                    Icon="{ui:SymbolIcon Translate16}"
-                    ToolTip="{DynamicResource Loc.Setting.TargetLanguage}">
-                    <ui:DropDownButton.Flyout>
-                        <ContextMenu x:Name="OneWayTargetMenu" Opened="OneWayTargetMenu_Opened" />
-                    </ui:DropDownButton.Flyout>
-                </ui:DropDownButton>
+                        <ui:Button
+                            x:Name="DirectionModeButton"
+                            Height="24"
+                            MinWidth="26"
+                            Padding="6,1"
+                            Appearance="Transparent"
+                            BorderThickness="0"
+                            Click="DirectionModeButton_Click"
+                            Content="→"
+                            FontSize="12.5"
+                            FontWeight="Bold" />
+
+                        <ui:DropDownButton
+                            x:Name="LangBButton"
+                            Height="24"
+                            Padding="7,1,4,1"
+                            Appearance="Transparent"
+                            BorderThickness="0"
+                            Content="ID"
+                            FontSize="11.5"
+                            FontWeight="SemiBold">
+                            <ui:DropDownButton.Flyout>
+                                <ContextMenu x:Name="LangBMenu" Opened="LangBMenu_Opened" />
+                            </ui:DropDownButton.Flyout>
+                        </ui:DropDownButton>
+                    </StackPanel>
+                </Border>
 
                 <Border
                     x:Name="AlertBadge"

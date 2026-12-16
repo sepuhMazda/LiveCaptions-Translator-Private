@@ -188,5 +188,14 @@
     <sys:String x:Key="Loc.TwoWay.SwapTip">Tukar Bahasa Pembicara A &amp; B</sys:String>
     <sys:String x:Key="Loc.Mode.PillOneWayTip">Mode 1-Arah — Klik untuk pindah ke Percakapan 2-Arah</sys:String>
     <sys:String x:Key="Loc.Mode.PillTwoWayTip">Mode 2-Arah — Klik untuk kembali ke Mode 1-Arah</sys:String>
+    <sys:String x:Key="Loc.Mode.SpeechPackFallbackTitle">Paket Suara Windows Belum Terpasang</sys:String>
+    <sys:String x:Key="Loc.Mode.SpeechPackFallbackMsg">Paket Suara Windows untuk {0} belum terpasang — otomatis menggunakan Whisper offline untuk Mode 1-Arah.</sys:String>
+    <sys:String x:Key="Loc.Mode.ClickToReverseTip">1-Arah (→) — Klik untuk balik arah (←)</sys:String>
+    <sys:String x:Key="Loc.Mode.ClickToTwoWayTip">1-Arah Terbalik (←) — Klik untuk Mode 2-Arah (⇄)</sys:String>
+    <sys:String x:Key="Loc.Mode.ClickToOneWayTip">Mode 2-Arah (⇄) — Klik untuk kembali ke 1-Arah (→)</sys:String>
+    <sys:String x:Key="Loc.Mode.SpokenLangTip">Bahasa Pembicara</sys:String>
+    <sys:String x:Key="Loc.Mode.TargetLangTip">Bahasa Tujuan</sys:String>
+    <sys:String x:Key="Loc.Mode.SpeakerALangTip">Bahasa Pembicara A</sys:String>
+    <sys:String x:Key="Loc.Mode.SpeakerBLangTip">Bahasa Pembicara B</sys:String>
 
 </ResourceDictionary>

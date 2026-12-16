@@ -98,6 +98,13 @@ namespace LiveCaptionsTranslator.Utils
         SpeakerB = 2
     }
 
+    public enum TranslationDirectionMode
+    {
+        OneWayForward = 0,
+        OneWayReversed = 1,
+        TwoWay = 2
+    }
+
     public static class StyleConsts
     {
         public const int MAX_FONT_SIZE = 140;

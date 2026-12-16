@@ -188,5 +188,14 @@
     <sys:String x:Key="Loc.TwoWay.SwapTip">交換說話人 A 與 B 的語言</sys:String>
     <sys:String x:Key="Loc.Mode.PillOneWayTip">單向模式 — 點擊切換到雙向對話</sys:String>
     <sys:String x:Key="Loc.Mode.PillTwoWayTip">雙向對話模式 — 點擊返回單向模式</sys:String>
+    <sys:String x:Key="Loc.Mode.SpeechPackFallbackTitle">未安裝 Windows 語音套件</sys:String>
+    <sys:String x:Key="Loc.Mode.SpeechPackFallbackMsg">尚未安裝 {0} 的 Windows 語音套件 — 單向模式已自動改用離線 Whisper 引擎。</sys:String>
+    <sys:String x:Key="Loc.Mode.ClickToReverseTip">單向 (→) — 點擊反轉方向 (←)</sys:String>
+    <sys:String x:Key="Loc.Mode.ClickToTwoWayTip">單向反轉 (←) — 點擊切換到雙向模式 (⇄)</sys:String>
+    <sys:String x:Key="Loc.Mode.ClickToOneWayTip">雙向模式 (⇄) — 點擊返回單向 (→)</sys:String>
+    <sys:String x:Key="Loc.Mode.SpokenLangTip">說話語言</sys:String>
+    <sys:String x:Key="Loc.Mode.TargetLangTip">目標語言</sys:String>
+    <sys:String x:Key="Loc.Mode.SpeakerALangTip">說話人 A 語言</sys:String>
+    <sys:String x:Key="Loc.Mode.SpeakerBLangTip">說話人 B 語言</sys:String>
 
 </ResourceDictionary>

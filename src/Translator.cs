@@ -27,6 +27,7 @@ namespace LiveCaptionsTranslator
         private static int liveCaptionsTransitioning = 0;
         private static TwoWayAudioPipeline? twoWayPipeline = null;
         private static CancellationTokenSource? twoWayCts = null;
+        private static volatile bool oneWaySttFallbackActive = false;
 
         public static AutomationElement? Window
         {
@@ -37,6 +38,8 @@ namespace LiveCaptionsTranslator
         public static Setting? Setting => setting;
         public static TwoWayAudioPipeline? TwoWayPipeline => twoWayPipeline;
         public static bool IsTwoWayActive => setting?.TwoWay?.Enabled == true;
+        public static bool IsOneWaySttFallbackActive => setting != null && !setting.TwoWay.Enabled && oneWaySttFallbackActive;
+        public static bool IsAudioPipelineActive => IsTwoWayActive || IsOneWaySttFallbackActive;
 
         public static bool LogOnlyFlag { get; set; } = false;
         public static bool FirstUseFlag { get; set; } = false;
@@ -62,7 +65,7 @@ namespace LiveCaptionsTranslator
             {
                 lock (liveCaptionsLifecycleLock)
                 {
-                    if (IsTwoWayActive)
+                    if (IsAudioPipelineActive)
                         return;
 
                     Window = null;
@@ -71,8 +74,8 @@ namespace LiveCaptionsTranslator
                     LiveCaptionsHandler.TryDismissContinuePrompt(win);
                     LiveCaptionsHandler.HideLiveCaptions(win);
 
-                    // If user switched to 2-Way while LiveCaptions was launching, close it immediately.
-                    if (IsTwoWayActive)
+                    // If user switched to 2-Way or 1-Way Whisper fallback while LiveCaptions was launching, close it immediately.
+                    if (IsAudioPipelineActive)
                     {
                         LiveCaptionsHandler.KillLiveCaptions(win);
                         LiveCaptionsHandler.KillAllLiveCaptions();
@@ -218,8 +221,245 @@ namespace LiveCaptionsTranslator
             return null;
         }
 
+        public static TranslationDirectionMode GetDirectionMode(Setting? targetSetting = null)
+        {
+            var s = targetSetting ?? setting;
+            if (s == null)
+                return TranslationDirectionMode.OneWayForward;
+            if (s.TwoWay.Enabled)
+                return TranslationDirectionMode.TwoWay;
+            return s.OneWayReversed
+                ? TranslationDirectionMode.OneWayReversed
+                : TranslationDirectionMode.OneWayForward;
+        }
+
+        public static TranslationDirectionMode NextDirectionMode(TranslationDirectionMode current) => current switch
+        {
+            TranslationDirectionMode.OneWayForward => TranslationDirectionMode.OneWayReversed,
+            TranslationDirectionMode.OneWayReversed => TranslationDirectionMode.TwoWay,
+            _ => TranslationDirectionMode.OneWayForward
+        };
+
+        public static string GetEffectiveOneWaySourceLanguage()
+        {
+            if (setting != null && !string.IsNullOrWhiteSpace(setting.OneWaySourceLanguage))
+                return setting.OneWaySourceLanguage;
+            return LiveCaptionsHandler.GetCurrentCaptionLanguage();
+        }
+
+        public static string? MatchInstalledCaptionLanguage(string? languageTag)
+        {
+            if (string.IsNullOrWhiteSpace(languageTag))
+                return null;
+            var installed = LiveCaptionsHandler.GetInstalledCaptionLanguages().Select(o => o.Tag).ToList();
+            return FindInstalledLanguageMatch(languageTag.Trim(), installed);
+        }
+
+        internal static (string LanguageA, string LanguageB) ResolveSlotUpdate(
+            TwoWaySetting twoWay, bool isLeftA, string newTag)
+        {
+            string trimmed = (newTag ?? string.Empty).Trim();
+            if (string.IsNullOrEmpty(trimmed))
+                return (twoWay.LanguageA, twoWay.LanguageB);
+
+            if (isLeftA)
+            {
+                return string.Equals(trimmed, twoWay.LanguageB, StringComparison.OrdinalIgnoreCase)
+                    ? (trimmed, twoWay.LanguageA)
+                    : (trimmed, twoWay.LanguageB);
+            }
+
+            return string.Equals(trimmed, twoWay.LanguageA, StringComparison.OrdinalIgnoreCase)
+                ? (twoWay.LanguageB, trimmed)
+                : (twoWay.LanguageA, trimmed);
+        }
+
+        internal static bool NeedsSttFallbackForSpokenLanguage(
+            string? spokenLanguage, IReadOnlyList<string> installedSourceTags) =>
+            FindInstalledLanguageMatch((spokenLanguage ?? string.Empty).Trim(), installedSourceTags) == null;
+
+        public static bool NeedsSttEngineForMode(TranslationDirectionMode mode)
+        {
+            if (setting == null)
+                return false;
+            if (mode == TranslationDirectionMode.TwoWay)
+                return true;
+
+            string spoken = mode == TranslationDirectionMode.OneWayReversed
+                ? setting.TwoWay.LanguageB
+                : setting.TwoWay.LanguageA;
+            return MatchInstalledCaptionLanguage(spoken) == null;
+        }
+
+        public static bool NeedsSttEngineForSlot(bool isLeftA, string languageTag)
+        {
+            if (setting == null)
+                return false;
+            if (setting.TwoWay.Enabled)
+                return false;
+
+            var (nextA, nextB) = ResolveSlotUpdate(setting.TwoWay, isLeftA, languageTag);
+            string nextSpoken = setting.OneWayReversed ? nextB : nextA;
+            return MatchInstalledCaptionLanguage(nextSpoken) == null;
+        }
+
+        public static void InitializeLanguageSyncOnStartup()
+        {
+            if (setting == null)
+                return;
+
+            var twoWay = setting.TwoWay;
+            if (twoWay.Enabled)
+            {
+                oneWaySttFallbackActive = false;
+                return;
+            }
+
+            string osSource = LiveCaptionsHandler.GetCurrentCaptionLanguage();
+            if (string.IsNullOrWhiteSpace(setting.OneWaySourceLanguage))
+            {
+                setting.OneWaySourceLanguage = osSource;
+                setting.OneWayReversed = false;
+                SyncTwoWayLanguagesFromOneWay(setting, osSource);
+                oneWaySttFallbackActive = false;
+                return;
+            }
+
+            string? installedMatch = MatchInstalledCaptionLanguage(setting.OneWaySourceLanguage);
+            if (installedMatch != null)
+            {
+                oneWaySttFallbackActive = false;
+                if (!string.Equals(installedMatch, osSource, StringComparison.OrdinalIgnoreCase))
+                {
+                    try { LiveCaptionsHandler.SetCaptionLanguage(installedMatch); }
+                    catch (Exception ex) { AppError.Log("Startup.SyncCaptionLanguage", ex); }
+                }
+                return;
+            }
+
+            // Saved 1-Way source has no Windows Speech Pack: use STT fallback only if ready, else degrade cleanly to OS LiveCaptions.
+            if (IsTwoWayEngineReady(twoWay))
+            {
+                oneWaySttFallbackActive = true;
+            }
+            else
+            {
+                oneWaySttFallbackActive = false;
+                setting.OneWayReversed = false;
+                setting.OneWaySourceLanguage = osSource;
+                SyncTwoWayLanguagesFromOneWay(setting, osSource);
+            }
+        }
+
         /// <summary>
-        /// Atomic mode switch between 1-Way (Windows LiveCaptions) and 2-Way (WASAPI/STT) without false crash warnings.
+        /// Single authority for switching between 1-Way (A -> B), 1-Way Reversed (A &lt;- B), and 2-Way (A &lt;-&gt; B).
+        /// Falls back automatically to WASAPI+STT when the 1-Way spoken language has no Windows LiveCaptions speech pack.
+        /// </summary>
+        public static (bool UsedSttFallback, string SpokenLanguage) ApplyTranslationMode(TranslationDirectionMode mode)
+        {
+            var twoWay = setting?.TwoWay;
+            if (setting == null || twoWay == null)
+                return (false, string.Empty);
+
+            Interlocked.Increment(ref liveCaptionsTransitioning);
+            try
+            {
+                if (Caption != null && IsLiveCaptionsAlert(Caption.OperatorAlertMessage))
+                    Caption.OperatorAlertMessage = string.Empty;
+
+                if (mode == TranslationDirectionMode.TwoWay)
+                {
+                    oneWaySttFallbackActive = false;
+                    twoWay.Enabled = true;
+                    ClearContexts();
+                    SyncTwoWayPipeline(resumeLiveCaptionsWhenDisabled: false);
+                    return (false, string.Empty);
+                }
+
+                bool reversed = mode == TranslationDirectionMode.OneWayReversed;
+                string spoken = reversed ? twoWay.LanguageB : twoWay.LanguageA;
+                string target = reversed ? twoWay.LanguageA : twoWay.LanguageB;
+
+                setting.OneWayReversed = reversed;
+                setting.OneWaySourceLanguage = spoken;
+                if (!string.IsNullOrWhiteSpace(target) &&
+                    !string.Equals(setting.TargetLanguage, target, StringComparison.OrdinalIgnoreCase))
+                {
+                    setting.TargetLanguage = target;
+                }
+                twoWay.Enabled = false;
+                ClearContexts();
+
+                string? installedMatch = MatchInstalledCaptionLanguage(spoken);
+                if (installedMatch != null)
+                {
+                    oneWaySttFallbackActive = false;
+                    string currentOsLang = LiveCaptionsHandler.GetCurrentCaptionLanguage();
+                    if (!string.Equals(installedMatch, currentOsLang, StringComparison.OrdinalIgnoreCase))
+                    {
+                        try
+                        {
+                            LiveCaptionsHandler.SetCaptionLanguage(installedMatch);
+                            CaptionLanguageChanged?.Invoke();
+                            if (Window != null)
+                                StopLiveCaptions();
+                        }
+                        catch (Exception ex)
+                        {
+                            AppError.Log("ApplyTranslationMode.SetCaptionLanguage", ex);
+                        }
+                    }
+
+                    SyncTwoWayPipeline(resumeLiveCaptionsWhenDisabled: true);
+                    return (false, installedMatch);
+                }
+
+                oneWaySttFallbackActive = true;
+                CaptionLanguageChanged?.Invoke();
+                SyncTwoWayPipeline(resumeLiveCaptionsWhenDisabled: false);
+                return (true, spoken);
+            }
+            finally
+            {
+                Interlocked.Decrement(ref liveCaptionsTransitioning);
+            }
+        }
+
+        public static (bool UsedSttFallback, string SpokenLanguage) SetLanguageSlot(bool isLeftA, string languageTag)
+        {
+            var twoWay = setting?.TwoWay;
+            if (setting == null || twoWay == null || string.IsNullOrWhiteSpace(languageTag))
+                return (false, string.Empty);
+
+            var (nextA, nextB) = ResolveSlotUpdate(twoWay, isLeftA, languageTag);
+            twoWay.LanguageA = nextA;
+            twoWay.LanguageB = nextB;
+
+            if (twoWay.Enabled)
+            {
+                ClearContexts();
+                return (false, string.Empty);
+            }
+
+            return ApplyTranslationMode(GetDirectionMode());
+        }
+
+        public static (bool UsedSttFallback, string SpokenLanguage) SetOneWaySourceLanguage(string languageTag)
+        {
+            if (setting == null || string.IsNullOrWhiteSpace(languageTag))
+                return (false, string.Empty);
+            return SetLanguageSlot(isLeftA: !setting.OneWayReversed, languageTag);
+        }
+
+        public static void SetOneWayTargetLanguage(string languageTag)
+        {
+            if (setting == null || string.IsNullOrWhiteSpace(languageTag))
+                return;
+            SetLanguageSlot(isLeftA: setting.OneWayReversed, languageTag);
+        }
+
+        /// <summary>
+        /// Atomic mode switch between 1-Way (Windows LiveCaptions or STT fallback) and 2-Way (WASAPI/STT).
         /// </summary>
         public static void SetTwoWayEnabled(bool enabled)
         {
@@ -227,51 +467,17 @@ namespace LiveCaptionsTranslator
             if (setting == null || twoWay == null)
                 return;
 
-            Interlocked.Increment(ref liveCaptionsTransitioning);
-            try
+            if (enabled)
             {
-                if (enabled && !twoWay.Enabled)
-                {
-                    SyncTwoWayLanguagesFromOneWay(setting, LiveCaptionsHandler.GetCurrentCaptionLanguage());
-                }
-                else if (!enabled && twoWay.Enabled)
-                {
-                    var installed = LiveCaptionsHandler.GetInstalledCaptionLanguages().Select(o => o.Tag).ToList();
-                    string currentSrc = LiveCaptionsHandler.GetCurrentCaptionLanguage();
-                    var (srcToApply, targetToApply) = ResolveOneWayLanguagesFromTwoWay(twoWay, installed, currentSrc);
-
-                    if (!string.IsNullOrWhiteSpace(srcToApply) &&
-                        !string.Equals(srcToApply, currentSrc, StringComparison.OrdinalIgnoreCase))
-                    {
-                        try
-                        {
-                            LiveCaptionsHandler.SetCaptionLanguage(srcToApply);
-                            CaptionLanguageChanged?.Invoke();
-                            if (Window != null)
-                                StopLiveCaptions();
-                        }
-                        catch (Exception ex)
-                        {
-                            AppError.Log("SyncOneWaySourceLanguage", ex);
-                        }
-                    }
-
-                    if (!string.IsNullOrWhiteSpace(targetToApply) &&
-                        !string.Equals(setting.TargetLanguage, targetToApply, StringComparison.OrdinalIgnoreCase))
-                    {
-                        setting.TargetLanguage = targetToApply;
-                    }
-                }
-
-                if (Caption != null && IsLiveCaptionsAlert(Caption.OperatorAlertMessage))
-                    Caption.OperatorAlertMessage = string.Empty;
-
-                twoWay.Enabled = enabled;
-                SyncTwoWayPipeline(resumeLiveCaptionsWhenDisabled: !enabled);
+                if (string.IsNullOrWhiteSpace(twoWay.LanguageA) || string.IsNullOrWhiteSpace(twoWay.LanguageB))
+                    SyncTwoWayLanguagesFromOneWay(setting, GetEffectiveOneWaySourceLanguage());
+                ApplyTranslationMode(TranslationDirectionMode.TwoWay);
             }
-            finally
+            else
             {
-                Interlocked.Decrement(ref liveCaptionsTransitioning);
+                ApplyTranslationMode(setting.OneWayReversed
+                    ? TranslationDirectionMode.OneWayReversed
+                    : TranslationDirectionMode.OneWayForward);
             }
         }
 
@@ -289,12 +495,12 @@ namespace LiveCaptionsTranslator
             };
         }
 
-        public static void SyncTwoWayPipeline(bool resumeLiveCaptionsWhenDisabled = false)
+        public static void SyncTwoWayPipeline(bool resumeLiveCaptionsWhenDisabled = false, bool forceRestartPipeline = false)
         {
             lock (twoWayPipelineLock)
             {
                 var twoWay = setting?.TwoWay;
-                if (twoWay == null || !twoWay.Enabled)
+                if (twoWay == null || !IsAudioPipelineActive)
                 {
                     StopTwoWayPipelineCore();
                     if (!resumeLiveCaptionsWhenDisabled)
@@ -318,10 +524,10 @@ namespace LiveCaptionsTranslator
                         {
                             try
                             {
-                                if (!IsTwoWayActive && Window == null)
+                                if (!IsAudioPipelineActive && Window == null)
                                 {
                                     InitializeLiveCaptions();
-                                    if (!IsTwoWayActive && Caption != null)
+                                    if (!IsAudioPipelineActive && Caption != null)
                                     {
                                         if (IsLiveCaptionsAlert(Caption.OperatorAlertMessage))
                                             Caption.OperatorAlertMessage = string.Empty;
@@ -331,7 +537,7 @@ namespace LiveCaptionsTranslator
                             }
                             catch (Exception ex)
                             {
-                                if (!IsTwoWayActive)
+                                if (!IsAudioPipelineActive)
                                 {
                                     liveCaptionsRestartGuard.Trip();
                                     AppError.NotifyOperator("LiveCaptions.Resume", ex);
@@ -348,9 +554,21 @@ namespace LiveCaptionsTranslator
 
                 try
                 {
-                    // Two-Way mode uses WASAPI directly; stop Windows LiveCaptions to avoid mic conflicts & OS crash popups.
+                    // WASAPI audio pipeline (2-Way or 1-Way Whisper fallback): stop Windows LiveCaptions to avoid mic conflicts.
                     StopLiveCaptions();
                     liveCaptionsRestartGuard.Reset();
+
+                    if (!forceRestartPipeline && twoWayPipeline != null && twoWayPipeline.IsRunning)
+                    {
+                        if (Caption != null)
+                        {
+                            if (IsLiveCaptionsAlert(Caption.OperatorAlertMessage))
+                                Caption.OperatorAlertMessage = string.Empty;
+                            Caption.CurrentStatus = LogOnlyFlag ? TranslatorStatus.Paused : TranslatorStatus.Listening;
+                        }
+                        return;
+                    }
+
                     StopTwoWayPipelineCore();
                     twoWayPipeline = CreateTwoWayPipeline();
                     twoWayCts = new CancellationTokenSource();
@@ -406,15 +624,26 @@ namespace LiveCaptionsTranslator
                 TwoWayTurnResult? result;
                 string apiLabel;
 
+                bool isOneWayFallback = !twoWay.Enabled;
+                string oneWaySource = GetEffectiveOneWaySourceLanguage();
+                string oneWayTarget = setting?.TargetLanguage ?? twoWay.LanguageB;
+
                 if (twoWay.EngineProvider == TwoWayEngineProvider.GeminiAudio)
                 {
+                    var channelHint = isOneWayFallback
+                        ? (setting?.OneWayReversed == true ? SpeakerSide.SpeakerB : SpeakerSide.SpeakerA)
+                        : chunk.ChannelHint;
                     result = await TwoWayCloudClient.ProcessWithGeminiAudioAsync(
-                        chunk.WavBytes, twoWay, chunk.ChannelHint, dialogueContext, lastSpeaker, token);
+                        chunk.WavBytes, twoWay, channelHint, dialogueContext, lastSpeaker, token);
+                    if (isOneWayFallback && result != null)
+                        result = result with { SpeakerSide = SpeakerSide.None, SourceLanguage = oneWaySource, TargetLanguage = oneWayTarget };
                     apiLabel = $"GeminiAudio/{twoWay.GeminiModel}";
                 }
                 else
                 {
-                    string? forcedLang = LanguagePairRouter.GetForcedSttLanguage(chunk.ChannelHint, twoWay);
+                    string? forcedLang = isOneWayFallback
+                        ? LanguagePairRouter.ExtractPrimarySubtag(oneWaySource)
+                        : LanguagePairRouter.GetForcedSttLanguage(chunk.ChannelHint, twoWay);
                     // Only pass prior source prompt when channel language is fixed; cross-language prompts poison Whisper auto-detect.
                     string? sttPrompt = forcedLang != null ? recentPrompt : null;
                     SttTranscriptionResult stt = twoWay.EngineProvider == TwoWayEngineProvider.LocalWhisper
@@ -423,7 +652,8 @@ namespace LiveCaptionsTranslator
 
                     // When auto-detect drifts to a 3rd language (e.g. Italian/Spanish/Tagalog on EN <-> ID),
                     // drop weak noise or re-decode once constrained to the winning language inside {A, B}.
-                    if (forcedLang == null &&
+                    if (!isOneWayFallback &&
+                        forcedLang == null &&
                         !string.IsNullOrWhiteSpace(stt.Text) &&
                         !string.IsNullOrWhiteSpace(stt.DetectedLanguage) &&
                         !LanguagePairRouter.IsLanguageInPair(stt.DetectedLanguage, twoWay))
@@ -442,12 +672,14 @@ namespace LiveCaptionsTranslator
                     }
 
                     if (LanguagePairRouter.IsIgnorableTranscript(stt.Text) ||
-                        LanguagePairRouter.IsOutOfPairHallucination(stt.Text, stt.DetectedLanguage, twoWay))
+                        (!isOneWayFallback && LanguagePairRouter.IsOutOfPairHallucination(stt.Text, stt.DetectedLanguage, twoWay)))
                     {
                         return null;
                     }
 
-                    var route = LanguagePairRouter.Resolve(stt.Text, stt.DetectedLanguage, chunk.ChannelHint, twoWay, lastSpeaker);
+                    var route = isOneWayFallback
+                        ? new LanguageRouteResult(SpeakerSide.None, oneWaySource, oneWayTarget)
+                        : LanguagePairRouter.Resolve(stt.Text, stt.DetectedLanguage, chunk.ChannelHint, twoWay, lastSpeaker);
 
                     // Progressive preview: surface source transcript immediately while translation is in flight.
                     Caption.OriginalCaption = stt.Text;
@@ -559,7 +791,7 @@ namespace LiveCaptionsTranslator
             {
                 await foreach (var chunk in pipeline.Utterances.ReadAllAsync(token))
                 {
-                    if (LogOnlyFlag || !IsTwoWayActive)
+                    if (LogOnlyFlag || !IsAudioPipelineActive)
                         continue;
 
                     await ProcessTwoWayUtteranceAsync(chunk, token);
@@ -579,7 +811,7 @@ namespace LiveCaptionsTranslator
             var pipeline = new TwoWayAudioPipeline();
             pipeline.SpeakingStateChanged += speaking =>
             {
-                if (Caption == null || LogOnlyFlag || !IsTwoWayActive)
+                if (Caption == null || LogOnlyFlag || !IsAudioPipelineActive)
                     return;
 
                 if (speaking)
@@ -597,7 +829,7 @@ namespace LiveCaptionsTranslator
                 if (Caption != null)
                 {
                     Caption.OperatorAlertMessage = alert;
-                    if (!LogOnlyFlag && IsTwoWayActive)
+                    if (!LogOnlyFlag && IsAudioPipelineActive)
                         Caption.CurrentStatus = TranslatorStatus.Reconnecting;
                 }
             };
@@ -634,7 +866,7 @@ namespace LiveCaptionsTranslator
             {
                 try
                 {
-                    if (IsTwoWayActive)
+                    if (IsAudioPipelineActive)
                     {
                         var pipeline = twoWayPipeline;
                         if (!LogOnlyFlag && Caption != null && pipeline != null &&
@@ -770,7 +1002,7 @@ namespace LiveCaptionsTranslator
                 }
                 catch (Exception ex)
                 {
-                    if (IsTwoWayActive || IsLiveCaptionsTransitioning)
+                    if (IsAudioPipelineActive || IsLiveCaptionsTransitioning)
                     {
                         Thread.Sleep(200);
                         continue;
@@ -788,7 +1020,7 @@ namespace LiveCaptionsTranslator
             {
                 try
                 {
-                    if (IsTwoWayActive)
+                    if (IsAudioPipelineActive)
                     {
                         if (Caption != null && IsLiveCaptionsAlert(Caption.OperatorAlertMessage))
                             Caption.OperatorAlertMessage = string.Empty;
@@ -815,7 +1047,7 @@ namespace LiveCaptionsTranslator
                         if (delayMs < 0)
                         {
                             StopLiveCaptions();
-                            if (Caption != null && !IsTwoWayActive)
+                            if (Caption != null && !IsAudioPipelineActive)
                             {
                                 Caption.CurrentStatus = TranslatorStatus.Standby;
                                 Caption.OperatorAlertMessage =
@@ -832,7 +1064,7 @@ namespace LiveCaptionsTranslator
                         }
 
                         await Task.Delay(delayMs);
-                        if (IsTwoWayActive || Window != null || IsLiveCaptionsTransitioning)
+                        if (IsAudioPipelineActive || Window != null || IsLiveCaptionsTransitioning)
                         {
                             if (Caption != null && IsLiveCaptionsAlert(Caption.OperatorAlertMessage))
                                 Caption.OperatorAlertMessage = string.Empty;
@@ -842,7 +1074,7 @@ namespace LiveCaptionsTranslator
                         try
                         {
                             InitializeLiveCaptions();
-                            if (!IsTwoWayActive && Caption != null)
+                            if (!IsAudioPipelineActive && Caption != null)
                             {
                                 Caption.OperatorAlertMessage = string.Empty;
                                 Caption.CurrentStatus = LogOnlyFlag ? TranslatorStatus.Paused : TranslatorStatus.Listening;
@@ -850,7 +1082,7 @@ namespace LiveCaptionsTranslator
                         }
                         catch (Exception restartEx)
                         {
-                            if (!IsTwoWayActive)
+                            if (!IsAudioPipelineActive)
                                 AppError.NotifyOperator("TranslateLoop.RestartLiveCaptions", restartEx);
                             Window = null;
                         }

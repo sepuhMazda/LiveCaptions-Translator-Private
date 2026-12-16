@@ -236,6 +236,36 @@ namespace LiveCaptionsTranslator.Tests
             Assert.Equal("id-ID", res4.TargetToApply);
         }
 
+        [Fact]
+        public void DirectionCycle_SlotAutoSwap_AndSpeechPackFallbackDetection_WorkConsistently()
+        {
+            // Direct click cycle: A -> B  ==>  A <- B  ==>  A <-> B  ==>  A -> B.
+            Assert.Equal(Utils.TranslationDirectionMode.OneWayReversed,
+                Translator.NextDirectionMode(Utils.TranslationDirectionMode.OneWayForward));
+            Assert.Equal(Utils.TranslationDirectionMode.TwoWay,
+                Translator.NextDirectionMode(Utils.TranslationDirectionMode.OneWayReversed));
+            Assert.Equal(Utils.TranslationDirectionMode.OneWayForward,
+                Translator.NextDirectionMode(Utils.TranslationDirectionMode.TwoWay));
+
+            // Slot update auto-swaps instead of creating an identical A <-> A pair.
+            var tw = new TwoWaySetting { LanguageA = "en-US", LanguageB = "id-ID" };
+            var swappedLeft = Translator.ResolveSlotUpdate(tw, isLeftA: true, "id-ID");
+            Assert.Equal(("id-ID", "en-US"), swappedLeft);
+
+            var swappedRight = Translator.ResolveSlotUpdate(tw, isLeftA: false, "en-US");
+            Assert.Equal(("id-ID", "en-US"), swappedRight);
+
+            var normalRight = Translator.ResolveSlotUpdate(tw, isLeftA: false, "zh-CN");
+            Assert.Equal(("en-US", "zh-CN"), normalRight);
+
+            // Speech pack fallback detection for 1-Way spoken language.
+            string[] installed = ["en-US", "zh-CN"];
+            Assert.False(Translator.NeedsSttFallbackForSpokenLanguage("en-US", installed));
+            Assert.False(Translator.NeedsSttFallbackForSpokenLanguage("zh-CN", installed));
+            Assert.True(Translator.NeedsSttFallbackForSpokenLanguage("id-ID", installed));
+            Assert.True(Translator.NeedsSttFallbackForSpokenLanguage("ja-JP", installed));
+        }
+
         private sealed class SecretHolder
         {
             [System.Text.Json.Serialization.JsonConverter(typeof(ProtectedSecretConverter))]
