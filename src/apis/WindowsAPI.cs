@@ -15,6 +15,11 @@ namespace LiveCaptionsTranslator.apis
         public const int SW_MINIMIZE = 6;
         public const int SW_RESTORE = 9;
 
+        public const uint SWP_NOSIZE = 0x0001;
+        public const uint SWP_NOZORDER = 0x0004;
+        public const uint SWP_NOACTIVATE = 0x0010;
+        public const uint SWP_SHOWWINDOW = 0x0040;
+
         [DllImport("user32.dll", SetLastError = true)]
         public static extern bool ShowWindow(nint hWnd, int nCmdShow);
 
@@ -26,6 +31,13 @@ namespace LiveCaptionsTranslator.apis
 
         [DllImport("user32.dll", SetLastError = true)]
         public static extern bool SetLayeredWindowAttributes(nint hWnd, uint crKey, byte bAlpha, uint dwFlags);
+
+        [DllImport("user32.dll", SetLastError = true)]
+        public static extern bool GetLayeredWindowAttributes(nint hWnd, out uint pcrKey, out byte pbAlpha, out uint pdwFlags);
+
+        [DllImport("user32.dll", SetLastError = true)]
+        public static extern bool SetWindowPos(
+            nint hWnd, nint hWndInsertAfter, int X, int Y, int cx, int cy, uint uFlags);
 
         [DllImport("user32.dll", SetLastError = true)]
         public static extern int GetWindowThreadProcessId(nint hWnd, out int lpdwProcessId);

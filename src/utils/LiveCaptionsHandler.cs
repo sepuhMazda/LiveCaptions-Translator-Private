@@ -117,21 +117,48 @@ namespace LiveCaptionsTranslator.utils
 
         private const int HiddenExStyleMask =
             WindowsAPI.WS_EX_TOOLWINDOW | WindowsAPI.WS_EX_TRANSPARENT | WindowsAPI.WS_EX_NOACTIVATE;
+        private const int OffScreenCoord = -32000;
+        private const int OffScreenThreshold = -10000;
 
-        public static void HideLiveCaptions(AutomationElement? window)
+        private static volatile bool shouldKeepHidden = true;
+        private static long lastHideAppliedTickMs = 0;
+        private static long lastHideCheckTickMs = 0;
+        private static RECT? lastVisibleRect = null;
+
+        public static void HideLiveCaptions(AutomationElement? window) =>
+            HideLiveCaptionsCore(window, updateGraceAnchor: true);
+
+        private static void HideLiveCaptionsCore(AutomationElement? window, bool updateGraceAnchor)
         {
             if (window == null)
                 return;
 
+            shouldKeepHidden = true;
             try
             {
                 nint hWnd = new nint((long)window.Current.NativeWindowHandle);
+                if (WindowsAPI.GetWindowRect(hWnd, out RECT rect) &&
+                    rect.Left > OffScreenThreshold && rect.Top > OffScreenThreshold)
+                {
+                    lastVisibleRect = rect;
+                }
+
                 int exStyle = WindowsAPI.GetWindowLong(hWnd, WindowsAPI.GWL_EXSTYLE);
 
                 // Never call SW_MINIMIZE: on Windows 11 24H2/25H2 WinUI 3 LiveCaptions crashes in CoreMessaging.dll (0xc000027b)
-                // when speech updates a minimized 0x0 XAML Island surface. Use 0-alpha click-through layered style instead.
+                // when speech updates a minimized 0x0 XAML Island surface. Move off-screen at full size + 0-alpha click-through.
                 WindowsAPI.SetWindowLong(hWnd, WindowsAPI.GWL_EXSTYLE, exStyle | HiddenExStyleMask | WindowsAPI.WS_EX_LAYERED);
                 WindowsAPI.SetLayeredWindowAttributes(hWnd, 0, 0, WindowsAPI.LWA_ALPHA);
+                WindowsAPI.SetWindowPos(
+                    hWnd,
+                    nint.Zero,
+                    OffScreenCoord,
+                    OffScreenCoord,
+                    0,
+                    0,
+                    WindowsAPI.SWP_NOSIZE | WindowsAPI.SWP_NOZORDER | WindowsAPI.SWP_NOACTIVATE);
+                if (updateGraceAnchor)
+                    lastHideAppliedTickMs = Environment.TickCount64;
             }
             catch (Exception ex) when (ex is ElementNotAvailableException or COMException or InvalidOperationException)
             {
@@ -143,6 +170,7 @@ namespace LiveCaptionsTranslator.utils
             if (window == null)
                 return;
 
+            shouldKeepHidden = false;
             try
             {
                 nint hWnd = new nint((long)window.Current.NativeWindowHandle);
@@ -150,8 +178,56 @@ namespace LiveCaptionsTranslator.utils
 
                 WindowsAPI.SetLayeredWindowAttributes(hWnd, 0, 255, WindowsAPI.LWA_ALPHA);
                 WindowsAPI.SetWindowLong(hWnd, WindowsAPI.GWL_EXSTYLE, exStyle & ~HiddenExStyleMask);
+
+                if (WindowsAPI.GetWindowRect(hWnd, out RECT cur) &&
+                    (cur.Left <= OffScreenThreshold || cur.Top <= OffScreenThreshold))
+                {
+                    int restoreX = lastVisibleRect is { Left: > OffScreenThreshold } r ? r.Left : 300;
+                    int restoreY = lastVisibleRect is { Top: > OffScreenThreshold } r2 ? r2.Top : 100;
+                    WindowsAPI.SetWindowPos(
+                        hWnd,
+                        nint.Zero,
+                        restoreX,
+                        restoreY,
+                        0,
+                        0,
+                        WindowsAPI.SWP_NOSIZE | WindowsAPI.SWP_NOZORDER | WindowsAPI.SWP_SHOWWINDOW);
+                }
+
                 WindowsAPI.ShowWindow(hWnd, WindowsAPI.SW_RESTORE);
                 WindowsAPI.SetForegroundWindow(hWnd);
+            }
+            catch (Exception ex) when (ex is ElementNotAvailableException or COMException or InvalidOperationException)
+            {
+            }
+        }
+
+        /// <summary>
+        /// Windows 11 LiveCaptions asynchronously resets LWA_ALPHA back to ~234 (and/or repositions) during startup
+        /// and UI refreshes. Cheaply re-applies hide if user has not explicitly shown the window.
+        /// </summary>
+        public static void EnsureHiddenIfRequested(AutomationElement? window)
+        {
+            if (!shouldKeepHidden || window == null)
+                return;
+
+            long now = Environment.TickCount64;
+            if (now - lastHideCheckTickMs < 400)
+                return;
+            lastHideCheckTickMs = now;
+
+            try
+            {
+                nint hWnd = new nint((long)window.Current.NativeWindowHandle);
+                bool isOffScreen = WindowsAPI.GetWindowRect(hWnd, out RECT rect) &&
+                                   (rect.Left <= OffScreenThreshold || rect.Top <= OffScreenThreshold);
+                bool isZeroAlpha = WindowsAPI.GetLayeredWindowAttributes(hWnd, out _, out byte alpha, out uint flags) &&
+                                   (flags & WindowsAPI.LWA_ALPHA) != 0 &&
+                                   alpha == 0;
+
+                bool inStartupGrace = now - lastHideAppliedTickMs < 3500;
+                if ((!isOffScreen && !isZeroAlpha) || (inStartupGrace && (!isOffScreen || !isZeroAlpha)))
+                    HideLiveCaptionsCore(window, updateGraceAnchor: false);
             }
             catch (Exception ex) when (ex is ElementNotAvailableException or COMException or InvalidOperationException)
             {
@@ -167,8 +243,19 @@ namespace LiveCaptionsTranslator.utils
             {
                 nint hWnd = new nint((long)window.Current.NativeWindowHandle);
                 int exStyle = WindowsAPI.GetWindowLong(hWnd, WindowsAPI.GWL_EXSTYLE);
-                return (exStyle & (WindowsAPI.WS_EX_TOOLWINDOW | WindowsAPI.WS_EX_TRANSPARENT)) ==
-                       (WindowsAPI.WS_EX_TOOLWINDOW | WindowsAPI.WS_EX_TRANSPARENT);
+                bool hasStyle = (exStyle & (WindowsAPI.WS_EX_TOOLWINDOW | WindowsAPI.WS_EX_TRANSPARENT)) ==
+                                (WindowsAPI.WS_EX_TOOLWINDOW | WindowsAPI.WS_EX_TRANSPARENT);
+                if (!hasStyle)
+                    return false;
+
+                bool isOffScreen = WindowsAPI.GetWindowRect(hWnd, out RECT rect) &&
+                                   (rect.Left <= OffScreenThreshold || rect.Top <= OffScreenThreshold);
+                if (isOffScreen)
+                    return true;
+
+                return WindowsAPI.GetLayeredWindowAttributes(hWnd, out _, out byte alpha, out uint flags) &&
+                       (flags & WindowsAPI.LWA_ALPHA) != 0 &&
+                       alpha == 0;
             }
             catch (Exception ex) when (ex is ElementNotAvailableException or COMException or InvalidOperationException)
             {

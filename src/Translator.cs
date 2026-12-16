@@ -894,6 +894,7 @@ namespace LiveCaptionsTranslator
                         // Check LiveCaptions.exe still alive
                         var info = currentWindow.Current;
                         var name = info.Name;
+                        LiveCaptionsHandler.EnsureHiddenIfRequested(currentWindow);
                         // Get the text recognized by LiveCaptions (10-20ms)
                         fullText = LiveCaptionsHandler.GetCaptions(currentWindow);
                     }
