@@ -32,6 +32,8 @@ namespace LiveCaptionsTranslator.audio
         private const int FrameMs = 20;
         private const int FrameSamples = TargetSampleRate * FrameMs / 1000; // 320 samples
         private const int KeepTrailingSilenceMs = 160;
+        private const int SoftSplitSilenceMs = 180;
+        private const int SplitSearchWindowMs = 400;
 
         private readonly SpeakerSide _channelHint;
         private readonly Func<VadConfig> _configProvider;
@@ -231,9 +233,15 @@ namespace LiveCaptionsTranslator.audio
             }
 
             int maxSamples = Math.Clamp(cfg.MaxUtteranceSeconds, 3, 60) * TargetSampleRate;
-            if (_trailingSilenceMs >= Math.Clamp(cfg.SilencePauseMs, 200, 3000))
+            int silencePauseMs = Math.Clamp(cfg.SilencePauseMs, 200, 3000);
+            int minUtteranceMs = Math.Clamp(cfg.MinUtteranceMs, 100, 2000);
+            int softSplitSamples = maxSamples * 55 / 100;
+            bool softSplitReady = _utteranceSamples.Count >= softSplitSamples &&
+                                  _trailingSilenceMs >= Math.Min(silencePauseMs, SoftSplitSilenceMs);
+
+            if (_trailingSilenceMs >= silencePauseMs || softSplitReady)
             {
-                if (_speechMs >= Math.Clamp(cfg.MinUtteranceMs, 100, 2000))
+                if (_speechMs >= minUtteranceMs)
                 {
                     int trimMs = Math.Max(0, _trailingSilenceMs - KeepTrailingSilenceMs);
                     int trimSamples = Math.Min(trimMs * TargetSampleRate / 1000, Math.Max(0, _utteranceSamples.Count - FrameSamples));
@@ -246,15 +254,56 @@ namespace LiveCaptionsTranslator.audio
             }
             else if (_utteranceSamples.Count >= maxSamples)
             {
-                if (_speechMs >= Math.Clamp(cfg.MinUtteranceMs, 100, 2000))
-                    chunk = BuildUtteranceChunk(_utteranceSamples, _channelHint);
+                int minSplitSamples = Math.Max(FrameSamples, minUtteranceMs * TargetSampleRate / 1000);
+                int splitIndex = FindLowestEnergySplitIndex(_utteranceSamples, minSplitSamples);
 
-                _utteranceSamples.Clear();
-                _speechMs = 0;
+                if (_speechMs >= minUtteranceMs)
+                    chunk = BuildUtteranceChunk(_utteranceSamples, _channelHint, splitIndex);
+
+                // Carry audio after the lowest-energy dip into the next segment so words aren't sliced mid-syllable.
+                if (splitIndex < _utteranceSamples.Count)
+                {
+                    _utteranceSamples.RemoveRange(0, splitIndex);
+                    _speechMs = _utteranceSamples.Count * 1000 / TargetSampleRate;
+                }
+                else
+                {
+                    _utteranceSamples.Clear();
+                    _speechMs = 0;
+                }
                 _trailingSilenceMs = 0;
             }
 
             return (chunk, speakChanged, uiLevel);
+        }
+
+        private static int FindLowestEnergySplitIndex(List<short> samples, int minSplitSamples)
+        {
+            int total = samples.Count;
+            int searchSamples = SplitSearchWindowMs * TargetSampleRate / 1000;
+            int start = Math.Max(minSplitSamples, total - searchSamples);
+            if (start + FrameSamples >= total)
+                return total;
+
+            int bestIndex = total;
+            double bestEnergy = double.MaxValue;
+            for (int pos = start; pos + FrameSamples <= total; pos += FrameSamples)
+            {
+                double energy = 0;
+                for (int i = 0; i < FrameSamples; i++)
+                {
+                    double s = samples[pos + i];
+                    energy += s * s;
+                }
+
+                if (energy < bestEnergy)
+                {
+                    bestEnergy = energy;
+                    bestIndex = pos + FrameSamples / 2;
+                }
+            }
+
+            return bestIndex;
         }
 
         private void EnsurePreRollCapacity(int preRollMs)

@@ -146,6 +146,7 @@
     <sys:String x:Key="Loc.TwoWay.WhisperNotInstalled">未安装（按需可选下载）</sys:String>
     <sys:String x:Key="Loc.TwoWay.WhisperModel">GGML 模型文件名</sys:String>
     <sys:String x:Key="Loc.TwoWay.WhisperPort">端口 (0 = 自动)</sys:String>
+    <sys:String x:Key="Loc.TwoWay.WhisperThreads">CPU 线程数 (0 = 自动)</sys:String>
     <sys:String x:Key="Loc.TwoWay.WhisperServerUrl">Whisper 服务端 ZIP 地址</sys:String>
     <sys:String x:Key="Loc.TwoWay.WhisperModelBaseUrl">模型下载基础地址</sys:String>
     <sys:String x:Key="Loc.TwoWay.WhisperDir">附加文件存储目录（本地 Whisper）</sys:String>

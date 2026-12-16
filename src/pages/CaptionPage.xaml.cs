@@ -139,7 +139,7 @@ namespace LiveCaptionsTranslator
             {
                 string a = ConversationEntry.FormatShortLanguageTag(twoWay.LanguageA);
                 string b = ConversationEntry.FormatShortLanguageTag(twoWay.LanguageB);
-                TwoWayToggleLabel.Text = $"⇄ {a} ⇄ {b}";
+                TwoWayToggleLabel.Text = $"{a} ⇄ {b}";
                 TwoWayToggleButton.Appearance = ControlAppearance.Primary;
             }
             else

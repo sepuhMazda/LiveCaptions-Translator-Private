@@ -85,5 +85,17 @@ namespace LiveCaptionsTranslator.Tests
             Assert.False(LanguagePairRouter.IsIgnorableTranscript("你好"));
             Assert.False(LanguagePairRouter.IsIgnorableTranscript("Nama saya Hanif"));
         }
+
+        [Fact]
+        public void IsOutOfPairHallucination_RejectsForeignScripts_OnlyWhenOutsideActivePair()
+        {
+            var idEn = new TwoWaySetting { LanguageA = "id-ID", LanguageB = "en-US" };
+            var zhId = new TwoWaySetting { LanguageA = "zh-CN", LanguageB = "id-ID" };
+
+            Assert.True(LanguagePairRouter.IsOutOfPairHallucination("一下就", idEn));
+            Assert.True(LanguagePairRouter.IsOutOfPairHallucination("안녕하세요", idEn));
+            Assert.False(LanguagePairRouter.IsOutOfPairHallucination("Tolong cepat sedikit", idEn));
+            Assert.False(LanguagePairRouter.IsOutOfPairHallucination("一下就", zhId));
+        }
     }
 }

@@ -51,9 +51,9 @@ namespace LiveCaptionsTranslator.models
         private int contextTurns = 6;
 
         private double vadSensitivity = 0.015;
-        private int silencePauseMs = 650;
+        private int silencePauseMs = 500;
         private int minUtteranceMs = 350;
-        private int maxUtteranceSeconds = 15;
+        private int maxUtteranceSeconds = 8;
         private int preRollMs = 300;
 
         private string localWhisperDirectory = string.Empty;
@@ -61,6 +61,7 @@ namespace LiveCaptionsTranslator.models
         private string localWhisperServerUrl = DefaultLocalWhisperServerUrl;
         private string localWhisperModelBaseUrl = DefaultLocalWhisperModelBaseUrl;
         private int localWhisperPort = 0;
+        private int localWhisperThreads = 0;
 
         private string geminiApiBaseUrl = DefaultGeminiApiBaseUrl;
         private string geminiApiKey = string.Empty;
@@ -188,6 +189,17 @@ namespace LiveCaptionsTranslator.models
             set => SetField(ref localWhisperPort, Math.Clamp(value, 0, 65535));
         }
 
+        public int LocalWhisperThreads
+        {
+            get => localWhisperThreads;
+            set => SetField(ref localWhisperThreads, Math.Clamp(value, 0, 32));
+        }
+
+        public int ResolveLocalWhisperThreads() =>
+            localWhisperThreads > 0
+                ? Math.Clamp(localWhisperThreads, 1, 32)
+                : Math.Clamp(Environment.ProcessorCount / 2, 4, 12);
+
         public string GeminiApiBaseUrl
         {
             get => geminiApiBaseUrl;
@@ -291,6 +303,7 @@ namespace LiveCaptionsTranslator.models
                 : localWhisperServerUrl.Trim();
             localWhisperModelBaseUrl = string.IsNullOrWhiteSpace(localWhisperModelBaseUrl) ? DefaultLocalWhisperModelBaseUrl : localWhisperModelBaseUrl.Trim();
             localWhisperPort = Math.Clamp(localWhisperPort, 0, 65535);
+            localWhisperThreads = Math.Clamp(localWhisperThreads, 0, 32);
 
             geminiApiBaseUrl = string.IsNullOrWhiteSpace(geminiApiBaseUrl) ? DefaultGeminiApiBaseUrl : geminiApiBaseUrl.Trim();
             geminiApiKey ??= string.Empty;

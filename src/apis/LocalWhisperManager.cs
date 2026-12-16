@@ -7,6 +7,7 @@ using System.Net.Http.Headers;
 using System.Net.Sockets;
 using System.Runtime.InteropServices;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using LiveCaptionsTranslator.models;
 using LiveCaptionsTranslator.utils;
 
@@ -47,9 +48,11 @@ namespace LiveCaptionsTranslator.apis
         };
 
         private static readonly SemaphoreSlim ServerGate = new(1, 1);
+        private static readonly Regex MultiWhitespaceRegex = new(@"\s+", RegexOptions.Compiled);
         private static Process? _serverProcess;
         private static string? _runningModelPath;
         private static int _runningPort;
+        private static int _runningThreads;
 
         public static LocalWhisperStatus GetStatus(TwoWaySetting setting)
         {
@@ -258,12 +261,48 @@ namespace LiveCaptionsTranslator.apis
             using var doc = JsonDocument.Parse(json);
             var root = doc.RootElement;
             string text = root.TryGetProperty("text", out var tProp) && tProp.ValueKind == JsonValueKind.String
-                ? (tProp.GetString() ?? string.Empty).Trim()
+                ? NormalizeTranscriptText(tProp.GetString())
                 : string.Empty;
             string lang = root.TryGetProperty("language", out var lProp) && lProp.ValueKind == JsonValueKind.String
                 ? (lProp.GetString() ?? string.Empty).Trim()
                 : string.Empty;
+
+            // Drop pure silence/noise hallucinations when every verbose_json segment reports high no_speech_prob.
+            if (!string.IsNullOrEmpty(text) &&
+                root.TryGetProperty("segments", out var segments) &&
+                segments.ValueKind == JsonValueKind.Array &&
+                IsAllNoSpeech(segments))
+            {
+                return new SttTranscriptionResult(string.Empty, lang);
+            }
+
             return new SttTranscriptionResult(text, lang);
+        }
+
+        internal static string NormalizeTranscriptText(string? raw)
+        {
+            if (string.IsNullOrWhiteSpace(raw))
+                return string.Empty;
+            return MultiWhitespaceRegex.Replace(raw.Trim(), " ");
+        }
+
+        private static bool IsAllNoSpeech(JsonElement segments)
+        {
+            int count = 0;
+            foreach (var seg in segments.EnumerateArray())
+            {
+                if (!seg.TryGetProperty("no_speech_prob", out var probProp) ||
+                    probProp.ValueKind != JsonValueKind.Number)
+                {
+                    return false;
+                }
+
+                count++;
+                if (probProp.GetDouble() < 0.75)
+                    return false;
+            }
+
+            return count > 0;
         }
 
         private static async Task<int> EnsureServerRunningAsync(TwoWaySetting setting, CancellationToken token)
@@ -275,11 +314,14 @@ namespace LiveCaptionsTranslator.apis
                     "Local Whisper engine or model is not installed. Download it in Settings (Power User Mode) or choose a cloud engine.");
             }
 
+            int desiredThreads = setting.ResolveLocalWhisperThreads();
+
             await ServerGate.WaitAsync(token);
             try
             {
                 if (_serverProcess != null && !_serverProcess.HasExited &&
                     string.Equals(_runningModelPath, status.ModelFilePath, StringComparison.OrdinalIgnoreCase) &&
+                    _runningThreads == desiredThreads &&
                     (setting.LocalWhisperPort == 0 || setting.LocalWhisperPort == _runningPort))
                 {
                     return _runningPort;
@@ -303,6 +345,14 @@ namespace LiveCaptionsTranslator.apis
                 startInfo.ArgumentList.Add(port.ToString());
                 startInfo.ArgumentList.Add("--model");
                 startInfo.ArgumentList.Add(status.ModelFilePath);
+                startInfo.ArgumentList.Add("--threads");
+                startInfo.ArgumentList.Add(desiredThreads.ToString());
+                // Greedy decode without 6x temperature fallback retries cuts CPU latency ~5x on live speech.
+                startInfo.ArgumentList.Add("--best-of");
+                startInfo.ArgumentList.Add("1");
+                startInfo.ArgumentList.Add("--no-fallback");
+                startInfo.ArgumentList.Add("--no-timestamps");
+                startInfo.ArgumentList.Add("--suppress-nst");
 
                 var proc = Process.Start(startInfo)
                     ?? throw new InvalidOperationException("Failed to start whisper-server.exe.");
@@ -314,6 +364,7 @@ namespace LiveCaptionsTranslator.apis
                 _serverProcess = proc;
                 _runningModelPath = status.ModelFilePath;
                 _runningPort = port;
+                _runningThreads = desiredThreads;
 
                 await WaitForServerReadyAsync(proc, port, token);
                 return port;
@@ -383,6 +434,7 @@ namespace LiveCaptionsTranslator.apis
 
             _runningModelPath = null;
             _runningPort = 0;
+            _runningThreads = 0;
         }
 
         private static async Task<string> ResolveServerDownloadUrlAsync(string configuredUrl, CancellationToken token)

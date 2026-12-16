@@ -109,6 +109,31 @@ namespace LiveCaptionsTranslator.Tests
             }
         }
 
+        [Fact]
+        public void ParseWhisperJson_NormalizesNewlines_AndDropsHighNoSpeechHallucinations()
+        {
+            string multilineJson = """
+                {
+                  "text": "I agree that it isn't fast\n  so we need to update\r\n quickly ",
+                  "language": "en",
+                  "segments": [{ "no_speech_prob": 0.12 }]
+                }
+                """;
+            var clean = LocalWhisperManager.ParseWhisperJson(multilineJson);
+            Assert.Equal("I agree that it isn't fast so we need to update quickly", clean.Text);
+            Assert.Equal("en", clean.DetectedLanguage);
+
+            string hallucinationJson = """
+                {
+                  "text": "一下就",
+                  "language": "zh",
+                  "segments": [{ "no_speech_prob": 0.86 }]
+                }
+                """;
+            var dropped = LocalWhisperManager.ParseWhisperJson(hallucinationJson);
+            Assert.Equal(string.Empty, dropped.Text);
+        }
+
         private static void AddEntry(ZipArchive archive, string path, string content)
         {
             var entry = archive.CreateEntry(path);

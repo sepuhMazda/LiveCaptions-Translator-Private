@@ -37,6 +37,37 @@ namespace LiveCaptionsTranslator.apis
             return HallucinationArtifactRegex.IsMatch(trimmed);
         }
 
+        public static bool IsOutOfPairHallucination(string? transcript, TwoWaySetting setting)
+        {
+            if (string.IsNullOrWhiteSpace(transcript))
+                return true;
+
+            string primaryA = ExtractPrimarySubtag(setting.LanguageA) ?? string.Empty;
+            string primaryB = ExtractPrimarySubtag(setting.LanguageB) ?? string.Empty;
+            var (cjk, kana, hangul, arabic, cyrillic, latin) = CountScripts(transcript);
+            int total = cjk + kana + hangul + arabic + cyrillic + latin;
+            if (total == 0)
+                return true;
+
+            bool pairAllowsCjk = primaryA is "zh" or "ja" || primaryB is "zh" or "ja";
+            if (!pairAllowsCjk && (double)(cjk + kana) / total >= 0.5)
+                return true;
+
+            bool pairAllowsHangul = primaryA == "ko" || primaryB == "ko";
+            if (!pairAllowsHangul && (double)hangul / total >= 0.5)
+                return true;
+
+            bool pairAllowsArabic = primaryA == "ar" || primaryB == "ar";
+            if (!pairAllowsArabic && (double)arabic / total >= 0.5)
+                return true;
+
+            bool pairAllowsCyrillic = primaryA == "ru" || primaryB == "ru";
+            if (!pairAllowsCyrillic && (double)cyrillic / total >= 0.5)
+                return true;
+
+            return false;
+        }
+
         public static string? GetForcedSttLanguage(SpeakerSide channelHint, TwoWaySetting setting)
         {
             string? tag = channelHint switch

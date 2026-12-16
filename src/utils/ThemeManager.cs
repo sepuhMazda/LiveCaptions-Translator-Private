@@ -147,8 +147,13 @@ namespace LiveCaptionsTranslator.utils
                 res["App.SpeakerABadgeBg"] = useSystemAccent
                     ? FrozenBlend(System.Windows.Media.Color.FromRgb(0x20, 0x20, 0x20), accent, 0.24)
                     : Frozen(0x16, 0x35, 0x33);
-                res["App.SpeakerABadgeFg"] = useSystemAccent ? Frozen(accent) : Frozen(0x5E, 0xEA, 0xD4);
-                res["App.SpeakerABadgeBorder"] = useSystemAccent ? Frozen(accent) : Frozen(0x2A, 0x8C, 0x84);
+                // Lighten dark Windows system accents (e.g. deep purple/blue) so Speaker A badge text stays WCAG-readable.
+                res["App.SpeakerABadgeFg"] = useSystemAccent
+                    ? FrozenBlend(accent, Colors.White, 0.54)
+                    : Frozen(0x5E, 0xEA, 0xD4);
+                res["App.SpeakerABadgeBorder"] = useSystemAccent
+                    ? FrozenBlend(accent, Colors.White, 0.28)
+                    : Frozen(0x2A, 0x8C, 0x84);
                 res["App.SpeakerBActiveBg"] = Frozen(0x2F, 0x24, 0x15);
                 res["App.SpeakerBActiveBorder"] = Frozen(0xD9, 0x77, 0x06);
                 res["App.SpeakerBBadgeBg"] = Frozen(0x36, 0x26, 0x12);

@@ -104,6 +104,7 @@ namespace LiveCaptionsTranslator.Tests
                 MaxUtteranceSeconds = 1,
                 PreRollMs = -100,
                 ContextTurns = 99,
+                LocalWhisperThreads = 99,
                 LocalWhisperServerUrl = "https://github.com/ggml-org/whisper.cpp/releases/latest/download/whisper-bin-x64.zip"
             };
             tw.NormalizeDefaults();
@@ -114,6 +115,9 @@ namespace LiveCaptionsTranslator.Tests
             Assert.InRange(tw.MaxUtteranceSeconds, 3, 60);
             Assert.InRange(tw.PreRollMs, 0, 1000);
             Assert.InRange(tw.ContextTurns, 0, 20);
+            Assert.Equal(32, tw.LocalWhisperThreads);
+            tw.LocalWhisperThreads = 0;
+            Assert.InRange(tw.ResolveLocalWhisperThreads(), 4, 12);
             Assert.Equal(TwoWaySetting.DefaultLocalWhisperServerUrl, tw.LocalWhisperServerUrl);
         }
 

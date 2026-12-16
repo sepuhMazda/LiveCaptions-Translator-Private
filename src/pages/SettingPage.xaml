@@ -608,15 +608,31 @@
                                     <TextBlock Margin="0,8,0,4" FontSize="12" Opacity="0.72" Text="{DynamicResource Loc.TwoWay.WhisperModelBaseUrl}" />
                                     <ui:TextBox Text="{Binding TwoWay.LocalWhisperModelBaseUrl, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" />
 
-                                    <TextBlock Margin="0,8,0,4" FontSize="12" Opacity="0.72" Text="{DynamicResource Loc.TwoWay.WhisperPort}" />
-                                    <ui:NumberBox
-                                        Width="140"
-                                        HorizontalAlignment="Left"
-                                        ClearButtonEnabled="False"
-                                        Maximum="65535"
-                                        Minimum="0"
-                                        SmallChange="1"
-                                        Value="{Binding TwoWay.LocalWhisperPort, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                    <Grid Margin="0,8,0,0">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="12" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0">
+                                            <TextBlock Margin="0,0,0,4" FontSize="12" Opacity="0.72" Text="{DynamicResource Loc.TwoWay.WhisperPort}" />
+                                            <ui:NumberBox
+                                                ClearButtonEnabled="False"
+                                                Maximum="65535"
+                                                Minimum="0"
+                                                SmallChange="1"
+                                                Value="{Binding TwoWay.LocalWhisperPort, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="2">
+                                            <TextBlock Margin="0,0,0,4" FontSize="12" Opacity="0.72" Text="{DynamicResource Loc.TwoWay.WhisperThreads}" />
+                                            <ui:NumberBox
+                                                ClearButtonEnabled="False"
+                                                Maximum="32"
+                                                Minimum="0"
+                                                SmallChange="1"
+                                                Value="{Binding TwoWay.LocalWhisperThreads, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                        </StackPanel>
+                                    </Grid>
 
                                     <Grid Margin="0,8,0,4">
                                         <Grid.ColumnDefinitions>

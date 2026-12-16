@@ -172,18 +172,22 @@ namespace LiveCaptionsTranslator.models
                 return;
 
             OperatorAlertMessage = string.Empty;
-            LatestSessionTranslation = cleanTranslation;
-
-            lock (_dialogueLock)
+            bool isPreviewPlaceholder = !isFinal && cleanTranslation == "…";
+            if (!isPreviewPlaceholder)
             {
-                var turn = (speakerSide, sourceLanguage ?? string.Empty, targetLanguage ?? string.Empty, sourceText, cleanTranslation);
-                if (isOverwrite && _recentDialogue.Count > 0)
-                    _recentDialogue[^1] = turn;
-                else
+                LatestSessionTranslation = cleanTranslation;
+
+                lock (_dialogueLock)
                 {
-                    _recentDialogue.Add(turn);
-                    if (_recentDialogue.Count > MAX_CONTEXTS * 2)
-                        _recentDialogue.RemoveAt(0);
+                    var turn = (speakerSide, sourceLanguage ?? string.Empty, targetLanguage ?? string.Empty, sourceText, cleanTranslation);
+                    if (isOverwrite && _recentDialogue.Count > 0)
+                        _recentDialogue[^1] = turn;
+                    else
+                    {
+                        _recentDialogue.Add(turn);
+                        if (_recentDialogue.Count > MAX_CONTEXTS * 2)
+                            _recentDialogue.RemoveAt(0);
+                    }
                 }
             }
 
@@ -221,6 +225,19 @@ namespace LiveCaptionsTranslator.models
 
                 while (SessionFeed.Count > MAX_SESSION_FEED)
                     SessionFeed.RemoveAt(0);
+            });
+        }
+
+        public void DiscardLastInterimEntry()
+        {
+            RunOnUI(() =>
+            {
+                if (SessionFeed.Count > 0 && SessionFeed[^1].IsInterim)
+                {
+                    SessionFeed.RemoveAt(SessionFeed.Count - 1);
+                    if (SessionFeed.Count > 0)
+                        SessionFeed[^1].IsActive = true;
+                }
             });
         }
 

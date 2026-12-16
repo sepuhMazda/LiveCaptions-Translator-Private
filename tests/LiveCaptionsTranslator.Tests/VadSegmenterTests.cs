@@ -71,6 +71,21 @@ namespace LiveCaptionsTranslator.Tests
             Assert.Equal(2, chunks.Count);
         }
 
+        [Fact]
+        public void ProcessPcm16k_SoftSplitsOnBriefBreathPause_AfterThreshold()
+        {
+            var cfg = new VadConfig(Sensitivity: 0.02, SilencePauseMs: 650, MinUtteranceMs: 300, MaxUtteranceSeconds: 8, PreRollMs: 200);
+            var chunks = new List<UtteranceChunk>();
+            var seg = new VadUtteranceSegmenter(SpeakerSide.None, () => cfg, chunks.Add);
+
+            // 4.6s speech (>55% of 8s) followed by a brief 200ms breath pause (<650ms) triggers soft-split immediately.
+            seg.ProcessPcm16k(GeneratePcm16k(ms: 4600, amplitude: 7000));
+            Assert.Empty(chunks);
+
+            seg.ProcessPcm16k(GeneratePcm16k(ms: 200, amplitude: 0));
+            Assert.Single(chunks);
+        }
+
         private static byte[] GenerateStereoFloat(int sampleRate, int ms, float amplitude)
         {
             int frames = sampleRate * ms / 1000;

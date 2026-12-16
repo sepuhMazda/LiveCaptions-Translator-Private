@@ -146,6 +146,7 @@
     <sys:String x:Key="Loc.TwoWay.WhisperNotInstalled">Not installed (optional on-demand download)</sys:String>
     <sys:String x:Key="Loc.TwoWay.WhisperModel">GGML Model Filename</sys:String>
     <sys:String x:Key="Loc.TwoWay.WhisperPort">Port (0 = Auto)</sys:String>
+    <sys:String x:Key="Loc.TwoWay.WhisperThreads">CPU Threads (0 = Auto)</sys:String>
     <sys:String x:Key="Loc.TwoWay.WhisperServerUrl">Whisper Server ZIP URL</sys:String>
     <sys:String x:Key="Loc.TwoWay.WhisperModelBaseUrl">Model Download Base URL</sys:String>
     <sys:String x:Key="Loc.TwoWay.WhisperDir">Additional Files Folder (Local Whisper)</sys:String>

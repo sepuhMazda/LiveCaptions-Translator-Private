@@ -137,6 +137,7 @@ namespace LiveCaptionsTranslator
             if (!LogOnlyFlag)
                 Caption.CurrentStatus = TranslatorStatus.Translating;
 
+            bool previewShown = false;
             try
             {
                 TwoWayTurnResult? result;
@@ -151,22 +152,45 @@ namespace LiveCaptionsTranslator
                 else
                 {
                     string? forcedLang = LanguagePairRouter.GetForcedSttLanguage(chunk.ChannelHint, twoWay);
+                    // Only pass prior source prompt when channel language is fixed; cross-language prompts poison Whisper auto-detect.
+                    string? sttPrompt = forcedLang != null ? recentPrompt : null;
                     SttTranscriptionResult stt = twoWay.EngineProvider == TwoWayEngineProvider.LocalWhisper
-                        ? await LocalWhisperManager.TranscribeAsync(chunk.WavBytes, twoWay, forcedLang, recentPrompt, token)
-                        : await TwoWayCloudClient.TranscribeOpenAiCompatibleAsync(chunk.WavBytes, twoWay, forcedLang, recentPrompt, token);
+                        ? await LocalWhisperManager.TranscribeAsync(chunk.WavBytes, twoWay, forcedLang, sttPrompt, token)
+                        : await TwoWayCloudClient.TranscribeOpenAiCompatibleAsync(chunk.WavBytes, twoWay, forcedLang, sttPrompt, token);
 
-                    if (LanguagePairRouter.IsIgnorableTranscript(stt.Text))
+                    if (LanguagePairRouter.IsIgnorableTranscript(stt.Text) ||
+                        LanguagePairRouter.IsOutOfPairHallucination(stt.Text, twoWay))
+                    {
                         return null;
+                    }
 
                     var route = LanguagePairRouter.Resolve(stt.Text, stt.DetectedLanguage, chunk.ChannelHint, twoWay, lastSpeaker);
+
+                    // Progressive preview: surface source transcript immediately while translation is in flight.
+                    Caption.OriginalCaption = stt.Text;
+                    Caption.DisplayOriginalCaption = TextUtil.ShortenDisplaySentence(stt.Text, TextUtil.VERYLONG_THRESHOLD);
+                    Caption.UpsertSessionEntry(
+                        stt.Text,
+                        "…",
+                        isOverwrite: false,
+                        isFinal: false,
+                        speakerSide: route.SpeakerSide,
+                        sourceLanguage: route.SourceLanguage,
+                        targetLanguage: route.TargetLanguage);
+                    previewShown = true;
+
                     string translated = await TranslateAPI.TranslateWithTargetAsync(
                         stt.Text, route.TargetLanguage, route.SourceLanguage, dialogueContext, token);
 
                     if (string.IsNullOrWhiteSpace(translated))
+                    {
+                        Caption.DiscardLastInterimEntry();
                         return null;
+                    }
 
                     if (translated.Contains("[ERROR]") || translated.Contains("[WARNING]"))
                     {
+                        Caption.DiscardLastInterimEntry();
                         Caption.OperatorAlertMessage = translated;
                         return null;
                     }
@@ -191,11 +215,12 @@ namespace LiveCaptionsTranslator
                 Caption.UpsertSessionEntry(
                     result.SourceText,
                     result.TranslatedText,
-                    isOverwrite: false,
+                    isOverwrite: previewShown,
                     isFinal: true,
                     speakerSide: result.SpeakerSide,
                     sourceLanguage: result.SourceLanguage,
                     targetLanguage: result.TargetLanguage);
+                previewShown = false;
 
                 try
                 {
@@ -232,6 +257,9 @@ namespace LiveCaptionsTranslator
             }
             finally
             {
+                if (previewShown)
+                    Caption?.DiscardLastInterimEntry();
+
                 if (Caption != null)
                 {
                     if (LogOnlyFlag)
