@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Text;
 using System.Text.RegularExpressions;
 using System.Windows.Automation;
 using Microsoft.Win32;
@@ -34,22 +35,64 @@ namespace LiveCaptionsTranslator.utils
             KillAllProcessesByPName(PROCESS_NAME);
 
             using Process? process = StartLiveCaptionsProcess();
+            var sw = Stopwatch.StartNew();
 
-            for (int attemptCount = 0; attemptCount < 200; attemptCount++)
+            // Intercept HWND via EnumWindows (~120ms, before IsWindowVisible turns true) to prevent visible startup flash.
+            nint hWnd = nint.Zero;
+            while (sw.ElapsedMilliseconds < 10000)
+            {
+                hWnd = FindLiveCaptionsWindowHandle();
+                if (hWnd != nint.Zero)
+                {
+                    HideWindowHandle(hWnd, updateGraceAnchor: true);
+                    break;
+                }
+
+                // Allow time for Windows 11 AppModel/broker handoff when the initial stub exits immediately.
+                if (sw.ElapsedMilliseconds >= 2000 && process.HasExited && !HasRunningLiveCaptionsProcess())
+                    break;
+
+                Thread.Sleep(10);
+            }
+
+            if (hWnd != nint.Zero)
+            {
+                // Keep enforcing off-screen + 0-alpha briefly while WinUI finishes layout & first ShowWindow (~450ms).
+                var settleSw = Stopwatch.StartNew();
+                while (settleSw.ElapsedMilliseconds < 500)
+                {
+                    HideWindowHandle(hWnd, updateGraceAnchor: true);
+                    if (WindowsAPI.IsWindowVisible(hWnd) && settleSw.ElapsedMilliseconds >= 200)
+                        break;
+                    Thread.Sleep(15);
+                }
+
+                try
+                {
+                    var fromHandle = AutomationElement.FromHandle(hWnd);
+                    if (fromHandle != null)
+                        return fromHandle;
+                }
+                catch (Exception ex) when (ex is ElementNotAvailableException or COMException or ArgumentException)
+                {
+                    AppError.LogThrottled("LaunchLiveCaptions.FromHandle", ex.Message, ex, cooldownSeconds: 15);
+                }
+            }
+
+            for (int attemptCount = 0; attemptCount < 60; attemptCount++)
             {
                 try
                 {
                     var window = FindLiveCaptionsWindow();
                     if (window != null)
+                    {
+                        HideLiveCaptions(window);
                         return window;
+                    }
                 }
                 catch (Exception ex) when (ex is ElementNotAvailableException or COMException)
                 {
                 }
-
-                // Allow time for Windows 11 AppModel/broker handoff when the initial stub exits immediately.
-                if (attemptCount >= 40 && process.HasExited && !HasRunningLiveCaptionsProcess())
-                    break;
 
                 Thread.Sleep(50);
             }
@@ -57,6 +100,24 @@ namespace LiveCaptionsTranslator.utils
             throw new TimeoutException(
                 AppError.Localize("Loc.Error.LiveCaptionsTimeout",
                     "Windows LiveCaptions did not respond in time."));
+        }
+
+        private static nint FindLiveCaptionsWindowHandle()
+        {
+            nint found = nint.Zero;
+            var className = new StringBuilder(64);
+            WindowsAPI.EnumWindows((h, _) =>
+            {
+                className.Clear();
+                if (WindowsAPI.GetClassName(h, className, className.Capacity) > 0 &&
+                    string.Equals(className.ToString(), "LiveCaptionsDesktopWindow", StringComparison.Ordinal))
+                {
+                    found = h;
+                    return false;
+                }
+                return true;
+            }, nint.Zero);
+            return found;
         }
 
         private static bool HasRunningLiveCaptionsProcess()
@@ -133,37 +194,46 @@ namespace LiveCaptionsTranslator.utils
             if (window == null)
                 return;
 
-            shouldKeepHidden = true;
             try
             {
                 nint hWnd = new nint((long)window.Current.NativeWindowHandle);
-                if (WindowsAPI.GetWindowRect(hWnd, out RECT rect) &&
-                    rect.Left > OffScreenThreshold && rect.Top > OffScreenThreshold)
-                {
-                    lastVisibleRect = rect;
-                }
-
-                int exStyle = WindowsAPI.GetWindowLong(hWnd, WindowsAPI.GWL_EXSTYLE);
-
-                // Never call SW_MINIMIZE: on Windows 11 24H2/25H2 WinUI 3 LiveCaptions crashes in CoreMessaging.dll (0xc000027b)
-                // when speech updates a minimized 0x0 XAML Island surface. Move off-screen at full size + 0-alpha click-through.
-                WindowsAPI.SetWindowLong(hWnd, WindowsAPI.GWL_EXSTYLE, exStyle | HiddenExStyleMask | WindowsAPI.WS_EX_LAYERED);
-                WindowsAPI.SetLayeredWindowAttributes(hWnd, 0, 0, WindowsAPI.LWA_ALPHA);
-                WindowsAPI.SetWindowPos(
-                    hWnd,
-                    nint.Zero,
-                    OffScreenCoord,
-                    OffScreenCoord,
-                    0,
-                    0,
-                    WindowsAPI.SWP_NOSIZE | WindowsAPI.SWP_NOZORDER | WindowsAPI.SWP_NOACTIVATE);
-                if (updateGraceAnchor)
-                    lastHideAppliedTickMs = Environment.TickCount64;
+                HideWindowHandle(hWnd, updateGraceAnchor);
             }
             catch (Exception ex) when (ex is ElementNotAvailableException or COMException or InvalidOperationException)
             {
                 AppError.LogThrottled("LiveCaptionsHandler.Hide", ex.Message, ex, cooldownSeconds: 15);
             }
+        }
+
+        private static void HideWindowHandle(nint hWnd, bool updateGraceAnchor)
+        {
+            if (hWnd == nint.Zero)
+                return;
+
+            shouldKeepHidden = true;
+            if (WindowsAPI.GetWindowRect(hWnd, out RECT rect) &&
+                rect.Left > OffScreenThreshold && rect.Top > OffScreenThreshold &&
+                (rect.Right - rect.Left) >= 150 && (rect.Bottom - rect.Top) >= 60)
+            {
+                lastVisibleRect = rect;
+            }
+
+            int exStyle = WindowsAPI.GetWindowLong(hWnd, WindowsAPI.GWL_EXSTYLE);
+
+            // Never call SW_MINIMIZE: on Windows 11 24H2/25H2 WinUI 3 LiveCaptions crashes in CoreMessaging.dll (0xc000027b)
+            // when speech updates a minimized 0x0 XAML Island surface. Move off-screen at full size + 0-alpha click-through.
+            WindowsAPI.SetWindowLong(hWnd, WindowsAPI.GWL_EXSTYLE, exStyle | HiddenExStyleMask | WindowsAPI.WS_EX_LAYERED);
+            WindowsAPI.SetLayeredWindowAttributes(hWnd, 0, 0, WindowsAPI.LWA_ALPHA);
+            WindowsAPI.SetWindowPos(
+                hWnd,
+                nint.Zero,
+                OffScreenCoord,
+                OffScreenCoord,
+                0,
+                0,
+                WindowsAPI.SWP_NOSIZE | WindowsAPI.SWP_NOZORDER | WindowsAPI.SWP_NOACTIVATE);
+            if (updateGraceAnchor)
+                lastHideAppliedTickMs = Environment.TickCount64;
         }
 
         public static void RestoreLiveCaptions(AutomationElement? window)
@@ -180,19 +250,23 @@ namespace LiveCaptionsTranslator.utils
                 WindowsAPI.SetLayeredWindowAttributes(hWnd, 0, 255, WindowsAPI.LWA_ALPHA);
                 WindowsAPI.SetWindowLong(hWnd, WindowsAPI.GWL_EXSTYLE, exStyle & ~HiddenExStyleMask);
 
-                if (WindowsAPI.GetWindowRect(hWnd, out RECT cur) &&
-                    (cur.Left <= OffScreenThreshold || cur.Top <= OffScreenThreshold))
+                if (WindowsAPI.GetWindowRect(hWnd, out RECT cur))
                 {
-                    int restoreX = lastVisibleRect is { Left: > OffScreenThreshold } r ? r.Left : 300;
-                    int restoreY = lastVisibleRect is { Top: > OffScreenThreshold } r2 ? r2.Top : 100;
-                    WindowsAPI.SetWindowPos(
-                        hWnd,
-                        nint.Zero,
-                        restoreX,
-                        restoreY,
-                        0,
-                        0,
-                        WindowsAPI.SWP_NOSIZE | WindowsAPI.SWP_NOZORDER | WindowsAPI.SWP_SHOWWINDOW);
+                    int w = cur.Right - cur.Left;
+                    int h = cur.Bottom - cur.Top;
+                    bool offScreen = cur.Left <= OffScreenThreshold || cur.Top <= OffScreenThreshold;
+                    bool tooSmall = w < 150 || h < 60;
+                    if (offScreen || tooSmall)
+                    {
+                        int restoreX = lastVisibleRect is { Left: > OffScreenThreshold } r ? r.Left : 300;
+                        int restoreY = lastVisibleRect is { Top: > OffScreenThreshold } r2 ? r2.Top : 100;
+                        if (tooSmall)
+                            WindowsAPI.MoveWindow(hWnd, restoreX, restoreY, 600, 200, true);
+                        else
+                            WindowsAPI.SetWindowPos(
+                                hWnd, nint.Zero, restoreX, restoreY, 0, 0,
+                                WindowsAPI.SWP_NOSIZE | WindowsAPI.SWP_NOZORDER | WindowsAPI.SWP_SHOWWINDOW);
+                    }
                 }
 
                 WindowsAPI.ShowWindow(hWnd, WindowsAPI.SW_RESTORE);
@@ -214,7 +288,9 @@ namespace LiveCaptionsTranslator.utils
                 return;
 
             long now = Environment.TickCount64;
-            if (now - lastHideCheckTickMs < 400)
+            bool inStartupGrace = now - lastHideAppliedTickMs < 4000;
+            long minInterval = inStartupGrace ? 80 : 400;
+            if (now - lastHideCheckTickMs < minInterval)
                 return;
             lastHideCheckTickMs = now;
 
@@ -227,7 +303,6 @@ namespace LiveCaptionsTranslator.utils
                                    (flags & WindowsAPI.LWA_ALPHA) != 0 &&
                                    alpha == 0;
 
-                bool inStartupGrace = now - lastHideAppliedTickMs < 3500;
                 if ((!isOffScreen && !isZeroAlpha) || (inStartupGrace && (!isOffScreen || !isZeroAlpha)))
                     HideLiveCaptionsCore(window, updateGraceAnchor: false);
             }
@@ -265,28 +340,6 @@ namespace LiveCaptionsTranslator.utils
                 AppError.LogThrottled("LiveCaptionsHandler.IsHidden", ex.Message, ex, cooldownSeconds: 15);
                 return true;
             }
-        }
-
-        public static void FixLiveCaptions(AutomationElement? window)
-        {
-            if (window == null)
-                return;
-
-            nint hWnd = new nint((long)window.Current.NativeWindowHandle);
-
-            RECT rect;
-            if (!WindowsAPI.GetWindowRect(hWnd, out rect))
-                throw new InvalidOperationException("Unable to read the Windows LiveCaptions window position.");
-            int width = rect.Right - rect.Left;
-            int height = rect.Bottom - rect.Top;
-            int x = rect.Left;
-            int y = rect.Top;
-
-            bool isSuccess = true;
-            if (x < 0 || y < 0 || width < 100 || height < 100)
-                isSuccess = WindowsAPI.MoveWindow(hWnd, 800, 600, 600, 200, true);
-            if (!isSuccess)
-                throw new InvalidOperationException("Unable to reposition the Windows LiveCaptions window.");
         }
 
         public static string GetCaptions(AutomationElement window)

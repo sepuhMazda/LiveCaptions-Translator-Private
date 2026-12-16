@@ -71,7 +71,7 @@ namespace LiveCaptionsTranslator
 
                     Window = null;
                     var win = LiveCaptionsHandler.LaunchLiveCaptions();
-                    LiveCaptionsHandler.FixLiveCaptions(win);
+                    LiveCaptionsHandler.HideLiveCaptions(win);
                     LiveCaptionsHandler.TryDismissContinuePrompt(win);
                     LiveCaptionsHandler.HideLiveCaptions(win);
 

@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using System.Text;
 
 namespace LiveCaptionsTranslator.apis
 {
@@ -38,6 +39,17 @@ namespace LiveCaptionsTranslator.apis
         [DllImport("user32.dll", SetLastError = true)]
         public static extern bool SetWindowPos(
             nint hWnd, nint hWndInsertAfter, int X, int Y, int cx, int cy, uint uFlags);
+
+        [DllImport("user32.dll")]
+        public static extern bool IsWindowVisible(nint hWnd);
+
+        public delegate bool EnumWindowsProc(nint hWnd, nint lParam);
+
+        [DllImport("user32.dll")]
+        public static extern bool EnumWindows(EnumWindowsProc lpEnumFunc, nint lParam);
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        public static extern int GetClassName(nint hWnd, StringBuilder lpClassName, int nMaxCount);
 
         [DllImport("user32.dll", SetLastError = true)]
         public static extern int GetWindowThreadProcessId(nint hWnd, out int lpdwProcessId);
