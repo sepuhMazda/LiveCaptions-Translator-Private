@@ -17,12 +17,48 @@ namespace LiveCaptionsTranslator.apis
 
         private static readonly HashSet<string> IndonesianAffinity = new(StringComparer.OrdinalIgnoreCase)
         {
-            "id", "ind", "indonesian", "ms", "msa", "malay", "jv", "su", "tl", "fil"
+            "id", "ind", "indonesian", "ms", "msa", "malay", "jv", "jw", "su"
         };
 
         private static readonly HashSet<string> ChineseAffinity = new(StringComparer.OrdinalIgnoreCase)
         {
             "zh", "zho", "cmn", "yue", "wuu", "chinese", "mandarin", "cantonese"
+        };
+
+        // whisper-server.exe verbose_json emits full English language names ("english", "italian", "tagalog").
+        private static readonly Dictionary<string, string> FullLanguageNameToIso = new(StringComparer.OrdinalIgnoreCase)
+        {
+            ["english"] = "en",
+            ["indonesian"] = "id",
+            ["malay"] = "ms",
+            ["chinese"] = "zh",
+            ["mandarin"] = "zh",
+            ["cantonese"] = "yue",
+            ["japanese"] = "ja",
+            ["korean"] = "ko",
+            ["french"] = "fr",
+            ["german"] = "de",
+            ["spanish"] = "es",
+            ["italian"] = "it",
+            ["portuguese"] = "pt",
+            ["russian"] = "ru",
+            ["arabic"] = "ar",
+            ["thai"] = "th",
+            ["vietnamese"] = "vi",
+            ["turkish"] = "tr",
+            ["dutch"] = "nl",
+            ["polish"] = "pl",
+            ["tagalog"] = "tl",
+            ["filipino"] = "tl",
+            ["javanese"] = "jv",
+            ["sundanese"] = "su",
+            ["hindi"] = "hi",
+            ["nynorsk"] = "nn",
+            ["norwegian"] = "no",
+            ["swedish"] = "sv",
+            ["finnish"] = "fi",
+            ["welsh"] = "cy",
+            ["latin"] = "la"
         };
 
         public static bool IsIgnorableTranscript(string? text)
@@ -37,9 +73,49 @@ namespace LiveCaptionsTranslator.apis
             return HallucinationArtifactRegex.IsMatch(trimmed);
         }
 
-        public static bool IsOutOfPairHallucination(string? transcript, TwoWaySetting setting)
+        public static bool IsLanguageInPair(string? detectedLanguage, TwoWaySetting setting)
+        {
+            string detected = ExtractPrimarySubtag(detectedLanguage) ?? string.Empty;
+            if (string.IsNullOrEmpty(detected))
+                return true;
+
+            string primaryA = ExtractPrimarySubtag(setting.LanguageA) ?? string.Empty;
+            string primaryB = ExtractPrimarySubtag(setting.LanguageB) ?? string.Empty;
+            return MatchesLanguagePrimary(detected, primaryA) || MatchesLanguagePrimary(detected, primaryB);
+        }
+
+        public static string? SelectBestPairLanguage(
+            IReadOnlyDictionary<string, double>? probabilities,
+            TwoWaySetting setting,
+            out double pairProbSum)
+        {
+            pairProbSum = 0.0;
+            if (probabilities == null || probabilities.Count == 0)
+                return null;
+
+            string primaryA = ExtractPrimarySubtag(setting.LanguageA) ?? string.Empty;
+            string primaryB = ExtractPrimarySubtag(setting.LanguageB) ?? string.Empty;
+            if (string.IsNullOrEmpty(primaryA) || string.IsNullOrEmpty(primaryB))
+                return null;
+
+            double probA = SumMatchingLanguageProbability(probabilities, primaryA);
+            double probB = SumMatchingLanguageProbability(probabilities, primaryB);
+            pairProbSum = probA + probB;
+            if (pairProbSum <= 0.0)
+                return null;
+
+            return probA >= probB ? primaryA : primaryB;
+        }
+
+        public static bool IsOutOfPairHallucination(string? transcript, TwoWaySetting setting) =>
+            IsOutOfPairHallucination(transcript, null, setting);
+
+        public static bool IsOutOfPairHallucination(string? transcript, string? detectedLanguage, TwoWaySetting setting)
         {
             if (string.IsNullOrWhiteSpace(transcript))
+                return true;
+
+            if (!string.IsNullOrWhiteSpace(detectedLanguage) && !IsLanguageInPair(detectedLanguage, setting))
                 return true;
 
             string primaryA = ExtractPrimarySubtag(setting.LanguageA) ?? string.Empty;
@@ -66,6 +142,32 @@ namespace LiveCaptionsTranslator.apis
                 return true;
 
             return false;
+        }
+
+        private static bool MatchesLanguagePrimary(string detectedPrimary, string targetPrimary)
+        {
+            if (string.IsNullOrEmpty(detectedPrimary) || string.IsNullOrEmpty(targetPrimary))
+                return false;
+            if (detectedPrimary.Equals(targetPrimary, StringComparison.OrdinalIgnoreCase))
+                return true;
+            if (targetPrimary == "zh" && ChineseAffinity.Contains(detectedPrimary))
+                return true;
+            if (targetPrimary == "id" && IndonesianAffinity.Contains(detectedPrimary))
+                return true;
+            return false;
+        }
+
+        private static double SumMatchingLanguageProbability(
+            IReadOnlyDictionary<string, double> probabilities, string targetPrimary)
+        {
+            double sum = 0.0;
+            foreach (var kv in probabilities)
+            {
+                string keyPrimary = ExtractPrimarySubtag(kv.Key) ?? string.Empty;
+                if (MatchesLanguagePrimary(keyPrimary, targetPrimary))
+                    sum += Math.Max(0.0, kv.Value);
+            }
+            return sum;
         }
 
         public static string? GetForcedSttLanguage(SpeakerSide channelHint, TwoWaySetting setting)
@@ -123,8 +225,14 @@ namespace LiveCaptionsTranslator.apis
                 return null;
 
             string trimmed = bcp47Tag.Trim();
+            if (FullLanguageNameToIso.TryGetValue(trimmed, out string? mapped))
+                return mapped;
+
             int sep = trimmed.IndexOfAny(['-', '_']);
-            return (sep > 0 ? trimmed.Substring(0, sep) : trimmed).ToLowerInvariant();
+            string primary = (sep > 0 ? trimmed.Substring(0, sep) : trimmed).ToLowerInvariant();
+            return FullLanguageNameToIso.TryGetValue(primary, out string? mappedPrimary)
+                ? mappedPrimary
+                : primary;
         }
 
         private static int ScoreLanguageMatch(string transcript, string? detectedLanguage, string candidateTag)

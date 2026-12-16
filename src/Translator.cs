@@ -158,8 +158,28 @@ namespace LiveCaptionsTranslator
                         ? await LocalWhisperManager.TranscribeAsync(chunk.WavBytes, twoWay, forcedLang, sttPrompt, token)
                         : await TwoWayCloudClient.TranscribeOpenAiCompatibleAsync(chunk.WavBytes, twoWay, forcedLang, sttPrompt, token);
 
+                    // When auto-detect drifts to a 3rd language (e.g. Italian/Spanish/Tagalog on EN <-> ID),
+                    // drop weak noise or re-decode once constrained to the winning language inside {A, B}.
+                    if (forcedLang == null &&
+                        !string.IsNullOrWhiteSpace(stt.Text) &&
+                        !string.IsNullOrWhiteSpace(stt.DetectedLanguage) &&
+                        !LanguagePairRouter.IsLanguageInPair(stt.DetectedLanguage, twoWay))
+                    {
+                        if (twoWay.EngineProvider != TwoWayEngineProvider.LocalWhisper)
+                            return null;
+
+                        string? bestPairLang = LanguagePairRouter.SelectBestPairLanguage(
+                            stt.LanguageProbabilities, twoWay, out double pairProbSum);
+                        if (string.IsNullOrEmpty(bestPairLang) || pairProbSum < 0.08)
+                            return null;
+
+                        var constrained = await LocalWhisperManager.TranscribeAsync(
+                            chunk.WavBytes, twoWay, bestPairLang, null, token);
+                        stt = constrained with { DetectedLanguage = bestPairLang };
+                    }
+
                     if (LanguagePairRouter.IsIgnorableTranscript(stt.Text) ||
-                        LanguagePairRouter.IsOutOfPairHallucination(stt.Text, twoWay))
+                        LanguagePairRouter.IsOutOfPairHallucination(stt.Text, stt.DetectedLanguage, twoWay))
                     {
                         return null;
                     }

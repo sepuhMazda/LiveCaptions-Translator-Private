@@ -127,11 +127,25 @@ namespace LiveCaptionsTranslator.Tests
                 {
                   "text": "一下就",
                   "language": "zh",
-                  "segments": [{ "no_speech_prob": 0.86 }]
+                  "segments": [{ "no_speech_prob": 0.65, "avg_logprob": -0.4 }]
                 }
                 """;
             var dropped = LocalWhisperManager.ParseWhisperJson(hallucinationJson);
             Assert.Equal(string.Empty, dropped.Text);
+
+            string lowLogProbJson = """
+                {
+                  "text": "e dice le itte",
+                  "detected_language": "italian",
+                  "language_probabilities": { "it": 0.45, "id": 0.12, "ms": 0.08, "en": 0.04 },
+                  "segments": [{ "no_speech_prob": 0.25, "avg_logprob": -1.22 }]
+                }
+                """;
+            var droppedLogProb = LocalWhisperManager.ParseWhisperJson(lowLogProbJson);
+            Assert.Equal(string.Empty, droppedLogProb.Text);
+            Assert.Equal("italian", droppedLogProb.DetectedLanguage);
+            Assert.NotNull(droppedLogProb.LanguageProbabilities);
+            Assert.Equal(0.12, droppedLogProb.LanguageProbabilities!["id"], 3);
         }
 
         private static void AddEntry(ZipArchive archive, string path, string content)

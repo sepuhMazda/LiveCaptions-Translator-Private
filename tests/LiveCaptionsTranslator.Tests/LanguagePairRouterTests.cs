@@ -96,6 +96,36 @@ namespace LiveCaptionsTranslator.Tests
             Assert.True(LanguagePairRouter.IsOutOfPairHallucination("안녕하세요", idEn));
             Assert.False(LanguagePairRouter.IsOutOfPairHallucination("Tolong cepat sedikit", idEn));
             Assert.False(LanguagePairRouter.IsOutOfPairHallucination("一下就", zhId));
+
+            // Latin-script 3rd languages (Tagalog/Italian/Spanish) detected outside EN <-> ID must be rejected.
+            Assert.True(LanguagePairRouter.IsOutOfPairHallucination("Iyan asi yung lang yung pala mo.", "tagalog", idEn));
+            Assert.True(LanguagePairRouter.IsOutOfPairHallucination("e dice le itte", "italian", idEn));
+            Assert.True(LanguagePairRouter.IsOutOfPairHallucination("O sea que el mes", "spanish", idEn));
+            Assert.False(LanguagePairRouter.IsOutOfPairHallucination("and so, yeah.", "english", idEn));
+            Assert.False(LanguagePairRouter.IsOutOfPairHallucination("Selamat pagi", "malay", idEn));
+        }
+
+        [Fact]
+        public void SelectBestPairLanguage_PicksWinningPairMember_FromWhisperProbabilities()
+        {
+            var enId = new TwoWaySetting { LanguageA = "en-US", LanguageB = "id-ID" };
+            var probs = new Dictionary<string, double>
+            {
+                ["it"] = 0.42,
+                ["es"] = 0.25,
+                ["en"] = 0.05,
+                ["id"] = 0.09,
+                ["ms"] = 0.07
+            };
+
+            Assert.False(LanguagePairRouter.IsLanguageInPair("italian", enId));
+            Assert.False(LanguagePairRouter.IsLanguageInPair("tagalog", enId));
+            Assert.True(LanguagePairRouter.IsLanguageInPair("english", enId));
+            Assert.True(LanguagePairRouter.IsLanguageInPair("indonesian", enId));
+
+            string? winner = LanguagePairRouter.SelectBestPairLanguage(probs, enId, out double pairSum);
+            Assert.Equal("id", winner);
+            Assert.Equal(0.21, pairSum, 3);
         }
     }
 }

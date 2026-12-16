@@ -33,7 +33,12 @@ namespace LiveCaptionsTranslator.apis
             : 0.0;
     }
 
-    public sealed record SttTranscriptionResult(string Text, string DetectedLanguage);
+    public sealed record SttTranscriptionResult(
+        string Text,
+        string DetectedLanguage,
+        IReadOnlyDictionary<string, double>? LanguageProbabilities = null,
+        double AvgLogProb = 0.0,
+        double NoSpeechProb = 0.0);
 
     public static class LocalWhisperManager
     {
@@ -263,20 +268,34 @@ namespace LiveCaptionsTranslator.apis
             string text = root.TryGetProperty("text", out var tProp) && tProp.ValueKind == JsonValueKind.String
                 ? NormalizeTranscriptText(tProp.GetString())
                 : string.Empty;
-            string lang = root.TryGetProperty("language", out var lProp) && lProp.ValueKind == JsonValueKind.String
-                ? (lProp.GetString() ?? string.Empty).Trim()
-                : string.Empty;
 
-            // Drop pure silence/noise hallucinations when every verbose_json segment reports high no_speech_prob.
-            if (!string.IsNullOrEmpty(text) &&
-                root.TryGetProperty("segments", out var segments) &&
-                segments.ValueKind == JsonValueKind.Array &&
-                IsAllNoSpeech(segments))
+            string lang = string.Empty;
+            if (root.TryGetProperty("detected_language", out var dlProp) && dlProp.ValueKind == JsonValueKind.String)
+                lang = (dlProp.GetString() ?? string.Empty).Trim();
+            if (string.IsNullOrEmpty(lang) && root.TryGetProperty("language", out var lProp) && lProp.ValueKind == JsonValueKind.String)
+                lang = (lProp.GetString() ?? string.Empty).Trim();
+
+            Dictionary<string, double>? langProbs = null;
+            if (root.TryGetProperty("language_probabilities", out var probsProp) && probsProp.ValueKind == JsonValueKind.Object)
             {
-                return new SttTranscriptionResult(string.Empty, lang);
+                langProbs = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+                foreach (var prop in probsProp.EnumerateObject())
+                {
+                    if (prop.Value.ValueKind == JsonValueKind.Number)
+                        langProbs[prop.Name] = prop.Value.GetDouble();
+                }
             }
 
-            return new SttTranscriptionResult(text, lang);
+            double maxNoSpeech = 0.0;
+            double minAvgLogProb = 0.0;
+            bool isLowConfidenceNoise = false;
+            if (root.TryGetProperty("segments", out var segments) && segments.ValueKind == JsonValueKind.Array)
+                isLowConfidenceNoise = AnalyzeSegments(segments, out maxNoSpeech, out minAvgLogProb);
+
+            if (!string.IsNullOrEmpty(text) && isLowConfidenceNoise)
+                return new SttTranscriptionResult(string.Empty, lang, langProbs, minAvgLogProb, maxNoSpeech);
+
+            return new SttTranscriptionResult(text, lang, langProbs, minAvgLogProb, maxNoSpeech);
         }
 
         internal static string NormalizeTranscriptText(string? raw)
@@ -286,23 +305,33 @@ namespace LiveCaptionsTranslator.apis
             return MultiWhitespaceRegex.Replace(raw.Trim(), " ");
         }
 
-        private static bool IsAllNoSpeech(JsonElement segments)
+        private static bool AnalyzeSegments(JsonElement segments, out double maxNoSpeech, out double minAvgLogProb)
         {
+            maxNoSpeech = 0.0;
+            minAvgLogProb = 0.0;
             int count = 0;
+            bool allNoise = true;
+
             foreach (var seg in segments.EnumerateArray())
             {
-                if (!seg.TryGetProperty("no_speech_prob", out var probProp) ||
-                    probProp.ValueKind != JsonValueKind.Number)
-                {
-                    return false;
-                }
-
                 count++;
-                if (probProp.GetDouble() < 0.75)
-                    return false;
+                bool hasNoSpeech = seg.TryGetProperty("no_speech_prob", out var nsProp) && nsProp.ValueKind == JsonValueKind.Number;
+                bool hasLogProb = seg.TryGetProperty("avg_logprob", out var lpProp) && lpProp.ValueKind == JsonValueKind.Number;
+
+                double ns = hasNoSpeech ? nsProp.GetDouble() : 0.0;
+                double lp = hasLogProb ? lpProp.GetDouble() : 0.0;
+
+                if (hasNoSpeech && ns > maxNoSpeech)
+                    maxNoSpeech = ns;
+                if (hasLogProb && (count == 1 || lp < minAvgLogProb))
+                    minAvgLogProb = lp;
+
+                bool segLooksNoise = (hasNoSpeech && ns >= 0.60) || (hasLogProb && lp < -1.05);
+                if (!segLooksNoise)
+                    allNoise = false;
             }
 
-            return count > 0;
+            return count > 0 && allNoise;
         }
 
         private static async Task<int> EnsureServerRunningAsync(TwoWaySetting setting, CancellationToken token)
