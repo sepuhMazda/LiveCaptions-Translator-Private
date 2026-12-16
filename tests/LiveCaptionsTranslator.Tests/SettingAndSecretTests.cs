@@ -266,6 +266,72 @@ namespace LiveCaptionsTranslator.Tests
             Assert.True(Translator.NeedsSttFallbackForSpokenLanguage("ja-JP", installed));
         }
 
+        [Fact]
+        public void AppError_AppendToLogPath_RotatesToPrevLogWhenSizeLimitReached()
+        {
+            string tempDir = Path.Combine(Path.GetTempPath(), $"lct_log_rot_{Guid.NewGuid():N}");
+            Directory.CreateDirectory(tempDir);
+            try
+            {
+                string logPath = Path.Combine(tempDir, "error.log");
+                string prevPath = Path.Combine(tempDir, "error.prev.log");
+
+                AppError.AppendToLogPath(logPath, new string('A', 60) + "\n", maxBytes: 50);
+                Assert.True(File.Exists(logPath));
+                Assert.False(File.Exists(prevPath));
+
+                // Next write triggers rotation because current file length (61) >= 50.
+                AppError.AppendToLogPath(logPath, "SECOND_ENTRY\n", maxBytes: 50);
+                Assert.True(File.Exists(prevPath));
+                Assert.Contains("AAAA", File.ReadAllText(prevPath), StringComparison.Ordinal);
+                Assert.Equal("SECOND_ENTRY\n", File.ReadAllText(logPath));
+            }
+            finally
+            {
+                if (Directory.Exists(tempDir))
+                    Directory.Delete(tempDir, recursive: true);
+            }
+        }
+
+        [Fact]
+        public async Task Caption_Contexts_AreThreadSafeUnderConcurrentWritesClearsAndReads()
+        {
+            var caption = Caption.GetInstance();
+            caption.ClearContexts();
+
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(1));
+            Task writer = Task.Run(() =>
+            {
+                for (int i = 0; i < 400 && !cts.IsCancellationRequested; i++)
+                {
+                    caption.AddContext(new TranslationHistoryEntry
+                    {
+                        Timestamp = "12:00",
+                        TimestampFull = "2026-12-16 12:00:00",
+                        SourceText = $"Hello {i}.",
+                        TranslatedText = $"Halo {i}.",
+                        TargetLanguage = "id-ID",
+                        ApiUsed = "Google"
+                    });
+                    if (i % 25 == 0)
+                        caption.ClearContexts();
+                }
+            });
+
+            Task reader = Task.Run(() =>
+            {
+                for (int i = 0; i < 400 && !cts.IsCancellationRequested; i++)
+                {
+                    var list = caption.GetPreviousContexts(5).ToList();
+                    _ = caption.GetPreviousText(3, TextType.Caption);
+                    Assert.True(list.Count <= Caption.MAX_CONTEXTS);
+                }
+            });
+
+            await Task.WhenAll(writer, reader);
+            caption.ClearContexts();
+        }
+
         private sealed class SecretHolder
         {
             [System.Text.Json.Serialization.JsonConverter(typeof(ProtectedSecretConverter))]

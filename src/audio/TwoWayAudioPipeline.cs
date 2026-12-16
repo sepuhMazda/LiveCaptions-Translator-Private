@@ -59,6 +59,7 @@ namespace LiveCaptionsTranslator.audio
         public event Action<bool>? SpeakingStateChanged;
         public event Action<double>? AudioLevelChanged;
         public event Action<string>? PipelineError;
+        public event Action<Exception>? PipelineStoppedUnexpectedly;
 
         public void Start(TwoWaySetting setting)
         {
@@ -113,6 +114,9 @@ namespace LiveCaptionsTranslator.audio
                     _micCapture.StartRecording();
                     _loopbackCapture?.StartRecording();
                     _isRunning = true;
+                    AppError.LogInfo("TwoWayAudioPipeline",
+                        $"Started ({setting.AudioTopology}) | Mic='{_micDevice.FriendlyName}'" +
+                        (_loopbackDevice != null ? $" | Loopback='{_loopbackDevice.FriendlyName}'" : string.Empty));
                 }
                 catch
                 {
@@ -213,12 +217,18 @@ namespace LiveCaptionsTranslator.audio
                 return;
 
             lock (_lifecycleLock)
+            {
+                // Ignore duplicate stop notifications when both Mic and Loopback fault together.
+                if (!_isRunning)
+                    return;
                 _isRunning = false;
+            }
 
             AudioLevelChanged?.Invoke(0.0);
             SpeakingStateChanged?.Invoke(false);
             AppError.Log("TwoWayAudioPipeline.RecordingStopped", e.Exception);
             PipelineError?.Invoke($"[WARNING] {AppError.FormatUserMessage(e.Exception)}");
+            PipelineStoppedUnexpectedly?.Invoke(e.Exception);
         }
 
         private void EnqueueUtterance(UtteranceChunk chunk)

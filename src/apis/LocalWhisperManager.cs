@@ -53,7 +53,9 @@ namespace LiveCaptionsTranslator.apis
         };
 
         private static readonly SemaphoreSlim ServerGate = new(1, 1);
+        private static readonly object StartupCtsLock = new();
         private static readonly Regex MultiWhitespaceRegex = new(@"\s+", RegexOptions.Compiled);
+        private static CancellationTokenSource? _startupCts;
         private static Process? _serverProcess;
         private static string? _runningModelPath;
         private static int _runningPort;
@@ -272,15 +274,26 @@ namespace LiveCaptionsTranslator.apis
 
         public static void StopServer()
         {
-            bool acquired = ServerGate.Wait(TimeSpan.FromSeconds(2));
+            // Abort any in-flight model-load startup wait immediately so ServerGate is released cleanly with zero orphans.
+            lock (StartupCtsLock)
+            {
+                try { _startupCts?.Cancel(); } catch (ObjectDisposedException) { }
+            }
+
+            bool acquired = ServerGate.Wait(TimeSpan.FromSeconds(5));
+            if (!acquired)
+            {
+                AppError.LogWarn("LocalWhisperManager.StopServer", "Timed out waiting for ServerGate; skipping unsafe unlock.");
+                return;
+            }
+
             try
             {
                 StopServerUnlocked();
             }
             finally
             {
-                if (acquired)
-                    ServerGate.Release();
+                ServerGate.Release();
             }
         }
 
@@ -385,6 +398,7 @@ namespace LiveCaptionsTranslator.apis
             int desiredThreads = setting.ResolveLocalWhisperThreads();
 
             await ServerGate.WaitAsync(token);
+            CancellationTokenSource? startupCts = null;
             try
             {
                 if (_serverProcess != null && !_serverProcess.HasExited &&
@@ -396,6 +410,10 @@ namespace LiveCaptionsTranslator.apis
                 }
 
                 StopServerUnlocked();
+
+                startupCts = new CancellationTokenSource();
+                lock (StartupCtsLock)
+                    _startupCts = startupCts;
 
                 int port = setting.LocalWhisperPort > 0 ? setting.LocalWhisperPort : AllocateLoopbackPort();
                 var startInfo = new ProcessStartInfo
@@ -448,11 +466,14 @@ namespace LiveCaptionsTranslator.apis
                 _runningPort = port;
                 _runningThreads = desiredThreads;
 
+                using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(token, startupCts.Token);
                 await WaitForServerReadyAsync(proc, port, () =>
                 {
                     lock (stderrLock)
                         return string.Join(" | ", recentStderr);
-                }, token);
+                }, linkedCts.Token);
+
+                AppError.LogInfo("LocalWhisperManager", $"Server ready on 127.0.0.1:{port} (model={Path.GetFileName(status.ModelFilePath)}, threads={desiredThreads})");
                 return port;
             }
             catch
@@ -462,6 +483,15 @@ namespace LiveCaptionsTranslator.apis
             }
             finally
             {
+                if (startupCts != null)
+                {
+                    lock (StartupCtsLock)
+                    {
+                        if (ReferenceEquals(_startupCts, startupCts))
+                            _startupCts = null;
+                    }
+                    startupCts.Dispose();
+                }
                 ServerGate.Release();
             }
         }

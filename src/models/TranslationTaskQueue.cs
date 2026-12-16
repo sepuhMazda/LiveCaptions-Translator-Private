@@ -25,18 +25,36 @@ namespace LiveCaptionsTranslator.models
             {
                 tasks.Add(newTranslationTask);
             }
-            // Run `OnTaskCompleted` when finished, and always release CTS on fault/cancel.
-            newTranslationTask.Task.ContinueWith(
-                task =>
+            // Observe both worker faults and completion failures so errors always reach error.log and status never stalls.
+            _ = newTranslationTask.Task.ContinueWith(
+                async task =>
                 {
                     if (task.Status == TaskStatus.RanToCompletion)
-                        return OnTaskCompleted(newTranslationTask);
+                    {
+                        try
+                        {
+                            await OnTaskCompleted(newTranslationTask);
+                        }
+                        catch (Exception ex)
+                        {
+                            AppError.NotifyOperator("TranslationTaskQueue.OnTaskCompleted", ex);
+                            if (Translator.Caption != null)
+                            {
+                                Translator.Caption.CurrentStatus =
+                                    Translator.LogOnlyFlag ? TranslatorStatus.Paused : TranslatorStatus.Listening;
+                            }
+                        }
+                        return;
+                    }
+
+                    if (task.IsFaulted && task.Exception != null)
+                        AppError.NotifyOperator("TranslationTaskQueue.Worker", task.Exception);
 
                     lock (_lock)
                         tasks.Remove(newTranslationTask);
                     newTranslationTask.CTS.Dispose();
-                    return Task.CompletedTask;
-                });
+                },
+                TaskScheduler.Default).Unwrap();
         }
 
         private async Task OnTaskCompleted(TranslationTask translationTask)

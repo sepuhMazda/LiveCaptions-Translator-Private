@@ -33,7 +33,33 @@ namespace LiveCaptionsTranslator.models
         public Queue<TranslationHistoryEntry> Contexts { get; } = new(MAX_CONTEXTS);
         public ObservableCollection<ConversationEntry> SessionFeed { get; } = new();
 
+        private readonly object _contextsLock = new();
         private readonly object _dialogueLock = new();
+
+        public int ContextCount
+        {
+            get
+            {
+                lock (_contextsLock)
+                    return Contexts.Count;
+            }
+        }
+
+        public void AddContext(TranslationHistoryEntry entry)
+        {
+            lock (_contextsLock)
+            {
+                if (Contexts.Count >= MAX_CONTEXTS)
+                    Contexts.Dequeue();
+                Contexts.Enqueue(entry);
+            }
+        }
+
+        public void ClearContexts()
+        {
+            lock (_contextsLock)
+                Contexts.Clear();
+        }
         private readonly List<(SpeakerSide Side, string SourceLang, string TargetLang, string SourceText, string TranslatedText)> _recentDialogue = new();
 
         public SpeakerSide LastSpeakerSide
@@ -328,11 +354,19 @@ namespace LiveCaptionsTranslator.models
 
         public string GetPreviousText(int count, TextType textType)
         {
-            if (count <= 0 || Contexts.Count == 0)
+            if (count <= 0)
                 return string.Empty;
 
-            var prev = Contexts
-                .Reverse().Take(count).Reverse()
+            List<TranslationHistoryEntry> snapshot;
+            lock (_contextsLock)
+            {
+                if (Contexts.Count == 0)
+                    return string.Empty;
+                snapshot = Contexts.ToList();
+            }
+
+            var prev = snapshot
+                .TakeLast(count)
                 .Select(entry => entry == null || string.CompareOrdinal(entry.TranslatedText, "N/A") == 0 ||
                                  entry.TranslatedText.Contains("[ERROR]") || entry.TranslatedText.Contains("[WARNING]") ?
                     "" : (textType == TextType.Caption ? entry.SourceText : entry.TranslatedText))
@@ -360,14 +394,23 @@ namespace LiveCaptionsTranslator.models
 
         public IEnumerable<TranslationHistoryEntry> GetPreviousContexts(int count)
         {
-            if (count <= 0 || Contexts.Count == 0)
+            if (count <= 0)
                 return [];
 
-            return Contexts
-                .Reverse().Take(count).Reverse()
+            List<TranslationHistoryEntry> snapshot;
+            lock (_contextsLock)
+            {
+                if (Contexts.Count == 0)
+                    return [];
+                snapshot = Contexts.ToList();
+            }
+
+            return snapshot
+                .TakeLast(count)
                 .Where(entry => entry != null && string.CompareOrdinal(entry.TranslatedText, "N/A") != 0 &&
                                 !entry.TranslatedText.Contains("[ERROR]") &&
-                                !entry.TranslatedText.Contains("[WARNING]"));
+                                !entry.TranslatedText.Contains("[WARNING]"))
+                .ToList();
         }
 
         public void OnPropertyChanged([CallerMemberName] string propName = "")

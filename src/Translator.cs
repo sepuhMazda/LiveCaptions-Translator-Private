@@ -25,6 +25,7 @@ namespace LiveCaptionsTranslator
         private static readonly object liveCaptionsLifecycleLock = new();
         private static readonly object twoWayPipelineLock = new();
         private static int liveCaptionsTransitioning = 0;
+        private static int audioReconnectRunning = 0;
         private static TwoWayAudioPipeline? twoWayPipeline = null;
         private static CancellationTokenSource? twoWayCts = null;
         private static volatile bool oneWaySttFallbackActive = false;
@@ -372,6 +373,7 @@ namespace LiveCaptionsTranslator
                     oneWaySttFallbackActive = false;
                     twoWay.Enabled = true;
                     ClearContexts();
+                    AppError.LogInfo("ModeSwitch", $"-> 2-Way ({twoWay.LanguageA} <-> {twoWay.LanguageB}, {twoWay.EngineProvider})");
                     SyncTwoWayPipeline(resumeLiveCaptionsWhenDisabled: false);
                     return (false, string.Empty);
                 }
@@ -410,12 +412,14 @@ namespace LiveCaptionsTranslator
                         }
                     }
 
+                    AppError.LogInfo("ModeSwitch", $"-> 1-Way Native ({installedMatch} -> {target})");
                     SyncTwoWayPipeline(resumeLiveCaptionsWhenDisabled: true);
                     return (false, installedMatch);
                 }
 
                 oneWaySttFallbackActive = true;
                 CaptionLanguageChanged?.Invoke();
+                AppError.LogWarn("ModeSwitch", $"-> 1-Way Whisper Fallback ({spoken} -> {target}; Windows Speech Pack missing)");
                 SyncTwoWayPipeline(resumeLiveCaptionsWhenDisabled: false);
                 return (true, spoken);
             }
@@ -707,6 +711,7 @@ namespace LiveCaptionsTranslator
                     {
                         Caption.DiscardLastInterimEntry();
                         Caption.OperatorAlertMessage = translated;
+                        AppError.LogThrottled($"TranslateAPI.{setting?.ApiName ?? "Unknown"}", translated);
                         return null;
                     }
 
@@ -833,7 +838,54 @@ namespace LiveCaptionsTranslator
                         Caption.CurrentStatus = TranslatorStatus.Reconnecting;
                 }
             };
+            pipeline.PipelineStoppedUnexpectedly += _ =>
+            {
+                if (IsAudioPipelineActive)
+                    Task.Run(TryAutoReconnectAudioPipelineAsync);
+            };
             return pipeline;
+        }
+
+        private static async Task TryAutoReconnectAudioPipelineAsync()
+        {
+            if (Interlocked.CompareExchange(ref audioReconnectRunning, 1, 0) != 0)
+                return;
+
+            int[] retryDelaysMs = [2000, 4000, 6000];
+            try
+            {
+                for (int attempt = 0; attempt < retryDelaysMs.Length; attempt++)
+                {
+                    await Task.Delay(retryDelaysMs[attempt]);
+                    if (!IsAudioPipelineActive)
+                        return;
+
+                    if (twoWayPipeline?.IsRunning == true)
+                        return;
+
+                    AppError.LogWarn("TwoWayAudio.Reconnect", $"Attempting audio pipeline reconnect ({attempt + 1}/{retryDelaysMs.Length})...");
+                    SyncTwoWayPipeline(forceRestartPipeline: true);
+                    if (twoWayPipeline?.IsRunning == true)
+                    {
+                        AppError.LogInfo("TwoWayAudio.Reconnect", $"Reconnected on attempt {attempt + 1}.");
+                        return;
+                    }
+                }
+
+                if (IsAudioPipelineActive && Caption != null)
+                {
+                    AppError.LogWarn("TwoWayAudio.Reconnect", "All 3 reconnect attempts failed; entering Standby.");
+                    Caption.CurrentStatus = TranslatorStatus.Standby;
+                }
+            }
+            catch (Exception ex)
+            {
+                AppError.Log("TwoWayAudio.Reconnect", ex);
+            }
+            finally
+            {
+                Interlocked.Exchange(ref audioReconnectRunning, 0);
+            }
         }
 
         private static void StopTwoWayPipelineCore()
@@ -925,7 +977,7 @@ namespace LiveCaptionsTranslator
 
                     // Prevent adding the last sentence from previous running to log cards
                     // before the first sentence is completed.
-                    if (fullText.IndexOfAny(TextUtil.PUNC_EOS) == -1 && Caption.Contexts.Count > 0)
+                    if (fullText.IndexOfAny(TextUtil.PUNC_EOS) == -1 && Caption.ContextCount > 0)
                         ClearContexts();
 
                     // Get the last sentence.
@@ -946,7 +998,7 @@ namespace LiveCaptionsTranslator
 
                     // `OverlayOriginalCaption`: The sentence to be displayed on Overlay Window.
                     Caption.OverlayOriginalCaption = latestCaption;
-                    for (int historyCount = Math.Min(Setting.DisplaySentences, Caption.Contexts.Count);
+                    for (int historyCount = Math.Min(Setting.DisplaySentences, Caption.ContextCount);
                          historyCount > 0 && lastEOSIndex > 0;
                          historyCount--)
                     {
@@ -1193,18 +1245,23 @@ namespace LiveCaptionsTranslator
                     translatedText = translatedText.Replace("🔤", "");
                 }
 
-                if (sw != null)
+                if (translatedText.Contains("[ERROR]") || translatedText.Contains("[WARNING]"))
+                {
+                    AppError.LogThrottled($"TranslateAPI.{Setting?.ApiName ?? "Unknown"}", translatedText);
+                }
+                else if (sw != null)
                 {
                     sw.Stop();
                     translatedText = $"[{sw.ElapsedMilliseconds,4} ms] " + translatedText;
                 }
             }
-            catch (OperationCanceledException ex)
+            catch (OperationCanceledException)
             {
                 throw;
             }
             catch (Exception ex)
             {
+                AppError.LogThrottled($"Translator.Translate.{Setting?.ApiName ?? "Unknown"}", ex.Message, ex);
                 return ($"[ERROR] Translation Failed: {ex.Message}", isChoke);
             }
 
@@ -1238,6 +1295,7 @@ namespace LiveCaptionsTranslator
             }
             catch (Exception ex)
             {
+                AppError.Log("Translator.LogHistory", ex);
                 SnackbarHost.Show("[ERROR] Logging history failed.", ex.Message, SnackbarType.Error,
                     timeout: 2, closeButton: true);
             }
@@ -1258,6 +1316,7 @@ namespace LiveCaptionsTranslator
             }
             catch (Exception ex)
             {
+                AppError.Log("Translator.LogOnly", ex);
                 SnackbarHost.Show("[ERROR] Logging history failed.", ex.Message, SnackbarType.Error,
                     timeout: 2, closeButton: true);
             }
@@ -1269,9 +1328,7 @@ namespace LiveCaptionsTranslator
             if (lastLog == null)
                 return;
 
-            if (Caption?.Contexts.Count >= Caption.MAX_CONTEXTS)
-                Caption.Contexts.Dequeue();
-            Caption?.Contexts.Enqueue(lastLog);
+            Caption?.AddContext(lastLog);
 
             Caption?.OnPropertyChanged("DisplayLogCards");
             Caption?.OnPropertyChanged("OverlayPreviousTranslation");
@@ -1279,7 +1336,7 @@ namespace LiveCaptionsTranslator
 
         public static void ClearContexts()
         {
-            Caption?.Contexts.Clear();
+            Caption?.ClearContexts();
 
             Caption?.OnPropertyChanged("DisplayLogCards");
             Caption?.OnPropertyChanged("OverlayPreviousTranslation");

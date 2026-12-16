@@ -8,10 +8,15 @@ using System.Windows;
 
 namespace LiveCaptionsTranslator.utils
 {
-    /// <summary>Centralized logging and user-facing error formatting for operator/startup dialogs.</summary>
+    /// <summary>Centralized diagnostic logging (with size rotation &amp; runtime breadcrumbs) and user-facing error formatting.</summary>
     public static class AppError
     {
+        public const long MaxLogBytes = 2 * 1024 * 1024; // Rotate error.log -> error.prev.log at 2 MB.
+
         private static readonly object _logLock = new();
+        private static readonly Dictionary<string, (long LastTickMs, int Suppressed)> _throttleMap = new(StringComparer.Ordinal);
+        private static readonly string AppVersion =
+            Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "0.9.0";
 
         public static string Localize(string key, string fallback) =>
             Application.Current?.TryFindResource(key) as string ?? fallback;
@@ -64,11 +69,83 @@ namespace LiveCaptionsTranslator.utils
             return root.Message;
         }
 
+        public static string BuildRuntimeSnapshot()
+        {
+            try
+            {
+                var s = Translator.Setting;
+                if (s == null)
+                    return $"v{AppVersion} | init";
+
+                string mode = s.TwoWay.Enabled
+                    ? "2-Way"
+                    : (Translator.IsOneWaySttFallbackActive ? "1-Way(Whisper)" : "1-Way");
+                string dir = s.TwoWay.Enabled ? "<->" : (s.OneWayReversed ? "<-" : "->");
+                string pair = $"{s.TwoWay.LanguageA} {dir} {s.TwoWay.LanguageB}";
+                return $"v{AppVersion} | {mode} ({pair}) | API={s.ApiName} | STT={s.TwoWay.EngineProvider}";
+            }
+            catch
+            {
+                return $"v{AppVersion}";
+            }
+        }
+
         public static string Log(string context, Exception ex)
         {
             var root = Unwrap(ex);
-            string entry = $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] [{context}] {root.GetType().FullName}: {root.Message}{Environment.NewLine}{ex}{Environment.NewLine}{new string('-', 60)}{Environment.NewLine}";
+            string snapshot = BuildRuntimeSnapshot();
+            string entry =
+                $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff}] [ERROR] [{context}] ({snapshot}){Environment.NewLine}" +
+                $"{root.GetType().FullName}: {root.Message}{Environment.NewLine}" +
+                $"{ex}{Environment.NewLine}" +
+                $"{new string('-', 60)}{Environment.NewLine}";
+            return WriteLogEntry(entry);
+        }
 
+        public static string LogInfo(string context, string message) =>
+            LogEvent("INFO", context, message);
+
+        public static string LogWarn(string context, string message) =>
+            LogEvent("WARN", context, message);
+
+        public static string LogEvent(string level, string context, string message)
+        {
+            string entry = $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff}] [{level}] [{context}] {message}{Environment.NewLine}";
+            return WriteLogEntry(entry);
+        }
+
+        public static void LogThrottled(string context, string message, Exception? ex = null, int cooldownSeconds = 10)
+        {
+            string key = $"{context}|{message}";
+            long now = Environment.TickCount64;
+            int suppressedBefore = 0;
+
+            lock (_logLock)
+            {
+                if (_throttleMap.TryGetValue(key, out var prev) &&
+                    now - prev.LastTickMs < cooldownSeconds * 1000L)
+                {
+                    _throttleMap[key] = (prev.LastTickMs, prev.Suppressed + 1);
+                    return;
+                }
+
+                if (_throttleMap.TryGetValue(key, out var expired))
+                    suppressedBefore = expired.Suppressed;
+
+                if (_throttleMap.Count > 64)
+                    _throttleMap.Clear();
+                _throttleMap[key] = (now, 0);
+            }
+
+            string suffix = suppressedBefore > 0 ? $" (+{suppressedBefore} identical repeats suppressed)" : string.Empty;
+            if (ex != null)
+                Log($"{context}{suffix}", ex);
+            else
+                LogEvent("ERROR", context, $"{message}{suffix} ({BuildRuntimeSnapshot()})");
+        }
+
+        private static string WriteLogEntry(string entry)
+        {
             lock (_logLock)
             {
                 foreach (string candidate in new[]
@@ -80,11 +157,7 @@ namespace LiveCaptionsTranslator.utils
                 {
                     try
                     {
-                        string? dir = Path.GetDirectoryName(candidate);
-                        if (!string.IsNullOrEmpty(dir))
-                            Directory.CreateDirectory(dir);
-                        File.AppendAllText(candidate, entry);
-                        return candidate;
+                        return AppendToLogPath(candidate, entry, MaxLogBytes);
                     }
                     catch
                     {
@@ -93,6 +166,24 @@ namespace LiveCaptionsTranslator.utils
                 }
             }
             return string.Empty;
+        }
+
+        internal static string AppendToLogPath(string logPath, string entry, long maxBytes = MaxLogBytes)
+        {
+            string? dir = Path.GetDirectoryName(logPath);
+            if (!string.IsNullOrEmpty(dir))
+                Directory.CreateDirectory(dir);
+
+            if (maxBytes > 0 && File.Exists(logPath) && new FileInfo(logPath).Length >= maxBytes)
+            {
+                string prevPath = Path.Combine(
+                    dir ?? string.Empty,
+                    Path.GetFileNameWithoutExtension(logPath) + ".prev" + Path.GetExtension(logPath));
+                File.Move(logPath, prevPath, overwrite: true);
+            }
+
+            File.AppendAllText(logPath, entry);
+            return logPath;
         }
 
         public static void NotifyOperator(string context, Exception ex, bool showSnackbar = false)

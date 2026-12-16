@@ -28,9 +28,12 @@ namespace LiveCaptionsTranslator
 
             Loaded += async (s, e) =>
             {
-                await LoadHistory();
-                (App.Current.MainWindow as MainWindow)?.AutoHeightAdjust(minHeight: MIN_HEIGHT, maxHeight: MIN_HEIGHT);
+                Translator.TranslationLogged -= OnTranslationLogged;
                 Translator.TranslationLogged += OnTranslationLogged;
+                await LoadHistory();
+                if (!IsLoaded)
+                    return;
+                (App.Current.MainWindow as MainWindow)?.AutoHeightAdjust(minHeight: MIN_HEIGHT, maxHeight: MIN_HEIGHT);
             };
             Unloaded += (s, e) =>
             {
@@ -43,6 +46,8 @@ namespace LiveCaptionsTranslator
 
         private async void OnTranslationLogged()
         {
+            if (!IsLoaded)
+                return;
             await LoadHistory();
         }
 

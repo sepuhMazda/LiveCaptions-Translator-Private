@@ -43,6 +43,7 @@ namespace LiveCaptionsTranslator
                 Translator.Setting?.UseSystemAccent ?? true);
             Translator.Setting?.Save();
             Translator.InitializeLanguageSyncOnStartup();
+            AppError.LogInfo("App.Startup", $"Started ({AppError.BuildRuntimeSnapshot()}) | OS={Environment.OSVersion.Version}");
 
             if (!Translator.IsAudioPipelineActive)
             {
