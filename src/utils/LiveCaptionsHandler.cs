@@ -26,6 +26,7 @@ namespace LiveCaptionsTranslator.utils
         private static readonly Regex LanguageTagRegex = new(@"^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$", RegexOptions.Compiled);
 
         private static AutomationElement? captionsTextBlock = null;
+        private static long lastLookupTickMs = 0;
 
         public static AutomationElement LaunchLiveCaptions()
         {
@@ -176,7 +177,14 @@ namespace LiveCaptionsTranslator.utils
         public static string GetCaptions(AutomationElement window)
         {
             if (captionsTextBlock == null)
+            {
+                // Throttle expensive UIA tree walks while LiveCaptions is idle/initializing.
+                long now = Environment.TickCount64;
+                if (now - lastLookupTickMs < 250)
+                    return string.Empty;
+                lastLookupTickMs = now;
                 captionsTextBlock = FindElementByAId(window, "CaptionsTextBlock");
+            }
             try
             {
                 return captionsTextBlock?.Current.Name ?? string.Empty;
@@ -184,6 +192,7 @@ namespace LiveCaptionsTranslator.utils
             catch (Exception ex) when (ex is ElementNotAvailableException or COMException)
             {
                 captionsTextBlock = null;
+                lastLookupTickMs = 0;
                 throw;
             }
         }

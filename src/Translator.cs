@@ -566,11 +566,12 @@ namespace LiveCaptionsTranslator
                         int delayMs = liveCaptionsRestartGuard.RecordFailureAndGetDelayMs(DateTime.UtcNow);
                         if (delayMs < 0)
                         {
+                            StopLiveCaptions();
                             if (Caption != null)
                             {
                                 Caption.CurrentStatus = TranslatorStatus.Standby;
                                 Caption.OperatorAlertMessage =
-                                    "[WARNING] Windows LiveCaptions keeps crashing. Use Two-Way Mode or click Restart in Settings.";
+                                    "[WARNING] Windows LiveCaptions keeps crashing. Turn off 'Include microphone audio' in LiveCaptions or switch to 2-Way Mode.";
                             }
                             continue;
                         }
@@ -823,10 +824,10 @@ namespace LiveCaptionsTranslator
         private readonly TimeSpan _window;
         private bool _isTripped;
 
-        public LiveCaptionsRestartGuard(int maxRestartsInWindow = 3, TimeSpan? window = null)
+        public LiveCaptionsRestartGuard(int maxRestartsInWindow = 2, TimeSpan? window = null)
         {
             _maxRestartsInWindow = Math.Max(1, maxRestartsInWindow);
-            _window = window ?? TimeSpan.FromSeconds(60);
+            _window = window ?? TimeSpan.FromMinutes(3);
         }
 
         public bool IsTripped
