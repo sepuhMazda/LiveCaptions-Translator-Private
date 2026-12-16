@@ -177,5 +177,9 @@
     <sys:String x:Key="Loc.TwoWay.NoErrorLog">暂无错误日志记录。</sys:String>
     <sys:String x:Key="Loc.History.DeleteConfirmTitle">确定要删除所有翻译历史吗？</sys:String>
     <sys:String x:Key="Loc.History.DeleteConfirmBody">此操作无法撤销。</sys:String>
+    <sys:String x:Key="Loc.Mic.IdleTip">麦克风已就绪（暂无声音输入）</sys:String>
+    <sys:String x:Key="Loc.Mic.Active">检测到声音</sys:String>
+    <sys:String x:Key="Loc.Mic.Muted">已静音</sys:String>
+    <sys:String x:Key="Loc.Mic.NoDevice">未检测到麦克风</sys:String>
 
 </ResourceDictionary>

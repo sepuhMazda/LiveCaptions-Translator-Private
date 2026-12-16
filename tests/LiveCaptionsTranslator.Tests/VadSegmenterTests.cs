@@ -86,6 +86,31 @@ namespace LiveCaptionsTranslator.Tests
             Assert.Single(chunks);
         }
 
+        [Fact]
+        public void PassiveMicMeter_ComputesBoundedEqualizerBars_AndHandlesDisposeSafely()
+        {
+            double[] idle = new double[4];
+            PassiveMicMeter.ComputeEqualizerBars(0.0, 0, idle, minHeight: 3.0, maxHeight: 12.0);
+            Assert.All(idle, h => Assert.InRange(h, 3.0, 3.6));
+
+            double[] loud = new double[4];
+            PassiveMicMeter.ComputeEqualizerBars(0.85, 5, loud, minHeight: 3.0, maxHeight: 12.0);
+            Assert.All(loud, h => Assert.InRange(h, 5.0, 12.0));
+            Assert.True(loud[1] > loud[3], "Center bar should be taller than outer bar for natural equalizer profile.");
+
+            // NaN/infinity inputs clamp safely without throwing.
+            double[] nan = new double[4];
+            PassiveMicMeter.ComputeEqualizerBars(double.NaN, 1, nan);
+            Assert.All(nan, h => Assert.InRange(h, 3.0, 12.0));
+
+            using var meter = new PassiveMicMeter();
+            var sample = meter.Sample();
+            Assert.InRange(sample.PeakLevel, 0.0, 1.0);
+            meter.Dispose();
+            var afterDispose = meter.Sample();
+            Assert.False(afterDispose.HasDevice);
+        }
+
         private static byte[] GenerateStereoFloat(int sampleRate, int ms, float amplitude)
         {
             int frames = sampleRate * ms / 1000;

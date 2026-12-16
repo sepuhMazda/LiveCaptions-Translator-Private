@@ -40,16 +40,70 @@
                     FontWeight="SemiBold"
                     Text="{DynamicResource Loc.Status.Listening}" />
 
-                <ProgressBar
-                    x:Name="AudioLevelBar"
-                    Width="28"
-                    Height="4"
+                <Border
+                    x:Name="MicActivityBadge"
                     Margin="8,0,0,0"
+                    Padding="5,2"
                     VerticalAlignment="Center"
-                    Maximum="1"
-                    Minimum="0"
-                    Visibility="Collapsed"
-                    Value="{Binding AudioInputLevel, Mode=OneWay}" />
+                    CornerRadius="4"
+                    ToolTip="{DynamicResource Loc.Mic.IdleTip}">
+                    <StackPanel VerticalAlignment="Center" Orientation="Horizontal">
+                        <ui:SymbolIcon
+                            x:Name="MicActivityIcon"
+                            Margin="0,0,4,0"
+                            FontSize="12"
+                            Foreground="{DynamicResource App.StatusStandby}"
+                            Opacity="0.65"
+                            Symbol="Mic16" />
+                        <Grid
+                            Width="18"
+                            Height="12"
+                            VerticalAlignment="Center">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Border
+                                x:Name="EqBar1"
+                                Grid.Column="0"
+                                Width="2.5"
+                                Height="3"
+                                VerticalAlignment="Bottom"
+                                Background="{DynamicResource App.StatusStandby}"
+                                CornerRadius="1.25"
+                                Opacity="0.45" />
+                            <Border
+                                x:Name="EqBar2"
+                                Grid.Column="1"
+                                Width="2.5"
+                                Height="3.5"
+                                VerticalAlignment="Bottom"
+                                Background="{DynamicResource App.StatusStandby}"
+                                CornerRadius="1.25"
+                                Opacity="0.45" />
+                            <Border
+                                x:Name="EqBar3"
+                                Grid.Column="2"
+                                Width="2.5"
+                                Height="3.5"
+                                VerticalAlignment="Bottom"
+                                Background="{DynamicResource App.StatusStandby}"
+                                CornerRadius="1.25"
+                                Opacity="0.45" />
+                            <Border
+                                x:Name="EqBar4"
+                                Grid.Column="3"
+                                Width="2.5"
+                                Height="3"
+                                VerticalAlignment="Bottom"
+                                Background="{DynamicResource App.StatusStandby}"
+                                CornerRadius="1.25"
+                                Opacity="0.45" />
+                        </Grid>
+                    </StackPanel>
+                </Border>
 
                 <ui:Button
                     x:Name="TwoWayToggleButton"

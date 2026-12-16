@@ -177,5 +177,9 @@
     <sys:String x:Key="Loc.TwoWay.NoErrorLog">Belum ada catatan error.</sys:String>
     <sys:String x:Key="Loc.History.DeleteConfirmTitle">Hapus semua riwayat terjemahan?</sys:String>
     <sys:String x:Key="Loc.History.DeleteConfirmBody">Tindakan ini tidak dapat dibatalkan.</sys:String>
+    <sys:String x:Key="Loc.Mic.IdleTip">Mikrofon siap (belum ada suara masuk)</sys:String>
+    <sys:String x:Key="Loc.Mic.Active">Suara masuk</sys:String>
+    <sys:String x:Key="Loc.Mic.Muted">Dibisukan</sys:String>
+    <sys:String x:Key="Loc.Mic.NoDevice">Mikrofon tidak terdeteksi</sys:String>
 
 </ResourceDictionary>

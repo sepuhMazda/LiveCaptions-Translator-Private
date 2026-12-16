@@ -177,5 +177,9 @@
     <sys:String x:Key="Loc.TwoWay.NoErrorLog">No error log recorded yet.</sys:String>
     <sys:String x:Key="Loc.History.DeleteConfirmTitle">Delete all translation history?</sys:String>
     <sys:String x:Key="Loc.History.DeleteConfirmBody">This operation cannot be undone.</sys:String>
+    <sys:String x:Key="Loc.Mic.IdleTip">Microphone ready (no sound detected)</sys:String>
+    <sys:String x:Key="Loc.Mic.Active">Sound detected</sys:String>
+    <sys:String x:Key="Loc.Mic.Muted">Muted</sys:String>
+    <sys:String x:Key="Loc.Mic.NoDevice">No microphone detected</sys:String>
 
 </ResourceDictionary>

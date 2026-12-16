@@ -7,6 +7,7 @@ using System.Windows.Media;
 using System.Windows.Threading;
 using Wpf.Ui.Controls;
 
+using LiveCaptionsTranslator.audio;
 using LiveCaptionsTranslator.models;
 using LiveCaptionsTranslator.utils;
 using LiveCaptionsTranslator.Utils;
@@ -26,6 +27,12 @@ namespace LiveCaptionsTranslator
         private SplitConversationView? splitView;
         private CompactBarView? compactView;
         private TwoWayDualColumnView? dualColumnView;
+        private PassiveMicMeter? passiveMicMeter;
+        private DispatcherTimer? micMeterTimer;
+        private double smoothedMicLevel;
+        private int micEqPhase;
+        private int lastMicVisualState = -1;
+        private string lastMicTooltip = string.Empty;
 
         public CaptionPage()
         {
@@ -59,10 +66,13 @@ namespace LiveCaptionsTranslator
             ApplyActiveLayout();
             UpdateStatusVisuals();
             UpdateTwoWayPill();
+            StartMicActivityMeter();
         }
 
         private void OnUnloaded(object sender, RoutedEventArgs e)
         {
+            StopMicActivityMeter();
+
             if (Translator.Caption != null)
                 Translator.Caption.PropertyChanged -= Caption_PropertyChanged;
             if (Translator.Setting != null)
@@ -146,7 +156,6 @@ namespace LiveCaptionsTranslator
         {
             var twoWay = Translator.Setting?.TwoWay;
             bool active = twoWay?.Enabled == true;
-            AudioLevelBar.Visibility = active ? Visibility.Visible : Visibility.Collapsed;
 
             if (active && twoWay != null)
             {
@@ -159,6 +168,119 @@ namespace LiveCaptionsTranslator
             {
                 TwoWayToggleLabel.SetResourceReference(TextBlock.TextProperty, "Loc.TwoWay.OffLabel");
                 TwoWayToggleButton.Appearance = ControlAppearance.Secondary;
+            }
+        }
+
+        private void StartMicActivityMeter()
+        {
+            passiveMicMeter ??= new PassiveMicMeter();
+            if (micMeterTimer == null)
+            {
+                micMeterTimer = new DispatcherTimer(DispatcherPriority.Background)
+                {
+                    Interval = TimeSpan.FromMilliseconds(80)
+                };
+                micMeterTimer.Tick += (_, _) => UpdateMicActivityVisual();
+            }
+
+            if (!micMeterTimer.IsEnabled)
+                micMeterTimer.Start();
+            UpdateMicActivityVisual();
+        }
+
+        private void StopMicActivityMeter()
+        {
+            micMeterTimer?.Stop();
+            passiveMicMeter?.Dispose();
+            passiveMicMeter = null;
+            smoothedMicLevel = 0.0;
+        }
+
+        private void UpdateMicActivityVisual()
+        {
+            if (Application.Current?.MainWindow?.WindowState == WindowState.Minimized)
+                return;
+
+            var twoWay = Translator.Setting?.TwoWay;
+            string? preferredMicId = twoWay?.Enabled == true ? twoWay.MicDeviceId : null;
+            var snapshot = passiveMicMeter?.Sample(preferredMicId) ?? new MicActivitySnapshot(false, false, 0.0, string.Empty);
+
+            double rawLevel = 0.0;
+            if (!Translator.LogOnlyFlag && snapshot.HasDevice && !snapshot.IsMuted)
+            {
+                double twoWayLevel = twoWay?.Enabled == true ? (Translator.Caption?.AudioInputLevel ?? 0.0) : 0.0;
+                rawLevel = Math.Max(twoWayLevel, snapshot.PeakLevel);
+            }
+
+            smoothedMicLevel = rawLevel >= smoothedMicLevel
+                ? rawLevel
+                : (smoothedMicLevel * 0.62) + (rawLevel * 0.38);
+            if (smoothedMicLevel < 0.01)
+                smoothedMicLevel = 0.0;
+
+            Span<double> heights = stackalloc double[4];
+            PassiveMicMeter.ComputeEqualizerBars(smoothedMicLevel, ++micEqPhase, heights);
+            EqBar1.Height = heights[0];
+            EqBar2.Height = heights[1];
+            EqBar3.Height = heights[2];
+            EqBar4.Height = heights[3];
+
+            // Visual states: 0=NoDevice, 1=Muted, 2=Idle, 3=Active.
+            int state = !snapshot.HasDevice ? 0
+                : snapshot.IsMuted ? 1
+                : smoothedMicLevel >= 0.05 ? 3 : 2;
+
+            if (state != lastMicVisualState)
+            {
+                lastMicVisualState = state;
+                string brushKey = state switch
+                {
+                    0 => "App.StatusPaused",
+                    1 => "App.StatusError",
+                    3 => "App.StatusListening",
+                    _ => "App.StatusStandby"
+                };
+
+                MicActivityIcon.Symbol = state is 0 or 1 ? SymbolRegular.MicOff16 : SymbolRegular.Mic16;
+                MicActivityIcon.Filled = state == 3;
+                MicActivityIcon.Opacity = state == 3 ? 1.0 : 0.72;
+                MicActivityIcon.SetResourceReference(IconElement.ForegroundProperty, brushKey);
+
+                double barOpacity = state == 3 ? 0.95 : 0.40;
+                foreach (var bar in new[] { EqBar1, EqBar2, EqBar3, EqBar4 })
+                {
+                    bar.SetResourceReference(Border.BackgroundProperty, brushKey);
+                    bar.Opacity = barOpacity;
+                }
+            }
+
+            string tooltip;
+            if (!snapshot.HasDevice)
+            {
+                tooltip = AppError.Localize("Loc.Mic.NoDevice", "No microphone detected");
+            }
+            else if (snapshot.IsMuted)
+            {
+                string mutedLabel = AppError.Localize("Loc.Mic.Muted", "Muted");
+                tooltip = $"{snapshot.DeviceName} ({mutedLabel})";
+            }
+            else if (state == 3)
+            {
+                string activeLabel = AppError.Localize("Loc.Mic.Active", "Sound detected");
+                tooltip = $"{snapshot.DeviceName} — {activeLabel} ({Math.Round(smoothedMicLevel * 100)}%)";
+            }
+            else
+            {
+                string idleLabel = AppError.Localize("Loc.Mic.IdleTip", "Microphone ready (no sound detected)");
+                tooltip = string.IsNullOrWhiteSpace(snapshot.DeviceName)
+                    ? idleLabel
+                    : $"{snapshot.DeviceName} — {idleLabel}";
+            }
+
+            if (!string.Equals(tooltip, lastMicTooltip, StringComparison.Ordinal))
+            {
+                lastMicTooltip = tooltip;
+                MicActivityBadge.ToolTip = tooltip;
             }
         }
 
