@@ -16,6 +16,8 @@ namespace LiveCaptionsTranslator.models
     public class Setting : INotifyPropertyChanged
     {
         public static readonly string FILENAME = "setting.json";
+        public const string DefaultLiveCaptionsCatalogUrl =
+            "https://support.microsoft.com/en-us/windows/troubleshooting-live-captions-or-voice-access-setup-issues-4adeb98b-9d74-4559-8bc9-3aa05903f0f9";
         public static string DefaultFilePath => Path.Combine(AppError.GetAppDirectory(), FILENAME);
         private static readonly object _saveLock = new();
         private static readonly JsonSerializerOptions SerializerOptions = new()
@@ -44,9 +46,14 @@ namespace LiveCaptionsTranslator.models
         private string uiLanguage = "en-US";
         private AppThemeMode appTheme = AppThemeMode.System;
         private bool useSystemAccent = true;
+        private DisplayProfile displayProfile = DisplayProfile.Desktop;
+        private bool hasChosenDisplayProfile = false;
         private bool isPowerUserMode = false;
         private ConversationViewMode viewMode = ConversationViewMode.Feed;
         private string databaseDirectory = "";
+        private string liveCaptionsCatalogUrl = DefaultLiveCaptionsCatalogUrl;
+        private LiveCaptionsAudioSource liveCaptionsAudioSource = LiveCaptionsAudioSource.WindowsDefault;
+        private string liveCaptionsConsentBy = "";
         private string? powerUserPinHash;
 
         private MainWindowState mainWindowState;
@@ -193,6 +200,28 @@ namespace LiveCaptionsTranslator.models
                 OnPropertyChanged();
             }
         }
+        public DisplayProfile DisplayProfile
+        {
+            get => displayProfile;
+            set
+            {
+                if (displayProfile == value)
+                    return;
+                displayProfile = value;
+                OnPropertyChanged();
+            }
+        }
+        public bool HasChosenDisplayProfile
+        {
+            get => hasChosenDisplayProfile;
+            set
+            {
+                if (hasChosenDisplayProfile == value)
+                    return;
+                hasChosenDisplayProfile = value;
+                OnPropertyChanged();
+            }
+        }
         public bool IsPowerUserMode
         {
             get => isPowerUserMode;
@@ -217,6 +246,45 @@ namespace LiveCaptionsTranslator.models
             set
             {
                 databaseDirectory = value;
+                OnPropertyChanged();
+            }
+        }
+        public string LiveCaptionsCatalogUrl
+        {
+            get => liveCaptionsCatalogUrl;
+            set
+            {
+                string next = string.IsNullOrWhiteSpace(value) ? DefaultLiveCaptionsCatalogUrl : value.Trim();
+                if (liveCaptionsCatalogUrl == next)
+                    return;
+                liveCaptionsCatalogUrl = next;
+                OnPropertyChanged();
+            }
+        }
+        public LiveCaptionsAudioSource LiveCaptionsAudioSource
+        {
+            get => liveCaptionsAudioSource;
+            set
+            {
+                if (liveCaptionsAudioSource == value)
+                    return;
+                liveCaptionsAudioSource = value;
+                OnPropertyChanged();
+            }
+        }
+        /// <summary>
+        /// "Device\User" that allowed LiveCaptions to process voice data. Kept here because some devices lose the
+        /// Windows copy; tied to the device and user so copying setting.json elsewhere never carries consent along.
+        /// </summary>
+        public string LiveCaptionsConsentBy
+        {
+            get => liveCaptionsConsentBy;
+            set
+            {
+                string next = value ?? string.Empty;
+                if (liveCaptionsConsentBy == next)
+                    return;
+                liveCaptionsConsentBy = next;
                 OnPropertyChanged();
             }
         }
@@ -449,13 +517,21 @@ namespace LiveCaptionsTranslator.models
                 }
             }
             else
-                setting = new Setting();
+                // Only a brand-new install starts with the microphone on; an existing one keeps what Windows has.
+                setting = new Setting { liveCaptionsAudioSource = LiveCaptionsAudioSource.Both };
 
             // Ensure upgrade safety when older setting.json contains explicit nulls
             setting.uiLanguage = string.IsNullOrWhiteSpace(setting.uiLanguage) ? "en-US" : setting.uiLanguage;
             if (!Enum.IsDefined(typeof(AppThemeMode), setting.appTheme))
                 setting.appTheme = AppThemeMode.System;
+            if (!Enum.IsDefined(typeof(DisplayProfile), setting.displayProfile))
+                setting.displayProfile = DisplayProfile.Desktop;
             setting.databaseDirectory ??= "";
+            setting.liveCaptionsCatalogUrl = string.IsNullOrWhiteSpace(setting.liveCaptionsCatalogUrl)
+                ? DefaultLiveCaptionsCatalogUrl
+                : setting.liveCaptionsCatalogUrl.Trim();
+            if (!Enum.IsDefined(typeof(LiveCaptionsAudioSource), setting.liveCaptionsAudioSource))
+                setting.liveCaptionsAudioSource = LiveCaptionsAudioSource.WindowsDefault;
             setting.mainWindowState ??= new MainWindowState();
             setting.overlayWindowState ??= new OverlayWindowState();
             setting.tvWindowState ??= new TvWindowState();

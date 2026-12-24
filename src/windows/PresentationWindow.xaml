@@ -12,6 +12,8 @@
     Background="{DynamicResource TvBackgroundBrush}"
     MouseMove="PresentationWindow_MouseMove"
     PreviewKeyDown="PresentationWindow_PreviewKeyDown"
+    PreviewMouseDown="PresentationWindow_PreviewMouseDown"
+    PreviewTouchDown="PresentationWindow_PreviewTouchDown"
     ResizeMode="NoResize"
     ShowInTaskbar="True"
     Topmost="True"
@@ -27,6 +29,9 @@
         <SolidColorBrush x:Key="TvAccentBrush" Color="#38BDF8" />
         <SolidColorBrush x:Key="TvSpeakerBBrush" Color="#FBBF24" />
         <SolidColorBrush x:Key="TvDividerBrush" Color="#26FFFFFF" />
+        <SolidColorBrush x:Key="TvLiveDeckBgBrush" Color="#111318" />
+        <SolidColorBrush x:Key="TvLiveDeckBorderBrush" Color="#4538BDF8" />
+        <SolidColorBrush x:Key="TvLiveDeckSpeakerBBorderBrush" Color="#4DFBBF24" />
 
         <sys:Double x:Key="TvActiveFontSize">64</sys:Double>
         <sys:Double x:Key="TvHistoryFontSize">50</sys:Double>
@@ -37,54 +42,47 @@
     </Window.Resources>
 
     <Grid Background="{DynamicResource TvBackgroundBrush}">
-        <Grid Margin="64,48">
-            <!-- Unified Feed Mode (1-Way Default & 2-Way Unified 2-Color) -->
-            <ScrollViewer
-                x:Name="TvScrollViewer"
-                Focusable="False"
-                HorizontalScrollBarVisibility="Disabled"
-                SizeChanged="TvLayout_SizeChanged"
-                VerticalScrollBarVisibility="Hidden">
-                <ItemsControl
-                    x:Name="TvFeedItems"
-                    VerticalAlignment="Bottom"
-                    SizeChanged="TvLayout_SizeChanged"
-                    VirtualizingPanel.IsVirtualizing="False">
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate>
-                            <Grid Margin="0,0,0,28">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="*" />
-                                </Grid.ColumnDefinitions>
+        <Grid
+            x:Name="TvRootContentGrid"
+            Margin="64,44"
+            SizeChanged="TvRootContentGrid_SizeChanged">
 
-                                <Border
-                                    Grid.Column="0"
-                                    Width="6"
-                                    Margin="0,4,22,4"
-                                    CornerRadius="3">
-                                    <Border.Style>
-                                        <Style TargetType="Border">
-                                            <Setter Property="Visibility" Value="Collapsed" />
-                                            <Setter Property="Background" Value="{DynamicResource TvAccentBrush}" />
-                                            <Style.Triggers>
-                                                <DataTrigger Binding="{Binding IsActive}" Value="True">
-                                                    <Setter Property="Visibility" Value="Visible" />
-                                                </DataTrigger>
-                                                <DataTrigger Binding="{Binding SpeakerSide}" Value="{x:Static utils:SpeakerSide.SpeakerB}">
-                                                    <Setter Property="Background" Value="{DynamicResource TvSpeakerBBrush}" />
-                                                </DataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </Border.Style>
-                                </Border>
+            <!-- Unified Feed Mode (1-Way Default & 2-Way Unified 2-Color): History Stage + Fixed-Height Top-Anchored Live Deck -->
+            <Grid x:Name="TvUnifiedGrid" Visibility="Collapsed">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="20" />
+                    <RowDefinition x:Name="TvLiveDeckRow" Height="348" />
+                </Grid.RowDefinitions>
 
-                                <StackPanel Grid.Column="1" Orientation="Vertical">
-                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                <!-- Row 0: Completed History Stage (immovable while active sentence grows or shrinks) -->
+                <ScrollViewer
+                    x:Name="TvHistoryScrollViewer"
+                    Grid.Row="0"
+                    Focusable="False"
+                    HorizontalScrollBarVisibility="Disabled"
+                    VerticalScrollBarVisibility="Hidden">
+                    <ItemsControl
+                        x:Name="TvHistoryItems"
+                        VerticalAlignment="Bottom"
+                        VirtualizingPanel.IsVirtualizing="False">
+                        <ItemsControl.RenderTransform>
+                            <TranslateTransform x:Name="TvHistoryTranslate" Y="0" />
+                        </ItemsControl.RenderTransform>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Margin="30,0,30,24" Orientation="Vertical">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+
                                         <Border
-                                            Margin="0,0,14,0"
+                                            Grid.Column="0"
+                                            Margin="0,2,14,6"
                                             Padding="10,3"
-                                            VerticalAlignment="Center"
+                                            VerticalAlignment="Top"
                                             BorderThickness="1.5"
                                             CornerRadius="6">
                                             <Border.Style>
@@ -119,19 +117,18 @@
                                         </Border>
 
                                         <TextBlock
+                                            Grid.Column="1"
+                                            Margin="0,0,0,6"
                                             VerticalAlignment="Center"
                                             FontSize="{DynamicResource TvSourceFontSize}"
+                                            Opacity="0.58"
                                             Text="{Binding SourceText}"
                                             TextWrapping="Wrap"
                                             Visibility="{DynamicResource TvSourceVisibility}">
                                             <TextBlock.Style>
                                                 <Style TargetType="TextBlock">
-                                                    <Setter Property="Opacity" Value="0.62" />
                                                     <Setter Property="Foreground" Value="{DynamicResource TvSourceTextBrush}" />
                                                     <Style.Triggers>
-                                                        <DataTrigger Binding="{Binding IsActive}" Value="True">
-                                                            <Setter Property="Opacity" Value="0.95" />
-                                                        </DataTrigger>
                                                         <DataTrigger Binding="{Binding SpeakerSide}" Value="{x:Static utils:SpeakerSide.SpeakerB}">
                                                             <Setter Property="Foreground" Value="{DynamicResource TvSpeakerBBrush}" />
                                                         </DataTrigger>
@@ -139,48 +136,149 @@
                                                 </Style>
                                             </TextBlock.Style>
                                         </TextBlock>
-                                    </StackPanel>
+                                    </Grid>
 
-                                    <TextBlock Text="{Binding TranslatedText}" TextWrapping="Wrap">
+                                    <TextBlock
+                                        FontSize="{DynamicResource TvHistoryFontSize}"
+                                        FontWeight="Medium"
+                                        Foreground="{DynamicResource TvHistoryTextBrush}"
+                                        Text="{Binding TranslatedText}"
+                                        TextWrapping="Wrap" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+
+                <!-- Row 2: Fixed-Height Top-Anchored Live Deck -->
+                <Border
+                    x:Name="TvLiveDeckCard"
+                    Grid.Row="2"
+                    Padding="28,22"
+                    Background="{DynamicResource TvLiveDeckBgBrush}"
+                    BorderThickness="1.5"
+                    CornerRadius="18">
+                    <Border.Style>
+                        <Style TargetType="Border">
+                            <Setter Property="BorderBrush" Value="{DynamicResource TvLiveDeckBorderBrush}" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding SpeakerSide}" Value="{x:Static utils:SpeakerSide.SpeakerB}">
+                                    <Setter Property="BorderBrush" Value="{DynamicResource TvLiveDeckSpeakerBBorderBrush}" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+
+                    <ScrollViewer
+                        x:Name="TvActiveScrollViewer"
+                        Focusable="False"
+                        HorizontalScrollBarVisibility="Disabled"
+                        VerticalScrollBarVisibility="Hidden">
+                        <StackPanel
+                            x:Name="TvActiveContentGrid"
+                            VerticalAlignment="Top"
+                            Orientation="Vertical"
+                            SizeChanged="TvActiveContent_SizeChanged">
+                            <Grid
+                                x:Name="TvActiveSourceRow"
+                                VerticalAlignment="Top"
+                                SizeChanged="TvActiveSourceRow_SizeChanged">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+
+                                <Border
+                                    Grid.Column="0"
+                                    Margin="0,2,14,8"
+                                    Padding="10,3"
+                                    VerticalAlignment="Top"
+                                    BorderThickness="1.5"
+                                    CornerRadius="6">
+                                    <Border.Style>
+                                        <Style TargetType="Border">
+                                            <Setter Property="Visibility" Value="Visible" />
+                                            <Setter Property="BorderBrush" Value="{DynamicResource TvAccentBrush}" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding DirectionBadge}" Value="">
+                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding SpeakerSide}" Value="{x:Static utils:SpeakerSide.SpeakerB}">
+                                                    <Setter Property="BorderBrush" Value="{DynamicResource TvSpeakerBBrush}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Border.Style>
+                                    <TextBlock
+                                        FontSize="20"
+                                        FontWeight="Bold"
+                                        Text="{Binding DirectionBadge, Mode=OneWay}">
                                         <TextBlock.Style>
                                             <Style TargetType="TextBlock">
-                                                <Setter Property="FontSize" Value="{DynamicResource TvHistoryFontSize}" />
-                                                <Setter Property="FontWeight" Value="Medium" />
-                                                <Setter Property="Foreground" Value="{DynamicResource TvHistoryTextBrush}" />
+                                                <Setter Property="Foreground" Value="{DynamicResource TvAccentBrush}" />
                                                 <Style.Triggers>
-                                                    <DataTrigger Binding="{Binding IsActive}" Value="True">
-                                                        <Setter Property="FontSize" Value="{DynamicResource TvActiveFontSize}" />
-                                                        <Setter Property="FontWeight" Value="Bold" />
-                                                        <Setter Property="Foreground" Value="{DynamicResource TvActiveTextBrush}" />
+                                                    <DataTrigger Binding="{Binding SpeakerSide}" Value="{x:Static utils:SpeakerSide.SpeakerB}">
+                                                        <Setter Property="Foreground" Value="{DynamicResource TvSpeakerBBrush}" />
                                                     </DataTrigger>
                                                 </Style.Triggers>
                                             </Style>
                                         </TextBlock.Style>
                                     </TextBlock>
-                                </StackPanel>
+                                </Border>
+
+                                <TextBlock
+                                    x:Name="TvActiveSourceText"
+                                    Grid.Column="1"
+                                    Margin="0,0,0,8"
+                                    VerticalAlignment="Top"
+                                    FontSize="{DynamicResource TvSourceFontSize}"
+                                    Opacity="0.95"
+                                    Text="{Binding SourceText}"
+                                    TextWrapping="Wrap"
+                                    Visibility="{DynamicResource TvSourceVisibility}">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Foreground" Value="{DynamicResource TvSourceTextBrush}" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding SpeakerSide}" Value="{x:Static utils:SpeakerSide.SpeakerB}">
+                                                    <Setter Property="Foreground" Value="{DynamicResource TvSpeakerBBrush}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
                             </Grid>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
-            </ScrollViewer>
 
-            <!-- Split 50/50 Bilingual Mode (2-Way Audiens 75"+) -->
+                            <TextBlock
+                                x:Name="TvActiveTranslatedText"
+                                FontSize="{DynamicResource TvActiveFontSize}"
+                                FontWeight="Bold"
+                                Foreground="{DynamicResource TvActiveTextBrush}"
+                                Text="{Binding TranslatedText}"
+                                TextWrapping="Wrap" />
+                        </StackPanel>
+                    </ScrollViewer>
+                </Border>
+            </Grid>
+
+            <!-- Split 50/50 Bilingual Mode (2-Way Audiens 75"+): Paired Aligned History Rows + Fixed-Height Bilingual Live Deck -->
             <Grid x:Name="TvSplitGrid" Visibility="Collapsed">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="48" />
-                    <ColumnDefinition Width="*" />
-                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="20" />
+                    <RowDefinition x:Name="TvSplitLiveDeckRow" Height="280" />
+                </Grid.RowDefinitions>
 
-                <!-- Left Half: Language B -->
-                <Grid Grid.Column="0">
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="*" />
-                    </Grid.RowDefinitions>
+                <!-- Row 0: Bilingual Column Headers (Left = Language B / Speaker B color; Right = Language A / Speaker A color) -->
+                <Grid Grid.Row="0" Margin="28,0,28,16">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="48" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
                     <Border
-                        Grid.Row="0"
-                        Margin="0,0,0,20"
+                        Grid.Column="0"
                         Padding="0,0,0,12"
                         BorderBrush="{DynamicResource TvDividerBrush}"
                         BorderThickness="0,0,0,2">
@@ -188,74 +286,10 @@
                             x:Name="TvSplitLeftHeader"
                             FontSize="24"
                             FontWeight="Bold"
-                            Foreground="{DynamicResource TvAccentBrush}" />
+                            Foreground="{DynamicResource TvSpeakerBBrush}" />
                     </Border>
-                    <ScrollViewer
-                        x:Name="TvSplitLeftScroll"
-                        Grid.Row="1"
-                        Focusable="False"
-                        HorizontalScrollBarVisibility="Disabled"
-                        VerticalScrollBarVisibility="Hidden">
-                        <ItemsControl
-                            x:Name="TvSplitLeftItems"
-                            VerticalAlignment="Bottom"
-                            SizeChanged="TvSplitItems_SizeChanged">
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate>
-                                    <Border Margin="0,0,0,24" Padding="18,0,0,0">
-                                        <Border.Style>
-                                            <Style TargetType="Border">
-                                                <Setter Property="BorderBrush" Value="Transparent" />
-                                                <Setter Property="BorderThickness" Value="5,0,0,0" />
-                                                <Style.Triggers>
-                                                    <DataTrigger Binding="{Binding IsActive}" Value="True">
-                                                        <Setter Property="BorderBrush" Value="{DynamicResource TvAccentBrush}" />
-                                                    </DataTrigger>
-                                                </Style.Triggers>
-                                            </Style>
-                                        </Border.Style>
-                                        <TextBlock TextWrapping="Wrap">
-                                            <TextBlock.Style>
-                                                <Style TargetType="TextBlock">
-                                                    <Setter Property="Text" Value="{Binding TranslatedText}" />
-                                                    <Setter Property="FontSize" Value="{DynamicResource TvSplitHistoryFontSize}" />
-                                                    <Setter Property="FontWeight" Value="Medium" />
-                                                    <Setter Property="Foreground" Value="{DynamicResource TvHistoryTextBrush}" />
-                                                    <Style.Triggers>
-                                                        <DataTrigger Binding="{Binding SpeakerSide}" Value="{x:Static utils:SpeakerSide.SpeakerB}">
-                                                            <Setter Property="Text" Value="{Binding SourceText}" />
-                                                        </DataTrigger>
-                                                        <DataTrigger Binding="{Binding IsActive}" Value="True">
-                                                            <Setter Property="FontSize" Value="{DynamicResource TvSplitActiveFontSize}" />
-                                                            <Setter Property="FontWeight" Value="Bold" />
-                                                            <Setter Property="Foreground" Value="{DynamicResource TvActiveTextBrush}" />
-                                                        </DataTrigger>
-                                                    </Style.Triggers>
-                                                </Style>
-                                            </TextBlock.Style>
-                                        </TextBlock>
-                                    </Border>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                    </ScrollViewer>
-                </Grid>
-
-                <Border
-                    Grid.Column="1"
-                    Width="2"
-                    HorizontalAlignment="Center"
-                    Background="{DynamicResource TvDividerBrush}" />
-
-                <!-- Right Half: Language A -->
-                <Grid Grid.Column="2">
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="*" />
-                    </Grid.RowDefinitions>
                     <Border
-                        Grid.Row="0"
-                        Margin="0,0,0,20"
+                        Grid.Column="2"
                         Padding="0,0,0,12"
                         BorderBrush="{DynamicResource TvDividerBrush}"
                         BorderThickness="0,0,0,2">
@@ -263,58 +297,166 @@
                             x:Name="TvSplitRightHeader"
                             FontSize="24"
                             FontWeight="Bold"
-                            Foreground="{DynamicResource TvSpeakerBBrush}" />
+                            Foreground="{DynamicResource TvAccentBrush}" />
                     </Border>
+                </Grid>
+
+                <!-- Row 1: Paired Bilingual History Stage (each turn shares one Grid row so Left & Right always align horizontally) -->
+                <Grid Grid.Row="1" Margin="28,0,28,0">
+                    <Border
+                        Width="2"
+                        HorizontalAlignment="Center"
+                        Background="{DynamicResource TvDividerBrush}" />
                     <ScrollViewer
-                        x:Name="TvSplitRightScroll"
-                        Grid.Row="1"
+                        x:Name="TvSplitHistoryScroll"
                         Focusable="False"
                         HorizontalScrollBarVisibility="Disabled"
                         VerticalScrollBarVisibility="Hidden">
                         <ItemsControl
-                            x:Name="TvSplitRightItems"
+                            x:Name="TvSplitHistoryItems"
                             VerticalAlignment="Bottom"
-                            SizeChanged="TvSplitItems_SizeChanged">
+                            VirtualizingPanel.IsVirtualizing="False">
+                            <ItemsControl.RenderTransform>
+                                <TranslateTransform x:Name="TvSplitHistoryTranslate" Y="0" />
+                            </ItemsControl.RenderTransform>
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <Border Margin="0,0,0,24" Padding="18,0,0,0">
-                                        <Border.Style>
-                                            <Style TargetType="Border">
-                                                <Setter Property="BorderBrush" Value="Transparent" />
-                                                <Setter Property="BorderThickness" Value="5,0,0,0" />
-                                                <Style.Triggers>
-                                                    <DataTrigger Binding="{Binding IsActive}" Value="True">
-                                                        <Setter Property="BorderBrush" Value="{DynamicResource TvSpeakerBBrush}" />
-                                                    </DataTrigger>
-                                                </Style.Triggers>
-                                            </Style>
-                                        </Border.Style>
-                                        <TextBlock TextWrapping="Wrap">
+                                    <Grid Margin="0,0,0,22">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="48" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+
+                                        <TextBlock
+                                            Grid.Column="0"
+                                            FontSize="{DynamicResource TvSplitHistoryFontSize}"
+                                            FontWeight="Medium"
+                                            Foreground="{DynamicResource TvHistoryTextBrush}"
+                                            TextWrapping="Wrap">
                                             <TextBlock.Style>
                                                 <Style TargetType="TextBlock">
-                                                    <Setter Property="Text" Value="{Binding SourceText}" />
-                                                    <Setter Property="FontSize" Value="{DynamicResource TvSplitHistoryFontSize}" />
-                                                    <Setter Property="FontWeight" Value="Medium" />
-                                                    <Setter Property="Foreground" Value="{DynamicResource TvHistoryTextBrush}" />
+                                                    <Setter Property="Text" Value="{Binding TranslatedText}" />
                                                     <Style.Triggers>
                                                         <DataTrigger Binding="{Binding SpeakerSide}" Value="{x:Static utils:SpeakerSide.SpeakerB}">
-                                                            <Setter Property="Text" Value="{Binding TranslatedText}" />
-                                                        </DataTrigger>
-                                                        <DataTrigger Binding="{Binding IsActive}" Value="True">
-                                                            <Setter Property="FontSize" Value="{DynamicResource TvSplitActiveFontSize}" />
-                                                            <Setter Property="FontWeight" Value="Bold" />
-                                                            <Setter Property="Foreground" Value="{DynamicResource TvActiveTextBrush}" />
+                                                            <Setter Property="Text" Value="{Binding SourceText}" />
                                                         </DataTrigger>
                                                     </Style.Triggers>
                                                 </Style>
                                             </TextBlock.Style>
                                         </TextBlock>
-                                    </Border>
+
+                                        <TextBlock
+                                            Grid.Column="2"
+                                            FontSize="{DynamicResource TvSplitHistoryFontSize}"
+                                            FontWeight="Medium"
+                                            Foreground="{DynamicResource TvHistoryTextBrush}"
+                                            TextWrapping="Wrap">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="Text" Value="{Binding SourceText}" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding SpeakerSide}" Value="{x:Static utils:SpeakerSide.SpeakerB}">
+                                                            <Setter Property="Text" Value="{Binding TranslatedText}" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                    </Grid>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
                     </ScrollViewer>
                 </Grid>
+
+                <!-- Row 3: Fixed-Height Top-Anchored Paired Bilingual Live Deck -->
+                <Border
+                    x:Name="TvSplitLiveDeckCard"
+                    Grid.Row="3"
+                    Padding="28,22"
+                    Background="{DynamicResource TvLiveDeckBgBrush}"
+                    BorderThickness="1.5"
+                    CornerRadius="18">
+                    <Border.Style>
+                        <Style TargetType="Border">
+                            <Setter Property="BorderBrush" Value="{DynamicResource TvLiveDeckBorderBrush}" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding SpeakerSide}" Value="{x:Static utils:SpeakerSide.SpeakerB}">
+                                    <Setter Property="BorderBrush" Value="{DynamicResource TvLiveDeckSpeakerBBorderBrush}" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="48" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+
+                        <ScrollViewer
+                            x:Name="TvSplitLeftActiveScroll"
+                            Grid.Column="0"
+                            Focusable="False"
+                            HorizontalScrollBarVisibility="Disabled"
+                            VerticalScrollBarVisibility="Hidden">
+                            <TextBlock
+                                x:Name="TvSplitLeftActiveText"
+                                VerticalAlignment="Top"
+                                FontSize="{DynamicResource TvSplitActiveFontSize}"
+                                FontWeight="Bold"
+                                Foreground="{DynamicResource TvActiveTextBrush}"
+                                SizeChanged="TvSplitLeftActive_SizeChanged"
+                                TextWrapping="Wrap">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Text" Value="{Binding TranslatedText}" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding SpeakerSide}" Value="{x:Static utils:SpeakerSide.SpeakerB}">
+                                                <Setter Property="Text" Value="{Binding SourceText}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </ScrollViewer>
+
+                        <Border
+                            Grid.Column="1"
+                            Width="2"
+                            HorizontalAlignment="Center"
+                            Background="{DynamicResource TvDividerBrush}" />
+
+                        <ScrollViewer
+                            x:Name="TvSplitRightActiveScroll"
+                            Grid.Column="2"
+                            Focusable="False"
+                            HorizontalScrollBarVisibility="Disabled"
+                            VerticalScrollBarVisibility="Hidden">
+                            <TextBlock
+                                x:Name="TvSplitRightActiveText"
+                                VerticalAlignment="Top"
+                                FontSize="{DynamicResource TvSplitActiveFontSize}"
+                                FontWeight="Bold"
+                                Foreground="{DynamicResource TvActiveTextBrush}"
+                                SizeChanged="TvSplitRightActive_SizeChanged"
+                                TextWrapping="Wrap">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Text" Value="{Binding SourceText}" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding SpeakerSide}" Value="{x:Static utils:SpeakerSide.SpeakerB}">
+                                                <Setter Property="Text" Value="{Binding TranslatedText}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </ScrollViewer>
+                    </Grid>
+                </Border>
             </Grid>
 
             <TextBlock
@@ -331,19 +473,21 @@
 
         <Border
             x:Name="MiniToolbar"
-            Margin="0,20,24,0"
-            Padding="8,6"
-            HorizontalAlignment="Right"
-            VerticalAlignment="Top"
+            Margin="0,0,0,28"
+            Padding="10,8"
+            HorizontalAlignment="Center"
+            VerticalAlignment="Bottom"
             Background="#CC18181B"
             BorderBrush="#40FFFFFF"
             BorderThickness="1"
-            CornerRadius="10"
+            CornerRadius="12"
             Visibility="Visible">
             <StackPanel Orientation="Horizontal">
                 <ui:Button
                     x:Name="ToggleTvLayoutButton"
-                    Margin="0,0,4,0"
+                    MinWidth="42"
+                    MinHeight="42"
+                    Margin="0,0,6,0"
                     Appearance="Transparent"
                     Click="ToggleTvLayout_Click"
                     Foreground="White"
@@ -351,21 +495,27 @@
                     ToolTip="{DynamicResource Loc.TwoWay.TvLayout}"
                     Visibility="Collapsed" />
                 <ui:Button
-                    Margin="0,0,4,0"
+                    MinWidth="42"
+                    MinHeight="42"
+                    Margin="0,0,6,0"
                     Appearance="Transparent"
                     Click="CycleTheme_Click"
                     Foreground="White"
                     Icon="{ui:SymbolIcon Color20}"
                     ToolTip="{DynamicResource Loc.Tv.CycleTheme}" />
                 <ui:Button
-                    Margin="0,0,4,0"
+                    MinWidth="42"
+                    MinHeight="42"
+                    Margin="0,0,6,0"
                     Appearance="Transparent"
                     Click="FontDecrease_Click"
                     Foreground="White"
                     Icon="{ui:SymbolIcon FontDecrease20}"
                     ToolTip="{DynamicResource Loc.Tv.FontDecrease}" />
                 <ui:Button
-                    Margin="0,0,4,0"
+                    MinWidth="42"
+                    MinHeight="42"
+                    Margin="0,0,6,0"
                     Appearance="Transparent"
                     Click="FontIncrease_Click"
                     Foreground="White"
@@ -373,13 +523,17 @@
                     ToolTip="{DynamicResource Loc.Tv.FontIncrease}" />
                 <ui:Button
                     x:Name="ToggleSourceButton"
-                    Margin="0,0,6,0"
+                    MinWidth="42"
+                    MinHeight="42"
+                    Margin="0,0,8,0"
                     Appearance="Transparent"
                     Click="ToggleSource_Click"
                     Foreground="White"
                     Icon="{ui:SymbolIcon TextDescription20}"
                     ToolTip="{DynamicResource Loc.Tv.ToggleSource}" />
                 <ui:Button
+                    MinHeight="42"
+                    Padding="14,0"
                     Appearance="Danger"
                     Click="ExitTv_Click"
                     Content="{DynamicResource Loc.Tv.Exit}"

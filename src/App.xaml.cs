@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Windows;
+using System.Windows.Input;
 using System.Windows.Threading;
 
 using LiveCaptionsTranslator.apis;
@@ -14,6 +15,7 @@ namespace LiveCaptionsTranslator
 
         public App()
         {
+            TouchScrollHelper.Register();
             DispatcherUnhandledException += OnDispatcherUnhandledException;
             AppDomain.CurrentDomain.UnhandledException += OnUnhandledException;
             TaskScheduler.UnobservedTaskException += OnUnobservedTaskException;
@@ -44,7 +46,9 @@ namespace LiveCaptionsTranslator
             Translator.InitializeLanguageSyncOnStartup();
             if (Translator.Setting is { HasUnbackedUpLoadFailure: false })
                 Translator.Setting.Save();
-            AppError.LogInfo("App.Startup", $"Started ({AppError.BuildRuntimeSnapshot()}) | OS={Environment.OSVersion.Version}");
+            string touchDevices = string.Join(",", Tablet.TabletDevices.Cast<TabletDevice>().Select(d => d.Type));
+            AppError.LogInfo("App.Startup",
+                $"Started ({AppError.BuildRuntimeSnapshot()}) | OS={Environment.OSVersion.Version} | Touch={Tablet.TabletDevices.Count}({touchDevices})");
 
             var mainWindow = new MainWindow();
             MainWindow = mainWindow;

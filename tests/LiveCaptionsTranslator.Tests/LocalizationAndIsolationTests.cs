@@ -1,6 +1,7 @@
 using System.IO;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
+using LiveCaptionsTranslator.utils;
 using Xunit;
 
 namespace LiveCaptionsTranslator.Tests
@@ -112,6 +113,7 @@ namespace LiveCaptionsTranslator.Tests
                 "SttApiKeyBox",
                 "DbPathText",
                 "WhisperPathText",
+                "LiveCaptionsCatalogUrlBox",
                 "RemovePinButton"
             ];
 
@@ -129,7 +131,7 @@ namespace LiveCaptionsTranslator.Tests
             [
                 "GeminiApiKey", "GeminiApiBaseUrl", "GeminiPrompt",
                 "SttApiKey", "SttApiUrl", "BidirectionalPrompt",
-                "LocalWhisper", "VadSensitivity", "SilencePauseMs", "MinUtteranceMs", "PreRollMs"
+                "LocalWhisper", "LiveCaptionsCatalogUrl", "VadSensitivity", "SilencePauseMs", "MinUtteranceMs", "PreRollMs"
             ];
             foreach (var element in doc.Descendants())
             {
@@ -143,6 +145,69 @@ namespace LiveCaptionsTranslator.Tests
                     }
                 }
             }
+        }
+
+        [Fact]
+        public void LocalizationManager_FormatsAndOrdersLanguages_WithPriorityAndCustomTagPreserved()
+        {
+            Assert.Equal("Bahasa Indonesia — id-ID", LocalizationManager.FormatLanguageLabel("id-ID"));
+            Assert.Equal("English (US) — en-US", LocalizationManager.FormatLanguageLabel("en-US"));
+            Assert.Equal("中文 (简体) — zh-CN", LocalizationManager.FormatLanguageLabel("zh-CN"));
+            Assert.Equal("中文 (繁體) — zh-TW", LocalizationManager.FormatLanguageLabel("zh-TW"));
+            Assert.Equal("xx-CUSTOM", LocalizationManager.FormatLanguageLabel("xx-CUSTOM"));
+
+            var options = LocalizationManager.BuildOrderedLanguageOptions(
+                ["ja-JP", "en-us", "ko-KR", "ID-id", "en-US", "zh-TW", "zh-CN"],
+                ensureSelectedTag: "xx-CUSTOM");
+
+            Assert.Equal(["xx-CUSTOM", "ID-id", "en-us", "zh-CN", "zh-TW", "ja-JP", "ko-KR"],
+                options.Select(o => o.Tag).ToArray());
+            Assert.Equal("English (US) — en-US", options[2].Label);
+        }
+
+        [Fact]
+        public void SettingPage_StacksGridsAtNarrowWidth_AndKeepsWhisperDirInsideLocalWhisperPanel()
+        {
+            string root = FindRepoRoot();
+            var doc = XDocument.Load(Path.Combine(root, "src", "pages", "SettingPage.xaml"));
+            XNamespace xNs = "http://schemas.microsoft.com/winfx/2006/xaml";
+            var whisperPanel = doc.Descendants().First(e => e.Attribute(xNs + "Name")?.Value == "LocalWhisperPanel");
+            var whisperPath = doc.Descendants().First(e => e.Attribute(xNs + "Name")?.Value == "WhisperPathText");
+            Assert.Contains(whisperPanel, whisperPath.Ancestors());
+
+            Exception? captured = null;
+            var t = new System.Threading.Thread(() =>
+            {
+                try
+                {
+                    var page = new SettingPage();
+                    page.ApplyResponsiveLayout(1200);
+                    Assert.Equal(2, System.Windows.Controls.Grid.GetColumn(page.TargetLangBox));
+                    Assert.Equal(2, System.Windows.Controls.Grid.GetColumn(page.WhisperThreadsPanel));
+                    Assert.Equal(4, System.Windows.Controls.Grid.GetColumn(page.WhisperTimeoutPanel));
+
+                    page.ApplyResponsiveLayout(372);
+                    Assert.Equal(0, System.Windows.Controls.Grid.GetColumn(page.TargetLangBox));
+                    Assert.True(System.Windows.Controls.Grid.GetRow(page.TargetLangBox) > System.Windows.Controls.Grid.GetRow(page.SourceLangRow));
+                    Assert.Equal(0, System.Windows.Controls.Grid.GetColumn(page.WhisperThreadsPanel));
+                    Assert.Equal(1, System.Windows.Controls.Grid.GetRow(page.WhisperThreadsPanel));
+                    Assert.Equal(2, System.Windows.Controls.Grid.GetRow(page.WhisperTimeoutPanel));
+                    Assert.Equal(1, System.Windows.Controls.Grid.GetRow(page.DbDirActions));
+                    Assert.False(page.LiveCaptionsButton.IsEnabled);
+                }
+                catch (Exception ex)
+                {
+                    captured = ex;
+                }
+                finally
+                {
+                    System.Windows.Threading.Dispatcher.CurrentDispatcher.InvokeShutdown();
+                }
+            });
+            t.SetApartmentState(System.Threading.ApartmentState.STA);
+            t.Start();
+            t.Join();
+            Assert.Null(captured);
         }
     }
 }

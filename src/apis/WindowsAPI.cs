@@ -84,6 +84,9 @@ namespace LiveCaptionsTranslator.apis
 
         [DllImport("shcore.dll")]
         public static extern int GetDpiForMonitor(nint hmonitor, int dpiType, out uint dpiX, out uint dpiY);
+
+        [DllImport("user32.dll")]
+        public static extern nint GetMessageExtraInfo();
     }
 
     [StructLayout(LayoutKind.Sequential)]

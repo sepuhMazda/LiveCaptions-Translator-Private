@@ -34,6 +34,7 @@ namespace LiveCaptionsTranslator
         private int micEqPhase;
         private int lastMicVisualState = -1;
         private string lastMicTooltip = string.Empty;
+        private LiveCaptionsAudioSource audioSource = LiveCaptionsAudioSource.SystemAudio;
 
         public CaptionPage()
         {
@@ -43,6 +44,7 @@ namespace LiveCaptionsTranslator
 
             Loaded += OnLoaded;
             Unloaded += OnUnloaded;
+            SizeChanged += (_, _) => UpdateToolbarWrap();
 
             ApplyActiveLayout();
             UpdateStatusVisuals();
@@ -67,6 +69,7 @@ namespace LiveCaptionsTranslator
             Translator.CaptionLanguageChanged += OnCaptionLanguageChanged;
 
             ApplyActiveLayout();
+            UpdateTouchToolbarSizing();
             UpdateStatusVisuals();
             UpdateTwoWayPill();
             StartMicActivityMeter();
@@ -105,6 +108,45 @@ namespace LiveCaptionsTranslator
             else if (e.PropertyName is nameof(Setting.TargetLanguage) or nameof(Setting.ApiName)
                 or nameof(Setting.OneWaySourceLanguage) or nameof(Setting.OneWayReversed))
                 Dispatcher.InvokeAsync(UpdateTwoWayPill);
+            else if (e.PropertyName == nameof(Setting.DisplayProfile))
+                Dispatcher.InvokeAsync(UpdateTouchToolbarSizing);
+            else if (e.PropertyName == nameof(Setting.LiveCaptionsAudioSource))
+                Dispatcher.InvokeAsync(UpdateAudioSourceButtons);
+        }
+
+        private void UpdateToolbarWrap()
+        {
+            // Below this width the audio and language buttons would be cut off; a very short window keeps its room for captions.
+            bool wrap = ActualWidth < 560 && ActualHeight >= 220;
+            Grid.SetRow(ToolbarActions, wrap ? 1 : 0);
+            Grid.SetColumn(ToolbarActions, wrap ? 0 : 1);
+            Grid.SetColumnSpan(ToolbarActions, wrap ? 2 : 1);
+            ToolbarActions.Margin = new Thickness(0, wrap ? 6 : 0, 0, 0);
+        }
+
+        private void UpdateTouchToolbarSizing()
+        {
+            bool isTv = Translator.Setting?.DisplayProfile == DisplayProfile.InteractiveTv;
+            double pillH = isTv ? 38 : 24;
+            double actionH = isTv ? 38 : 28;
+            double labelSize = isTv ? 13.5 : 11.5;
+
+            foreach (var button in new[] { PcAudioButton, MicAudioButton })
+            {
+                button.Height = pillH;
+                button.MinWidth = isTv ? 44 : 28;
+            }
+            LangAButton.Height = pillH;
+            LangAButton.FontSize = labelSize;
+            DirectionModeButton.Height = pillH;
+            DirectionModeButton.MinWidth = isTv ? 36 : 26;
+            DirectionModeButton.FontSize = isTv ? 15 : 12.5;
+            LangBButton.Height = pillH;
+            LangBButton.FontSize = labelSize;
+            ViewModeButton.Height = actionH;
+            ViewModeButton.FontSize = isTv ? 13.5 : 12;
+            ClearSessionButton.Height = actionH;
+            ClearSessionButton.FontSize = isTv ? 13.5 : 12;
         }
 
         private void TwoWay_PropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -144,7 +186,7 @@ namespace LiveCaptionsTranslator
                 : Visibility.Visible;
         }
 
-        private void AlertBadge_MouseLeftButtonUp(object sender, System.Windows.Input.MouseButtonEventArgs e)
+        private async void AlertBadge_MouseLeftButtonUp(object sender, System.Windows.Input.MouseButtonEventArgs e)
         {
             string msg = Translator.Caption?.OperatorAlertMessage ?? string.Empty;
             if (string.IsNullOrWhiteSpace(msg))
@@ -153,6 +195,14 @@ namespace LiveCaptionsTranslator
             string title = AppError.Localize("Loc.Error.Title", "LiveCaptions Translator");
             var type = msg.Contains("[ERROR]") ? SnackbarType.Error : SnackbarType.Warning;
             SnackbarHost.Show(title, msg, type, timeout: 6, closeButton: true);
+            if (Translator.LiveCaptionsIssue != LiveCaptionsIssue.None && Translator.IsLiveCaptionsAlert(msg) &&
+                Application.Current.MainWindow is MainWindow mainWindow)
+            {
+                // Keep the alert until captions really work again.
+                try { await mainWindow.FixLiveCaptionsAsync(); }
+                catch (Exception ex) { AppError.NotifyOperator("CaptionPage.FixLiveCaptions", ex); }
+                return;
+            }
             Translator.Caption!.OperatorAlertMessage = string.Empty;
         }
 
@@ -163,6 +213,7 @@ namespace LiveCaptionsTranslator
             if (setting == null || twoWay == null)
                 return;
 
+            UpdateAudioSourceButtons();
             var mode = Translator.GetDirectionMode(setting);
             string tagA = string.IsNullOrWhiteSpace(twoWay.LanguageA)
                 ? Translator.GetEffectiveOneWaySourceLanguage()
@@ -219,7 +270,6 @@ namespace LiveCaptionsTranslator
             }
         }
 
-        private static readonly string[] PriorityTargetLanguages = ["id-ID", "en-US", "zh-CN", "zh-TW"];
 
         private void LangAMenu_Opened(object sender, RoutedEventArgs e) =>
             PopulateSlotLanguageMenu(LangAMenu, isLeftA: true);
@@ -255,7 +305,7 @@ namespace LiveCaptionsTranslator
 
             var priority = new List<string>();
             var others = new List<string>();
-            foreach (string key in PriorityTargetLanguages)
+            foreach (string key in LocalizationManager.PriorityLanguages)
             {
                 if (allCandidates.Contains(key, StringComparer.OrdinalIgnoreCase))
                     priority.Add(key);
@@ -290,7 +340,7 @@ namespace LiveCaptionsTranslator
             bool isSpokenSideInOneWay,
             IReadOnlyList<string> installedTags)
         {
-            string header = FormatTargetLanguageMenuLabel(tag);
+            string header = LocalizationManager.FormatLanguageLabel(tag);
             if (isSpokenSideInOneWay && Translator.NeedsSttFallbackForSpokenLanguage(tag, installedTags))
                 header += " (Whisper)";
 
@@ -346,31 +396,63 @@ namespace LiveCaptionsTranslator
             }
         }
 
-        private static string FormatTargetLanguageMenuLabel(string tag)
+        private void UpdateAudioSourceButtons()
         {
-            if (string.Equals(tag, "id-ID", StringComparison.OrdinalIgnoreCase))
-                return "Bahasa Indonesia — id-ID";
-            if (string.Equals(tag, "en-US", StringComparison.OrdinalIgnoreCase))
-                return "English (US) — en-US";
-            if (string.Equals(tag, "zh-CN", StringComparison.OrdinalIgnoreCase))
-                return "中文 (简体) — zh-CN";
-            if (string.Equals(tag, "zh-TW", StringComparison.OrdinalIgnoreCase))
-                return "中文 (繁體) — zh-TW";
+            // 2-Way and Whisper record through their own devices, so only the microphone meter applies there.
+            bool usesLiveCaptions = !Translator.IsAudioPipelineActive;
+            audioSource = usesLiveCaptions ? Translator.EffectiveAudioSource : LiveCaptionsAudioSource.Microphone;
+            bool pcAudioOn = audioSource.HasFlag(LiveCaptionsAudioSource.SystemAudio);
 
+            PcAudioButton.Visibility = usesLiveCaptions ? Visibility.Visible : Visibility.Collapsed;
+            PcAudioButton.SetResourceReference(ToolTipProperty,
+                pcAudioOn ? "Loc.LiveCaptions.PcAudioOnTip" : "Loc.LiveCaptions.PcAudioOffTip");
+            PcAudioIcon.Symbol = pcAudioOn ? SymbolRegular.Speaker216 : SymbolRegular.SpeakerOff16;
+            PcAudioIcon.Opacity = pcAudioOn ? 1.0 : 0.72;
+            SettingPage.ApplySegmentButtonStyle(PcAudioButton, pcAudioOn);
+            SettingPage.ApplySegmentButtonStyle(MicAudioButton, audioSource.HasFlag(LiveCaptionsAudioSource.Microphone));
+        }
+
+        private async void PcAudioButton_Click(object sender, RoutedEventArgs e) =>
+            await ToggleAudioSourceAsync(LiveCaptionsAudioSource.SystemAudio);
+
+        private async void MicAudioButton_Click(object sender, RoutedEventArgs e)
+        {
+            if (!Translator.IsAudioPipelineActive)
+                await ToggleAudioSourceAsync(LiveCaptionsAudioSource.Microphone);
+
+            // Touch screens never show tooltips, so say out loud why the microphone cannot be heard.
+            UpdateMicActivityVisual();
+            if (lastMicVisualState is 0 or 1)
+                SnackbarHost.Show(AppError.Localize("Loc.LiveCaptions.AudioMicrophone", "Microphone"), lastMicTooltip,
+                    SnackbarType.Warning, timeout: 6, closeButton: true);
+        }
+
+        private async Task ToggleAudioSourceAsync(LiveCaptionsAudioSource source)
+        {
+            var next = audioSource ^ source;
+            if (next == 0)
+            {
+                SnackbarHost.Show(AppError.Localize("Loc.LiveCaptions.AudioSource", "Audio Source"),
+                    AppError.Localize("Loc.LiveCaptions.AudioKeepOne",
+                        "Keep at least one audio source on. To stop for a while, use Pause."),
+                    SnackbarType.Info, timeout: 4, closeButton: true);
+                return;
+            }
+
+            PcAudioButton.IsEnabled = MicAudioButton.IsEnabled = false;
             try
             {
-                var culture = CultureInfo.GetCultureInfo(tag);
-                if (!string.IsNullOrWhiteSpace(culture.NativeName) &&
-                    !string.Equals(culture.NativeName, tag, StringComparison.OrdinalIgnoreCase))
-                {
-                    return $"{culture.NativeName} — {tag}";
-                }
+                await Translator.SetAudioSourceAsync(next);
             }
-            catch (CultureNotFoundException)
+            catch (Exception ex)
             {
+                AppError.NotifyOperator("CaptionPage.AudioSource", ex, showSnackbar: true);
             }
-
-            return tag;
+            finally
+            {
+                PcAudioButton.IsEnabled = MicAudioButton.IsEnabled = true;
+                UpdateAudioSourceButtons();
+            }
         }
 
         private void StartMicActivityMeter()
@@ -407,8 +489,9 @@ namespace LiveCaptionsTranslator
             string? preferredMicId = Translator.IsAudioPipelineActive ? twoWay?.MicDeviceId : null;
             var snapshot = passiveMicMeter?.Sample(preferredMicId) ?? new MicActivitySnapshot(false, false, 0.0, string.Empty);
 
+            bool micOn = audioSource.HasFlag(LiveCaptionsAudioSource.Microphone);
             double rawLevel = 0.0;
-            if (!Translator.LogOnlyFlag && snapshot.HasDevice && !snapshot.IsMuted)
+            if (micOn && !Translator.LogOnlyFlag && snapshot.HasDevice && !snapshot.IsMuted && !snapshot.IsBlocked)
             {
                 double twoWayLevel = Translator.IsAudioPipelineActive ? (Translator.Caption?.AudioInputLevel ?? 0.0) : 0.0;
                 rawLevel = Math.Max(twoWayLevel, snapshot.PeakLevel);
@@ -427,8 +510,9 @@ namespace LiveCaptionsTranslator
             EqBar3.Height = heights[2];
             EqBar4.Height = heights[3];
 
-            // Visual states: 0=NoDevice, 1=Muted, 2=Idle, 3=Active.
-            int state = !snapshot.HasDevice ? 0
+            // Visual states: 0=NoDevice or blocked, 1=Muted, 2=Idle, 3=Active, 4=Turned off.
+            int state = !micOn ? 4
+                : !snapshot.HasDevice || snapshot.IsBlocked ? 0
                 : snapshot.IsMuted ? 1
                 : smoothedMicLevel >= 0.05 ? 3 : 2;
 
@@ -437,15 +521,19 @@ namespace LiveCaptionsTranslator
                 lastMicVisualState = state;
                 string brushKey = state switch
                 {
-                    0 => "App.StatusPaused",
-                    1 => "App.StatusError",
+                    0 or 1 => "App.StatusError",
                     3 => "App.StatusListening",
                     _ => "App.StatusStandby"
                 };
 
-                MicActivityIcon.Symbol = state is 0 or 1 ? SymbolRegular.MicOff16 : SymbolRegular.Mic16;
+                MicActivityIcon.Symbol = state switch
+                {
+                    0 or 1 => SymbolRegular.MicProhibited16,
+                    4 => SymbolRegular.MicOff16,
+                    _ => SymbolRegular.Mic16
+                };
                 MicActivityIcon.Filled = state == 3;
-                MicActivityIcon.Opacity = state == 3 ? 1.0 : 0.72;
+                MicActivityIcon.Opacity = state is 0 or 1 or 3 ? 1.0 : 0.72;
                 MicActivityIcon.SetResourceReference(IconElement.ForegroundProperty, brushKey);
 
                 double barOpacity = state == 3 ? 0.95 : 0.40;
@@ -457,7 +545,15 @@ namespace LiveCaptionsTranslator
             }
 
             string tooltip;
-            if (!snapshot.HasDevice)
+            if (!micOn)
+            {
+                tooltip = AppError.Localize("Loc.LiveCaptions.MicOffTip", "Microphone is off. Click to turn it on.");
+            }
+            else if (snapshot.IsBlocked)
+            {
+                tooltip = AppError.Localize("Loc.Mic.Blocked", "Windows is blocking microphone access.");
+            }
+            else if (!snapshot.HasDevice)
             {
                 tooltip = AppError.Localize("Loc.Mic.NoDevice", "No microphone detected");
             }
@@ -479,10 +575,13 @@ namespace LiveCaptionsTranslator
                     : $"{snapshot.DeviceName} — {idleLabel}";
             }
 
+            if (state is 2 or 3 && !Translator.IsAudioPipelineActive)
+                tooltip += "\n" + AppError.Localize("Loc.LiveCaptions.MicOnTip", "Click to turn the microphone off.");
+
             if (!string.Equals(tooltip, lastMicTooltip, StringComparison.Ordinal))
             {
                 lastMicTooltip = tooltip;
-                MicActivityBadge.ToolTip = tooltip;
+                MicAudioButton.ToolTip = tooltip;
             }
         }
 

@@ -70,7 +70,13 @@ namespace LiveCaptionsTranslator.Tests
                 var openAi = Assert.IsType<OpenAIConfig>(loaded.Configs["OpenAI"][0]);
                 Assert.Equal("sk-legacy-plain-123", openAi.ApiKey);
 
+                // Legacy JSON defaults DisplayProfile to Desktop with HasChosenDisplayProfile = false.
+                Assert.Equal(DisplayProfile.Desktop, loaded.DisplayProfile);
+                Assert.False(loaded.HasChosenDisplayProfile);
+
                 // TwoWay secrets also encrypt on save and decrypt transparently on reload.
+                loaded.DisplayProfile = DisplayProfile.InteractiveTv;
+                loaded.HasChosenDisplayProfile = true;
                 loaded.TwoWay.GeminiApiKey = "AIza-fake-gemini-key";
                 loaded.TwoWay.SttApiKey = "gsk_fake_groq_key";
 
@@ -88,11 +94,62 @@ namespace LiveCaptionsTranslator.Tests
                 Assert.Equal("sk-legacy-plain-123", Assert.IsType<OpenAIConfig>(reloaded.Configs["OpenAI"][0]).ApiKey);
                 Assert.Equal("AIza-fake-gemini-key", reloaded.TwoWay.GeminiApiKey);
                 Assert.Equal("gsk_fake_groq_key", reloaded.TwoWay.SttApiKey);
+                Assert.Equal(DisplayProfile.InteractiveTv, reloaded.DisplayProfile);
+                Assert.True(reloaded.HasChosenDisplayProfile);
+
+                // Out-of-range DisplayProfile enum falls back cleanly to Desktop.
+                string badProfilePath = Path.Combine(tempDir, "bad_profile.json");
+                File.WriteAllText(badProfilePath, """{ "DisplayProfile": 99, "HasChosenDisplayProfile": true }""");
+                Setting badLoaded = Setting.Load(badProfilePath);
+                Assert.Equal(DisplayProfile.Desktop, badLoaded.DisplayProfile);
+                Assert.True(badLoaded.HasChosenDisplayProfile);
             }
             finally
             {
                 if (Directory.Exists(tempDir))
                     Directory.Delete(tempDir, recursive: true);
+            }
+        }
+
+        [Fact]
+        public void Setting_LiveCaptionsAudioAndConsent_DefaultSafely_AndSurviveReload()
+        {
+            string path = Path.Combine(Path.GetTempPath(), $"lct_lc_setting_{Guid.NewGuid():N}.json");
+            try
+            {
+                // A brand-new install listens to PC audio and the microphone.
+                Assert.Equal(LiveCaptionsAudioSource.Both, Setting.Load(path).LiveCaptionsAudioSource);
+                Assert.Equal(LiveCaptionsAudioSource.Microphone, LiveCaptionsAudioSource.Both ^ LiveCaptionsAudioSource.SystemAudio);
+
+                // Without a usable microphone "both" would silence PC audio too, so only that case falls back.
+                Assert.Equal(LiveCaptionsAudioSource.SystemAudio, Translator.ResolveLaunchAudioSource(LiveCaptionsAudioSource.Both, false));
+                Assert.Equal(LiveCaptionsAudioSource.Both, Translator.ResolveLaunchAudioSource(LiveCaptionsAudioSource.Both, true));
+                Assert.Equal(LiveCaptionsAudioSource.Microphone, Translator.ResolveLaunchAudioSource(LiveCaptionsAudioSource.Microphone, false));
+
+                // An older setting.json must neither imply consent nor override the audio source already chosen in Windows.
+                File.WriteAllText(path, """{ "ApiName": "Google" }""");
+                Setting loaded = Setting.Load(path);
+                Assert.Equal(string.Empty, loaded.LiveCaptionsConsentBy);
+                Assert.Equal(LiveCaptionsAudioSource.WindowsDefault, loaded.LiveCaptionsAudioSource);
+                Assert.Equal(LiveCaptionsAudioSource.Both,
+                    LiveCaptionsHandler.ResolveAudioSource(loaded.LiveCaptionsAudioSource, LiveCaptionsAudioSource.Both));
+
+                loaded.LiveCaptionsConsentBy = @"OPS\Operator";
+                loaded.LiveCaptionsAudioSource = LiveCaptionsAudioSource.Microphone;
+                loaded.Save(path);
+                Setting reloaded = Setting.Load(path);
+                Assert.Equal(@"OPS\Operator", reloaded.LiveCaptionsConsentBy);
+                Assert.Equal(LiveCaptionsAudioSource.Microphone,
+                    LiveCaptionsHandler.ResolveAudioSource(reloaded.LiveCaptionsAudioSource, LiveCaptionsAudioSource.SystemAudio));
+
+                File.WriteAllText(path, """{ "LiveCaptionsAudioSource": 9, "LiveCaptionsConsentBy": null }""");
+                Setting invalid = Setting.Load(path);
+                Assert.Equal(LiveCaptionsAudioSource.WindowsDefault, invalid.LiveCaptionsAudioSource);
+                Assert.Equal(string.Empty, invalid.LiveCaptionsConsentBy);
+            }
+            finally
+            {
+                File.Delete(path);
             }
         }
 
@@ -555,6 +612,213 @@ namespace LiveCaptionsTranslator.Tests
             Assert.False(WindowHandler.IsWithinVirtualScreen(new System.Windows.Rect(2200, 200, 680, 480), 0, 0, 1920, 1080));
             Assert.False(WindowHandler.IsWithinVirtualScreen(new System.Windows.Rect(-32000, -32000, 680, 480), -1920, 0, 5760, 2160));
             Assert.False(WindowHandler.IsWithinVirtualScreen(System.Windows.Rect.Empty, 0, 0, 1920, 1080));
+        }
+
+        [Fact]
+        public void SettingWindow_MasksAllSecrets_AndPreservesKeysAcrossConfigLifecycle()
+        {
+            var dir = new DirectoryInfo(AppContext.BaseDirectory);
+            while (dir != null && !File.Exists(Path.Combine(dir.FullName, "LiveCaptionsTranslator.csproj")))
+                dir = dir.Parent;
+            Assert.NotNull(dir);
+
+            var doc = System.Xml.Linq.XDocument.Load(Path.Combine(dir!.FullName, "src", "windows", "SettingWindow.xaml"));
+            System.Xml.Linq.XNamespace xNs = "http://schemas.microsoft.com/winfx/2006/xaml";
+
+            foreach (var tb in doc.Descendants().Where(e => e.Name.LocalName == "TextBox"))
+            {
+                foreach (var attr in tb.Attributes())
+                {
+                    Assert.DoesNotContain(".ApiKey", attr.Value, StringComparison.OrdinalIgnoreCase);
+                    Assert.DoesNotContain(".AppKey", attr.Value, StringComparison.OrdinalIgnoreCase);
+                    Assert.DoesNotContain(".AppSecret", attr.Value, StringComparison.OrdinalIgnoreCase);
+                }
+            }
+
+            string[] expectedBoxes =
+            [
+                "OpenAIApiKeyBox", "OpenRouterApiKeyBox", "DeepLApiKeyBox",
+                "YoudaoAppKeyBox", "YoudaoAppSecretBox", "MTranServerApiKeyBox",
+                "BaiduAppSecretBox", "LibreTranslateApiKeyBox"
+            ];
+            foreach (string boxName in expectedBoxes)
+            {
+                var el = doc.Descendants().FirstOrDefault(e => e.Attribute(xNs + "Name")?.Value == boxName);
+                Assert.NotNull(el);
+                Assert.Equal("PasswordBox", el!.Name.LocalName);
+            }
+
+            var setting = Translator.Setting!;
+            string[] apis = ["OpenAI", "OpenRouter", "DeepL", "Youdao", "MTranServer", "Baidu", "LibreTranslate"];
+            var savedConfigs = apis.ToDictionary(k => k, k => setting.Configs[k].ToList());
+            var savedIndices = apis.ToDictionary(k => k, k => setting.ConfigIndices[k]);
+            var savedProfile = setting.DisplayProfile;
+            bool savedTopmost = setting.MainWindow.Topmost;
+
+            Exception? captured = null;
+            var thread = new System.Threading.Thread(() =>
+            {
+                try
+                {
+                    setting.Configs["OpenAI"] = [new OpenAIConfig { ApiKey = "sk-first" }];
+                    setting.Configs["OpenRouter"] = [new OpenRouterConfig { ApiKey = "sk-or" }];
+                    setting.Configs["DeepL"] = [new DeepLConfig { ApiKey = "dl-key" }];
+                    setting.Configs["Youdao"] = [new YoudaoConfig { AppKey = "yd-key-1", AppSecret = "yd-sec-1" }];
+                    setting.Configs["MTranServer"] = [new MTranServerConfig { ApiKey = "mt-key" }];
+                    setting.Configs["Baidu"] = [new BaiduConfig { AppSecret = "bd-sec" }];
+                    setting.Configs["LibreTranslate"] = [new LibreTranslateConfig { ApiKey = "lt-key" }];
+                    foreach (string api in apis)
+                        setting.ConfigIndices[api] = 0;
+
+                    setting.DisplayProfile = DisplayProfile.InteractiveTv;
+                    setting.MainWindow.Topmost = true;
+                    var win = new SettingWindow();
+                    Assert.False(win.Topmost);
+
+                    // Edits fired before Initialize() must never overwrite saved secrets.
+                    win.OpenAIApiKeyBox.Password = "should-ignore";
+                    Assert.Equal("sk-first", ((OpenAIConfig)setting.Configs["OpenAI"][0]).ApiKey);
+
+                    win.Initialize();
+                    Assert.Equal("sk-first", win.OpenAIApiKeyBox.Password);
+                    Assert.Equal("sk-or", win.OpenRouterApiKeyBox.Password);
+                    Assert.Equal("dl-key", win.DeepLApiKeyBox.Password);
+                    Assert.Equal("yd-key-1", win.YoudaoAppKeyBox.Password);
+                    Assert.Equal("yd-sec-1", win.YoudaoAppSecretBox.Password);
+                    Assert.Equal("mt-key", win.MTranServerApiKeyBox.Password);
+                    Assert.Equal("bd-sec", win.BaiduAppSecretBox.Password);
+                    Assert.Equal("lt-key", win.LibreTranslateApiKeyBox.Password);
+
+                    win.AddConfig("OpenAI");
+                    Assert.Equal("2/2", win.OpenAIIndex.Text);
+                    Assert.Equal(string.Empty, win.OpenAIApiKeyBox.Password);
+                    Assert.Equal("sk-first", ((OpenAIConfig)setting.Configs["OpenAI"][0]).ApiKey);
+
+                    win.OpenAIApiKeyBox.Password = "sk-second";
+                    Assert.Equal("sk-first", ((OpenAIConfig)setting.Configs["OpenAI"][0]).ApiKey);
+                    Assert.Equal("sk-second", ((OpenAIConfig)setting.Configs["OpenAI"][1]).ApiKey);
+
+                    win.SwitchConfig("OpenAI", 0);
+                    Assert.Equal("1/2", win.OpenAIIndex.Text);
+                    Assert.Equal("sk-first", win.OpenAIApiKeyBox.Password);
+                    Assert.Equal("sk-second", ((OpenAIConfig)setting.Configs["OpenAI"][1]).ApiKey);
+
+                    Assert.True(win.DeleteConfig("OpenAI"));
+                    Assert.Equal("1/1", win.OpenAIIndex.Text);
+                    Assert.Equal("sk-second", win.OpenAIApiKeyBox.Password);
+                    Assert.Equal("sk-second", ((OpenAIConfig)setting.Configs["OpenAI"][0]).ApiKey);
+
+                    Assert.False(win.DeleteConfig("OpenAI"));
+                    Assert.Equal("sk-second", ((OpenAIConfig)setting.Configs["OpenAI"][0]).ApiKey);
+
+                    // Verify dual-secret Youdao isolation across add/switch/delete.
+                    win.AddConfig("Youdao");
+                    win.YoudaoAppKeyBox.Password = "yd-key-2";
+                    win.YoudaoAppSecretBox.Password = "yd-sec-2";
+                    win.SwitchConfig("Youdao", 0);
+                    Assert.Equal("yd-key-1", win.YoudaoAppKeyBox.Password);
+                    Assert.Equal("yd-sec-1", win.YoudaoAppSecretBox.Password);
+                    Assert.Equal("yd-key-2", ((YoudaoConfig)setting.Configs["Youdao"][1]).AppKey);
+                    Assert.Equal("yd-sec-2", ((YoudaoConfig)setting.Configs["Youdao"][1]).AppSecret);
+                }
+                catch (Exception ex)
+                {
+                    captured = ex;
+                }
+                finally
+                {
+                    foreach (string api in apis)
+                    {
+                        setting.Configs[api] = savedConfigs[api];
+                        setting.ConfigIndices[api] = savedIndices[api];
+                    }
+                    setting.DisplayProfile = savedProfile;
+                    setting.MainWindow.Topmost = savedTopmost;
+                    System.Windows.Threading.Dispatcher.CurrentDispatcher.InvokeShutdown();
+                }
+            });
+            thread.SetApartmentState(System.Threading.ApartmentState.STA);
+            thread.Start();
+            thread.Join();
+            Assert.Null(captured);
+        }
+
+        [Fact]
+        public void TouchScrollHelper_ValidatesDragGatingThresholdClamping_AndScrollViewerSetup()
+        {
+            Assert.False(TouchScrollHelper.ShouldAllowPointerDrag(DisplayProfile.Desktop, false, 0));
+            Assert.True(TouchScrollHelper.ShouldAllowPointerDrag(DisplayProfile.Desktop, true, 0));
+            Assert.True(TouchScrollHelper.ShouldAllowPointerDrag(DisplayProfile.Desktop, false, 0xFF515780L));
+            Assert.True(TouchScrollHelper.ShouldAllowPointerDrag(DisplayProfile.Desktop, false, unchecked((long)0xFFFFFFFFFF515700UL)));
+            Assert.True(TouchScrollHelper.ShouldAllowPointerDrag(DisplayProfile.InteractiveTv, false, 0));
+
+            Assert.False(TouchScrollHelper.ShouldStartDrag(0, 9.9));
+            Assert.False(TouchScrollHelper.ShouldStartDrag(20, 12));
+            Assert.True(TouchScrollHelper.ShouldStartDrag(4, 10));
+            Assert.True(TouchScrollHelper.ShouldStartDrag(-3, -18));
+
+            Assert.Equal(160.0, TouchScrollHelper.ComputeNextOffset(100, -60, 1.0, 500));
+            Assert.Equal(40.0, TouchScrollHelper.ComputeNextOffset(100, 60, 1.0, 500));
+            Assert.Equal(0.0, TouchScrollHelper.ComputeNextOffset(20, 200, 1.0, 500));
+            Assert.Equal(500.0, TouchScrollHelper.ComputeNextOffset(480, -200, 1.0, 500));
+            Assert.Equal(0.0, TouchScrollHelper.ComputeNextOffset(0, -50, 1.0, -10));
+            Assert.Equal(12.0, TouchScrollHelper.ComputeNextOffset(10, -64, 1.0 / 32.0, 50));
+
+            var dir = new DirectoryInfo(AppContext.BaseDirectory);
+            while (dir != null && !File.Exists(Path.Combine(dir.FullName, "LiveCaptionsTranslator.csproj")))
+                dir = dir.Parent;
+            Assert.NotNull(dir);
+            Assert.Contains("VirtualizingPanel.ScrollUnit=\"Pixel\"",
+                File.ReadAllText(Path.Combine(dir!.FullName, "src", "pages", "HistoryPage.xaml")));
+            Assert.DoesNotContain("TargetType=\"ScrollViewer\"",
+                File.ReadAllText(Path.Combine(dir.FullName, "src", "App.xaml")));
+
+            Exception? captured = null;
+            var thread = new System.Threading.Thread(() =>
+            {
+                try
+                {
+                    var vertical = new System.Windows.Controls.ScrollViewer
+                    {
+                        HorizontalScrollBarVisibility = System.Windows.Controls.ScrollBarVisibility.Disabled,
+                        VerticalScrollBarVisibility = System.Windows.Controls.ScrollBarVisibility.Auto
+                    };
+                    TouchScrollHelper.ConfigureScrollViewer(vertical);
+                    Assert.Equal(System.Windows.Controls.PanningMode.VerticalOnly, vertical.PanningMode);
+                    Assert.Equal(System.Windows.Media.Brushes.Transparent, vertical.Background);
+
+                    var both = new System.Windows.Controls.ScrollViewer
+                    {
+                        HorizontalScrollBarVisibility = System.Windows.Controls.ScrollBarVisibility.Auto,
+                        VerticalScrollBarVisibility = System.Windows.Controls.ScrollBarVisibility.Auto
+                    };
+                    TouchScrollHelper.ConfigureScrollViewer(both);
+                    Assert.Equal(System.Windows.Controls.PanningMode.VerticalFirst, both.PanningMode);
+
+                    var host = new System.Windows.Controls.ScrollViewer { Name = "PART_ContentHost" };
+                    TouchScrollHelper.ConfigureScrollViewer(host);
+                    Assert.Equal(System.Windows.Controls.PanningMode.None, host.PanningMode);
+
+                    var disabled = new System.Windows.Controls.ScrollViewer
+                    {
+                        VerticalScrollBarVisibility = System.Windows.Controls.ScrollBarVisibility.Disabled
+                    };
+                    TouchScrollHelper.ConfigureScrollViewer(disabled);
+                    Assert.Equal(System.Windows.Controls.PanningMode.None, disabled.PanningMode);
+                }
+                catch (Exception ex)
+                {
+                    captured = ex;
+                }
+                finally
+                {
+                    System.Windows.Threading.Dispatcher.CurrentDispatcher.InvokeShutdown();
+                }
+            });
+            thread.SetApartmentState(System.Threading.ApartmentState.STA);
+            thread.Start();
+            thread.Join();
+            Assert.Null(captured);
         }
 
         private sealed class SecretHolder

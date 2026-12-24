@@ -1,8 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Input;
 using System.Windows.Media;
-using Wpf.Ui.Appearance;
 using Wpf.Ui.Controls;
 
 using LiveCaptionsTranslator.apis;
@@ -10,103 +8,126 @@ using LiveCaptionsTranslator.models;
 using LiveCaptionsTranslator.utils;
 using LiveCaptionsTranslator.Utils;
 using Button = Wpf.Ui.Controls.Button;
-using TextBlock = Wpf.Ui.Controls.TextBlock;
 using ComboBox = System.Windows.Controls.ComboBox;
+using PasswordBox = Wpf.Ui.Controls.PasswordBox;
+using TextBlock = Wpf.Ui.Controls.TextBlock;
 
 namespace LiveCaptionsTranslator
 {
     public partial class SettingWindow : FluentWindow
     {
-        private System.Windows.Controls.Button currentSelected;
-        private Dictionary<string, FrameworkElement> sectionReferences;
+        private System.Windows.Controls.Button? currentSelected;
+        private Dictionary<string, FrameworkElement?> sectionReferences = [];
+        private bool isInitialized;
+        private bool isSyncingSecrets;
 
         public SettingWindow()
         {
             InitializeComponent();
             DataContext = Translator.Setting;
 
-            Loaded += (sender, args) =>
+            // Avoid fighting the Windows Touch Keyboard on 75"+ interactive panels.
+            bool isInteractiveTv = Translator.Setting?.DisplayProfile == DisplayProfile.InteractiveTv;
+            Topmost = !isInteractiveTv &&
+                (Application.Current?.MainWindow?.Topmost ?? Translator.Setting?.MainWindow.Topmost ?? true);
+
+            Loaded += (_, _) =>
             {
                 ThemeManager.AttachWindow(
                     this,
                     Translator.Setting?.AppTheme ?? AppThemeMode.System,
                     Translator.Setting?.UseSystemAccent ?? true);
-                Initialize();
-                SelectButton(PromptButton);
+                if (!isInitialized)
+                    Initialize();
+                if (currentSelected == null)
+                    SelectButton(PromptButton);
             };
         }
 
-        private void Initialize()
+        internal void Initialize()
         {
-            sectionReferences = new Dictionary<string, FrameworkElement>
+            sectionReferences = new Dictionary<string, FrameworkElement?>
             {
                 { "General", ContentPanel },
                 { "Prompt", PromptSection }
             };
 
-            foreach (var apiName in TranslateAPI.TRANSLATE_FUNCTIONS.Keys.Where(apiName =>
-                         !TranslateAPI.NO_CONFIG_APIS.Contains(apiName)))
+            var setting = Translator.Setting;
+            if (setting != null)
             {
-                sectionReferences[apiName] = FindName($"{apiName}Section") as StackPanel;
-                SwitchConfig(apiName, Translator.Setting.ConfigIndices[apiName]);
+                foreach (var apiName in TranslateAPI.TRANSLATE_FUNCTIONS.Keys.Where(apiName =>
+                             !TranslateAPI.NO_CONFIG_APIS.Contains(apiName)))
+                {
+                    sectionReferences[apiName] = FindName($"{apiName}Section") as StackPanel;
+                    if (!setting.Configs.TryGetValue(apiName, out var configs) || configs.Count == 0)
+                        continue;
+
+                    int idx = Math.Clamp(setting.ConfigIndices.GetValueOrDefault(apiName), 0, configs.Count - 1);
+                    SwitchConfig(apiName, idx, notify: false);
+                }
             }
+
+            isInitialized = true;
+        }
+
+        internal void AddConfig(string apiName)
+        {
+            var setting = Translator.Setting;
+            if (setting == null || !setting.Configs.TryGetValue(apiName, out var configs))
+                return;
+
+            var type = Type.GetType($"LiveCaptionsTranslator.models.{apiName}Config");
+            if (type == null || Activator.CreateInstance(type) is not TranslateAPIConfig config)
+                return;
+
+            int configIndex = Math.Clamp(setting.ConfigIndices.GetValueOrDefault(apiName), 0, Math.Max(0, configs.Count - 1));
+            int insertIndex = configs.Count == 0 ? 0 : configIndex + 1;
+            configs.Insert(insertIndex, config);
+            SwitchConfig(apiName, insertIndex);
+            setting.OnPropertyChanged("Configs");
+        }
+
+        internal bool DeleteConfig(string apiName)
+        {
+            var setting = Translator.Setting;
+            if (setting == null || !setting.Configs.TryGetValue(apiName, out var configs))
+                return false;
+
+            if (configs.Count <= 1)
+            {
+                (FindName($"{apiName}DeleteFlyout") as Flyout)?.Show();
+                return false;
+            }
+
+            int configIndex = Math.Clamp(setting.ConfigIndices.GetValueOrDefault(apiName), 0, configs.Count - 1);
+            configs.RemoveAt(configIndex);
+            SwitchConfig(apiName, Math.Clamp(configIndex, 0, configs.Count - 1));
+            setting.OnPropertyChanged("Configs");
+            return true;
         }
 
         private void NewButton_Click(object sender, RoutedEventArgs e)
         {
-            if (sender is Button button)
-            {
-                string apiName = button.Tag as string;
-                var configs = Translator.Setting.Configs[apiName];
-                var configIndex = Translator.Setting.ConfigIndices[apiName];
-
-                var type = Type.GetType($"LiveCaptionsTranslator.models.{apiName}Config");
-                var config = Activator.CreateInstance(type) as TranslateAPIConfig;
-                configs.Insert(configIndex + 1, config);
-                SwitchConfig(apiName, configIndex + 1);
-
-                Translator.Setting.OnPropertyChanged("Configs");
-            }
+            if (sender is Button { Tag: string apiName })
+                AddConfig(apiName);
         }
 
         private void DeleteButton_Click(object sender, RoutedEventArgs e)
         {
-            if (sender is Button button)
-            {
-                string apiName = button.Tag as string;
-                var configs = Translator.Setting.Configs[apiName];
-                var configIndex = Translator.Setting.ConfigIndices[apiName];
-
-                if (configs.Count <= 1)
-                {
-                    (FindName($"{apiName}DeleteFlyout") as Flyout)?.Show();
-                    return;
-                }
-                configs.RemoveAt(configIndex);
-                SwitchConfig(apiName, Math.Max(0, Math.Min(configs.Count - 1, configIndex)));
-
-                Translator.Setting.OnPropertyChanged("Configs");
-            }
+            if (sender is Button { Tag: string apiName })
+                DeleteConfig(apiName);
         }
 
         private void PriorButton_Click(object sender, RoutedEventArgs e)
         {
-            if (sender is Button button)
-            {
-                string apiName = button.Tag as string;
-                var configIndex = Translator.Setting.ConfigIndices[apiName];
-                SwitchConfig(apiName, configIndex - 1);
-            }
+            if (sender is Button { Tag: string apiName } && Translator.Setting != null)
+                SwitchConfig(apiName, Translator.Setting.ConfigIndices.GetValueOrDefault(apiName) - 1);
         }
 
         private void NextButton_Click(object sender, RoutedEventArgs e)
         {
-            if (sender is Button button)
-            {
-                string apiName = button.Tag as string;
-                var configIndex = Translator.Setting.ConfigIndices[apiName];
-                SwitchConfig(apiName, configIndex + 1);
-            }
+            if (sender is Button { Tag: string apiName } && Translator.Setting != null)
+                SwitchConfig(apiName, Translator.Setting.ConfigIndices.GetValueOrDefault(apiName) + 1);
         }
 
         private void NavigationButton_Click(object sender, RoutedEventArgs e)
@@ -114,115 +135,192 @@ namespace LiveCaptionsTranslator
             if (sender is System.Windows.Controls.Button button)
             {
                 SelectButton(button);
-                string targetSection = button.Tag.ToString();
-                if (sectionReferences.TryGetValue(targetSection, out FrameworkElement element))
+                if (button.Tag is string targetSection &&
+                    sectionReferences.TryGetValue(targetSection, out FrameworkElement? element) &&
+                    element != null)
+                {
                     element.BringIntoView();
+                }
             }
         }
 
-        private void OpenAIAPIUrlInfo_MouseEnter(object sender, MouseEventArgs e)
+        private void InfoFlyoutButton_Click(object sender, RoutedEventArgs e)
         {
-            OpenAIAPIUrlInfoFlyout.Show();
+            if (sender is FrameworkElement { Tag: string flyoutName } && FindName(flyoutName) is Flyout flyout)
+            {
+                if (flyout.IsOpen)
+                    flyout.Hide();
+                else
+                    flyout.Show();
+            }
         }
 
-        private void OpenAIAPIUrlInfo_MouseLeave(object sender, MouseEventArgs e)
+        private void SecretBox_PasswordChanged(object sender, RoutedEventArgs e)
         {
-            OpenAIAPIUrlInfoFlyout.Hide();
+            if (isSyncingSecrets || !isInitialized || Translator.Setting == null || sender is not PasswordBox box)
+                return;
+
+            string value = box.Password;
+            var setting = Translator.Setting;
+            if (ReferenceEquals(box, OpenAIApiKeyBox) && setting["OpenAI"] is OpenAIConfig openAi)
+                openAi.ApiKey = value;
+            else if (ReferenceEquals(box, OpenRouterApiKeyBox) && setting["OpenRouter"] is OpenRouterConfig openRouter)
+                openRouter.ApiKey = value;
+            else if (ReferenceEquals(box, DeepLApiKeyBox) && setting["DeepL"] is DeepLConfig deepL)
+                deepL.ApiKey = value;
+            else if (ReferenceEquals(box, YoudaoAppKeyBox) && setting["Youdao"] is YoudaoConfig youdaoKey)
+                youdaoKey.AppKey = value;
+            else if (ReferenceEquals(box, YoudaoAppSecretBox) && setting["Youdao"] is YoudaoConfig youdaoSecret)
+                youdaoSecret.AppSecret = value;
+            else if (ReferenceEquals(box, MTranServerApiKeyBox) && setting["MTranServer"] is MTranServerConfig mtran)
+                mtran.ApiKey = value;
+            else if (ReferenceEquals(box, BaiduAppSecretBox) && setting["Baidu"] is BaiduConfig baidu)
+                baidu.AppSecret = value;
+            else if (ReferenceEquals(box, LibreTranslateApiKeyBox) && setting["LibreTranslate"] is LibreTranslateConfig libre)
+                libre.ApiKey = value;
         }
 
-        private void OllamaAPIUrlInfo_MouseEnter(object sender, MouseEventArgs e)
+        private void SyncSecrets(string apiName, Setting setting)
         {
-            OllamaAPIUrlInfoFlyout.Show();
+            isSyncingSecrets = true;
+            try
+            {
+                switch (apiName)
+                {
+                    case "OpenAI":
+                        SetSecret(OpenAIApiKeyBox, (setting["OpenAI"] as OpenAIConfig)?.ApiKey);
+                        break;
+                    case "OpenRouter":
+                        SetSecret(OpenRouterApiKeyBox, (setting["OpenRouter"] as OpenRouterConfig)?.ApiKey);
+                        break;
+                    case "DeepL":
+                        SetSecret(DeepLApiKeyBox, (setting["DeepL"] as DeepLConfig)?.ApiKey);
+                        break;
+                    case "Youdao":
+                        var youdao = setting["Youdao"] as YoudaoConfig;
+                        SetSecret(YoudaoAppKeyBox, youdao?.AppKey);
+                        SetSecret(YoudaoAppSecretBox, youdao?.AppSecret);
+                        break;
+                    case "MTranServer":
+                        SetSecret(MTranServerApiKeyBox, (setting["MTranServer"] as MTranServerConfig)?.ApiKey);
+                        break;
+                    case "Baidu":
+                        SetSecret(BaiduAppSecretBox, (setting["Baidu"] as BaiduConfig)?.AppSecret);
+                        break;
+                    case "LibreTranslate":
+                        SetSecret(LibreTranslateApiKeyBox, (setting["LibreTranslate"] as LibreTranslateConfig)?.ApiKey);
+                        break;
+                }
+            }
+            finally
+            {
+                isSyncingSecrets = false;
+            }
         }
 
-        private void OllamaAPIUrlInfo_MouseLeave(object sender, MouseEventArgs e)
+        private static void SetSecret(PasswordBox box, string? value)
         {
-            OllamaAPIUrlInfoFlyout.Hide();
-        }
-
-        private void LMStudioAPIUrlInfo_MouseEnter(object sender, MouseEventArgs e)
-        {
-            LMStudioAPIUrlInfoFlyout.Show();
-        }
-
-        private void LMStudioAPIUrlInfo_MouseLeave(object sender, MouseEventArgs e)
-        {
-            LMStudioAPIUrlInfoFlyout.Hide();
+            string next = value ?? string.Empty;
+            if (box.Password != next)
+                box.Password = next;
         }
 
         private async void LoadModelsButton_Click(object sender, RoutedEventArgs e)
         {
-            if (sender is Button button && button.Tag is string apiName && apiName == "LMStudio")
+            if (sender is not Button { Tag: "LMStudio" } button || Translator.Setting == null)
+                return;
+
+            string title = AppError.Localize("Loc.ApiWindow.LoadModels", "Load Models");
+            string baseUrl = (Translator.Setting["LMStudio"] as LMStudioConfig)?.ApiUrl ?? "";
+            if (string.IsNullOrWhiteSpace(baseUrl))
             {
-                string baseUrl = (Translator.Setting["LMStudio"] as LMStudioConfig)?.ApiUrl ?? "";
+                ShowDialog(
+                    AppError.Localize("Loc.ApiWindow.MissingApiUrl", "Please set the API URL first."),
+                    title,
+                    System.Windows.MessageBoxImage.Warning);
+                return;
+            }
 
-                if (string.IsNullOrWhiteSpace(baseUrl))
+            button.IsEnabled = false;
+            button.Content = AppError.Localize("Loc.Common.Working", "Working…");
+            try
+            {
+                var models = await ModelsApiService.FetchModelsAsync("LMStudio", baseUrl);
+                LMStudioModelComboBox.ItemsSource = models;
+                if (models.Count > 0)
                 {
-                    System.Windows.MessageBox.Show("Please set the API URL first.", "Load Models", System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Warning);
-                    return;
+                    string fmt = AppError.Localize("Loc.TwoWay.ModelsLoaded", "Loaded {0} models.");
+                    ShowDialog(string.Format(fmt, models.Count), title, System.Windows.MessageBoxImage.Information);
                 }
-
-                button.IsEnabled = false;
-                try
+                else
                 {
-                    var models = await ModelsApiService.FetchModelsAsync(apiName, baseUrl);
-                    var comboBox = FindName($"{apiName}ModelComboBox") as ComboBox;
-                    if (comboBox != null)
-                    {
-                        comboBox.ItemsSource = models;
-                        if (models.Count > 0)
-                            System.Windows.MessageBox.Show($"Loaded {models.Count} model(s).", "Load Models", System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Information);
-                        else
-                            System.Windows.MessageBox.Show("No models found or unable to connect. Check that the server is running.", "Load Models", System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Warning);
-                    }
-                }
-                catch (Exception ex)
-                {
-                    AppError.Log("SettingWindow.LoadModels", ex);
-                    System.Windows.MessageBox.Show(AppError.FormatUserMessage(ex), "Load Models", System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Error);
-                }
-                finally
-                {
-                    button.IsEnabled = true;
+                    ShowDialog(
+                        AppError.Localize("Loc.ApiWindow.NoModelsFound", "No models found or unable to connect. Check that the server is running."),
+                        title,
+                        System.Windows.MessageBoxImage.Warning);
                 }
             }
+            catch (Exception ex)
+            {
+                AppError.Log("SettingWindow.LoadModels", ex);
+                ShowDialog(AppError.FormatUserMessage(ex), title, System.Windows.MessageBoxImage.Error);
+            }
+            finally
+            {
+                button.SetResourceReference(ContentProperty, "Loc.ApiWindow.LoadModels");
+                button.IsEnabled = true;
+            }
+        }
+
+        private void ShowDialog(string message, string title, System.Windows.MessageBoxImage icon)
+        {
+            if (IsLoaded)
+                System.Windows.MessageBox.Show(this, message, title, System.Windows.MessageBoxButton.OK, icon);
+            else
+                System.Windows.MessageBox.Show(message, title, System.Windows.MessageBoxButton.OK, icon);
         }
 
         private void LMStudioModelComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
-            if (e.AddedItems.Count > 0 && e.AddedItems[0] is ModelsApiService.ModelInfo mi)
+            if (e.AddedItems.Count > 0 && e.AddedItems[0] is ModelsApiService.ModelInfo mi &&
+                Translator.Setting?["LMStudio"] is LMStudioConfig config)
             {
-                var config = Translator.Setting["LMStudio"] as LMStudioConfig;
-                if (config != null)
-                {
-                    config.ModelName = mi.Id;
-                    if (sender is ComboBox cb)
-                        cb.Text = mi.Id;
-                }
+                config.ModelName = mi.Id;
+                if (sender is ComboBox cb)
+                    cb.Text = mi.Id;
             }
         }
 
-        private void SwitchConfig(string apiName, int index)
+        internal void SwitchConfig(string apiName, int index, bool notify = true)
         {
-            if (index < 0 || index >= Translator.Setting.Configs[apiName].Count)
+            var setting = Translator.Setting;
+            if (setting == null || !setting.Configs.TryGetValue(apiName, out var configs) || index < 0 || index >= configs.Count)
                 return;
 
-            if (Translator.Setting.ConfigIndices[apiName] != index)
-                Translator.Setting.ConfigIndices[apiName] = index;
+            if (setting.ConfigIndices.GetValueOrDefault(apiName, -1) != index)
+                setting.ConfigIndices[apiName] = index;
 
             if (FindName($"{apiName}Index") is TextBlock indexTextBlock)
-            {
-                int total = Translator.Setting.Configs[apiName].Count;
-                indexTextBlock.Text = $"{index + 1}/{total}";
-            }
-            Translator.Setting.OnPropertyChanged(null);
+                indexTextBlock.Text = $"{index + 1}/{configs.Count}";
+
+            SyncSecrets(apiName, setting);
+
+            if (notify)
+                setting.OnPropertyChanged(null);
         }
 
-        private void SelectButton(System.Windows.Controls.Button button)
+        internal void SelectButton(System.Windows.Controls.Button button)
         {
             if (currentSelected != null)
-                currentSelected.Background = new SolidColorBrush(Colors.Transparent);
-            button.Background = (Brush)FindResource("ControlFillColorSecondaryBrush");
+            {
+                currentSelected.Background = Brushes.Transparent;
+                currentSelected.BorderBrush = Brushes.Transparent;
+                currentSelected.ClearValue(FontWeightProperty);
+            }
+
+            button.SetResourceReference(BackgroundProperty, "App.ActiveCardBg");
+            button.SetResourceReference(BorderBrushProperty, "App.ActiveCardBorder");
+            button.FontWeight = FontWeights.SemiBold;
             currentSelected = button;
         }
     }

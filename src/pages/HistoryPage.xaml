@@ -122,6 +122,7 @@
             HorizontalGridLinesBrush="{DynamicResource App.DividerBrush}"
             BorderBrush="{DynamicResource App.DividerBrush}"
             VirtualizingPanel.IsVirtualizing="True"
+            VirtualizingPanel.ScrollUnit="Pixel"
             VirtualizingPanel.VirtualizationMode="Recycling">
             <DataGrid.Columns>
                 <DataGridTemplateColumn Width="0.4*" Header="{DynamicResource Loc.History.ColTime}">

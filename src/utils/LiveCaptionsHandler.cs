@@ -1,6 +1,5 @@
 using System.ComponentModel;
 using System.Diagnostics;
-using System.Globalization;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -9,10 +8,19 @@ using System.Windows.Automation;
 using Microsoft.Win32;
 
 using LiveCaptionsTranslator.apis;
+using LiveCaptionsTranslator.Utils;
 
 namespace LiveCaptionsTranslator.utils
 {
     public sealed record CaptionLanguageOption(string Tag, string Label);
+
+    public sealed record ProvisionedSpeechPackage(string Tag, string PackageFamilyName, string ManifestPath);
+
+    public sealed class LiveCaptionsNotReadyException(LiveCaptionsIssue issue)
+        : Exception(LiveCaptionsHandler.DescribeIssue(issue))
+    {
+        public LiveCaptionsIssue Issue { get; } = issue;
+    }
 
     public static class LiveCaptionsHandler
     {
@@ -21,8 +29,15 @@ namespace LiveCaptionsTranslator.utils
         // shortcut: relies on Windows 11 LiveCaptions registry key and AppModel speech package naming, update if Windows changes them.
         private const string LiveCaptionsUiRegPath = @"Software\Microsoft\LiveCaptions\UI";
         private const string CaptionLanguageRegValue = "CaptionLanguage";
+        private const string UserConsentRegValue = "HasUserConsented";
+        private const string AudioCaptureModeRegValue = "AudioCaptureMode";
         private const string AppModelPackagesRegPath =
             @"Software\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppModel\Repository\Packages";
+        private static readonly string[] AllUserStoreRegPaths =
+        [
+            @"SOFTWARE\Microsoft\Windows\CurrentVersion\Appx\AppxAllUserStore\Applications",
+            @"SOFTWARE\Microsoft\Windows\CurrentVersion\Appx\AppxAllUserStore\Staged"
+        ];
         private const string SpeechPackagePrefix = "MicrosoftWindows.Speech.";
         private static readonly Regex LanguageTagRegex = new(@"^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$", RegexOptions.Compiled);
 
@@ -429,6 +444,104 @@ namespace LiveCaptionsTranslator.utils
             key.SetValue(CaptionLanguageRegValue, languageTag, RegistryValueKind.String);
         }
 
+        private static int? ReadUiDword(string valueName)
+        {
+            try
+            {
+                using var key = Registry.CurrentUser.OpenSubKey(LiveCaptionsUiRegPath);
+                return key?.GetValue(valueName) as int?;
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        public static bool HasUserConsent() => ReadUiDword(UserConsentRegValue) == 1;
+
+        public static LiveCaptionsAudioSource GetCurrentAudioSource() =>
+            ReadUiDword(AudioCaptureModeRegValue) is int mode and >= 1 and <= 3
+                ? (LiveCaptionsAudioSource)mode
+                : LiveCaptionsAudioSource.SystemAudio;
+
+        /// <summary>
+        /// Writes everything LiveCaptions would otherwise ask for, so it opens straight on its caption page.
+        /// Only call after the user has given consent.
+        /// </summary>
+        public static void ApplyLaunchSettings(string languageTag, LiveCaptionsAudioSource audioSource)
+        {
+            string windowsLanguage = GetCurrentCaptionLanguage();
+            int? windowsConsent = ReadUiDword(UserConsentRegValue);
+            var audio = ResolveAudioSource(audioSource, GetCurrentAudioSource());
+
+            SetCaptionLanguage(languageTag);
+            using (var key = Registry.CurrentUser.CreateSubKey(LiveCaptionsUiRegPath))
+            {
+                key.SetValue(UserConsentRegValue, 1, RegistryValueKind.DWord);
+                key.SetValue(AudioCaptureModeRegValue, (int)audio, RegistryValueKind.DWord);
+            }
+
+            // Shows from the log alone whether this device forgets its LiveCaptions setup between runs.
+            AppError.LogInfo("LiveCaptions.Prepare",
+                $"Windows had consent={windowsConsent?.ToString() ?? "none"}, language={(windowsLanguage.Length > 0 ? windowsLanguage : "none")}; " +
+                $"using language={languageTag}, audio={audio}");
+        }
+
+        internal static LiveCaptionsAudioSource ResolveAudioSource(
+            LiveCaptionsAudioSource chosen, LiveCaptionsAudioSource windowsCurrent) =>
+            chosen == LiveCaptionsAudioSource.WindowsDefault ? windowsCurrent : chosen;
+
+        public static string DescribeIssue(LiveCaptionsIssue issue) => issue switch
+        {
+            LiveCaptionsIssue.Consent => AppError.Localize("Loc.LiveCaptions.IssueConsent",
+                "Permission to process voice on this device is still needed."),
+            LiveCaptionsIssue.SpeechPack => AppError.Localize("Loc.SpeechPack.MissingAlert",
+                "No Windows LiveCaptions speech pack is installed. Click '+' in Settings to install language packs."),
+            LiveCaptionsIssue.AudioSource => AppError.Localize("Loc.LiveCaptions.IssueAudioSource",
+                "No audio source found. Connect a microphone or change the audio source in Settings."),
+            _ => AppError.Localize("Loc.LiveCaptions.IssueLaunch",
+                "Not ready yet, retrying automatically. If the audio source includes the microphone, try PC audio.")
+        };
+
+        internal static bool TryExtractSpeechLanguageTag(string? packageName, out string tag)
+        {
+            tag = string.Empty;
+            if (string.IsNullOrWhiteSpace(packageName) ||
+                !packageName.StartsWith(SpeechPackagePrefix, StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+
+            string rest = packageName.Substring(SpeechPackagePrefix.Length);
+            int dotIndex = rest.IndexOf('.');
+            string candidate = dotIndex > 0 ? rest.Substring(0, dotIndex) : rest;
+            if (!LanguageTagRegex.IsMatch(candidate))
+                return false;
+
+            tag = candidate;
+            return true;
+        }
+
+        internal static bool TryExtractPackageFamilyName(string? packageFullName, out string familyName)
+        {
+            familyName = string.Empty;
+            if (string.IsNullOrWhiteSpace(packageFullName))
+                return false;
+
+            int firstUnderscore = packageFullName.IndexOf('_');
+            int lastDoubleUnderscore = packageFullName.LastIndexOf("__", StringComparison.Ordinal);
+            if (firstUnderscore <= 0 || lastDoubleUnderscore <= firstUnderscore)
+                return false;
+
+            string name = packageFullName.Substring(0, firstUnderscore);
+            string publisherId = packageFullName.Substring(lastDoubleUnderscore + 2);
+            if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(publisherId))
+                return false;
+
+            familyName = $"{name}_{publisherId}";
+            return true;
+        }
+
         public static List<CaptionLanguageOption> GetInstalledCaptionLanguages()
         {
             var tags = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -440,13 +553,7 @@ namespace LiveCaptionsTranslator.utils
                 {
                     foreach (string name in packagesKey.GetSubKeyNames())
                     {
-                        if (!name.StartsWith(SpeechPackagePrefix, StringComparison.OrdinalIgnoreCase))
-                            continue;
-
-                        string rest = name.Substring(SpeechPackagePrefix.Length);
-                        int dotIndex = rest.IndexOf('.');
-                        string tag = dotIndex > 0 ? rest.Substring(0, dotIndex) : rest;
-                        if (LanguageTagRegex.IsMatch(tag))
+                        if (TryExtractSpeechLanguageTag(name, out string tag))
                             tags.Add(tag);
                     }
                 }
@@ -456,67 +563,132 @@ namespace LiveCaptionsTranslator.utils
                 AppError.Log("GetInstalledCaptionLanguages", ex);
             }
 
-            string current = GetCurrentCaptionLanguage();
-            if (!string.IsNullOrWhiteSpace(current) && LanguageTagRegex.IsMatch(current))
-                tags.Add(current);
-
+            // Do not blindly include HKCU CaptionLanguage registry value: on Windows 11 IoT or fresh profiles
+            // CaptionLanguage may exist even when no MicrosoftWindows.Speech.* package is actually installed.
             return tags
                 .OrderBy(t => t, StringComparer.OrdinalIgnoreCase)
-                .Select(t => new CaptionLanguageOption(t, FormatLanguageLabel(t)))
+                .Select(t => new CaptionLanguageOption(t, LocalizationManager.FormatLanguageLabel(t)))
                 .ToList();
         }
 
-        public static bool TryDismissContinuePrompt(AutomationElement? window, int timeoutMs = 1500)
+        public static List<ProvisionedSpeechPackage> GetProvisionedSpeechPackages()
         {
-            if (window == null)
-                return false;
-
-            var sw = Stopwatch.StartNew();
-            while (sw.ElapsedMilliseconds < timeoutMs)
+            var byTag = new Dictionary<string, ProvisionedSpeechPackage>(StringComparer.OrdinalIgnoreCase);
+            foreach (string regPath in AllUserStoreRegPaths)
             {
                 try
                 {
+                    using var storeKey = Registry.LocalMachine.OpenSubKey(regPath);
+                    if (storeKey == null)
+                        continue;
+
+                    foreach (string fullName in storeKey.GetSubKeyNames())
+                    {
+                        if (!TryExtractSpeechLanguageTag(fullName, out string tag) ||
+                            !TryExtractPackageFamilyName(fullName, out string familyName))
+                        {
+                            continue;
+                        }
+
+                        string manifestPath = string.Empty;
+                        try
+                        {
+                            using var pkgKey = storeKey.OpenSubKey(fullName);
+                            manifestPath = pkgKey?.GetValue("Path") as string ?? string.Empty;
+                        }
+                        catch
+                        {
+                        }
+
+                        if (!byTag.ContainsKey(tag) ||
+                            (string.IsNullOrEmpty(byTag[tag].ManifestPath) && !string.IsNullOrEmpty(manifestPath)))
+                        {
+                            byTag[tag] = new ProvisionedSpeechPackage(tag, familyName, manifestPath);
+                        }
+                    }
+                }
+                catch (Exception ex)
+                {
+                    AppError.LogThrottled("GetProvisionedSpeechPackages", ex.Message, ex, cooldownSeconds: 30);
+                }
+            }
+
+            return byTag.Values
+                .OrderBy(p => p.Tag, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+        }
+
+        public static List<ProvisionedSpeechPackage> GetUnregisteredProvisionedSpeechPackages()
+        {
+            var installed = GetInstalledCaptionLanguages()
+                .Select(o => o.Tag)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+            return GetProvisionedSpeechPackages()
+                .Where(p => !installed.Contains(p.Tag))
+                .ToList();
+        }
+
+        /// <summary>
+        /// Waits until LiveCaptions can actually caption, or reports which of its pages is waiting for the user.
+        /// </summary>
+        public static LiveCaptionsIssue WaitUntilReady(AutomationElement window, int timeoutMs = 15000)
+        {
+            var sw = Stopwatch.StartNew();
+            var pending = LiveCaptionsIssue.None;
+            long pendingSinceMs = 0;
+            long respondedAtMs = -1;
+
+            while (sw.ElapsedMilliseconds < timeoutMs)
+            {
+                var seen = LiveCaptionsIssue.None;
+                try
+                {
+                    // shortcut: relies on Windows 11 LiveCaptions UIA AutomationIds, update if Windows renames them.
                     if (FindElementByAId(window, "CaptionsTextBlock") != null ||
                         FindElementByAId(window, "ReadyToCaptionTextBlock") != null)
-                        return false;
+                        return LiveCaptionsIssue.None;
 
-                    // shortcut: relies on Windows 11 LiveCaptions UIA AutomationId "ContinueButton", update if Windows renames it.
-                    var continueButton = FindElementByAId(window, "ContinueButton");
-                    if (continueButton != null && continueButton.Current.IsEnabled &&
-                        continueButton.TryGetCurrentPattern(InvokePattern.Pattern, out object patternObj) &&
-                        patternObj is InvokePattern invokePattern)
+                    if (FindElementByAId(window, "NoAudioSourceMessageTextBlock") != null ||
+                        FindElementByAId(window, "AudioDeviceErrorTextBlock") != null)
+                        seen = LiveCaptionsIssue.AudioSource;
+                    else if (FindElementByAId(window, "DownloadButton") != null)
+                        seen = LiveCaptionsIssue.SpeechPack;
+                    else if ((FindElementByAId(window, "AgreeButton") ?? FindElementByAId(window, "ContinueButton")) is { } confirmButton)
                     {
-                        invokePattern.Invoke();
-                        Thread.Sleep(250);
-                        return true;
+                        // Consent and language were settled in this app before launch, so only repeat those answers here.
+                        if (confirmButton.Current.IsEnabled &&
+                            confirmButton.TryGetCurrentPattern(InvokePattern.Pattern, out object pattern))
+                            ((InvokePattern)pattern).Invoke();
                     }
+                    else if (respondedAtMs < 0 && FindElementByAId(window, "SettingsButton") != null)
+                        respondedAtMs = sw.ElapsedMilliseconds;
                 }
                 catch (Exception ex) when (ex is ElementNotAvailableException or COMException or InvalidOperationException)
                 {
-                    return false;
+                    // UIA fails briefly while LiveCaptions switches pages; keep trying until the timeout.
+                }
+
+                // Pages can flash by during startup, so only trust one that stays.
+                if (seen != pending)
+                {
+                    pending = seen;
+                    pendingSinceMs = sw.ElapsedMilliseconds;
+                }
+                else if (seen != LiveCaptionsIssue.None && sw.ElapsedMilliseconds - pendingSinceMs >= 1500)
+                    return seen;
+
+                // A page we do not know (e.g. another Windows build) is not proof of failure: carry on as before.
+                if (respondedAtMs >= 0 && seen == LiveCaptionsIssue.None && sw.ElapsedMilliseconds - respondedAtMs >= 4000)
+                {
+                    AppError.LogWarn("LiveCaptions.WaitUntilReady", "Unrecognized LiveCaptions page; continuing.");
+                    return LiveCaptionsIssue.None;
                 }
 
                 Thread.Sleep(150);
             }
 
-            return false;
-        }
-
-        private static string FormatLanguageLabel(string tag)
-        {
-            try
-            {
-                var culture = CultureInfo.GetCultureInfo(tag);
-                if (!string.IsNullOrWhiteSpace(culture.NativeName) &&
-                    !string.Equals(culture.NativeName, tag, StringComparison.OrdinalIgnoreCase))
-                {
-                    return $"{culture.NativeName} — {tag}";
-                }
-            }
-            catch (CultureNotFoundException)
-            {
-            }
-            return tag;
+            return pending == LiveCaptionsIssue.None ? LiveCaptionsIssue.Launch : pending;
         }
 
         public static void KillAllLiveCaptions()

@@ -64,10 +64,35 @@ namespace LiveCaptionsTranslator.Utils
         Dark = 2
     }
 
+    public enum DisplayProfile
+    {
+        Desktop = 0,
+        InteractiveTv = 1
+    }
+
     public enum AudioInputTopology
     {
         SingleMicAutoDetect = 0,
         OnlineLoopbackAndMic = 1
+    }
+
+    /// <summary>Values 1-3 match the Windows LiveCaptions "AudioCaptureMode" registry value (PC audio = 1, microphone = 2).</summary>
+    [Flags]
+    public enum LiveCaptionsAudioSource
+    {
+        WindowsDefault = 0,
+        SystemAudio = 1,
+        Microphone = 2,
+        Both = 3
+    }
+
+    public enum LiveCaptionsIssue
+    {
+        None = 0,
+        Consent = 1,
+        SpeechPack = 2,
+        AudioSource = 3,
+        Launch = 4
     }
 
     public enum TwoWayEngineProvider

@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using LiveCaptionsTranslator.utils;
+using Microsoft.Win32;
 using NAudio.CoreAudioApi;
 
 namespace LiveCaptionsTranslator.audio
@@ -10,7 +11,8 @@ namespace LiveCaptionsTranslator.audio
         bool HasDevice,
         bool IsMuted,
         double PeakLevel,
-        string DeviceName);
+        string DeviceName,
+        bool IsBlocked = false);
 
     /// <summary>
     /// Passive read-only WASAPI mic meter (never opens a capture stream, so it never conflicts with LiveCaptions).
@@ -22,6 +24,7 @@ namespace LiveCaptionsTranslator.audio
         private MMDevice? _cachedDevice;
         private string? _cachedRequestedId;
         private string _cachedName = string.Empty;
+        private bool _cachedBlocked;
         private long _lastResolveTick;
         private bool _disposed;
 
@@ -60,7 +63,7 @@ namespace LiveCaptionsTranslator.audio
                         peak = double.IsFinite(rawPeak) ? Math.Clamp(Math.Sqrt(Math.Max(0.0, rawPeak)), 0.0, 1.0) : 0.0;
                     }
 
-                    return new MicActivitySnapshot(true, muted, peak, _cachedName);
+                    return new MicActivitySnapshot(true, muted, peak, _cachedName, _cachedBlocked);
                 }
                 catch (Exception ex) when (ex is COMException or InvalidOperationException)
                 {
@@ -100,6 +103,7 @@ namespace LiveCaptionsTranslator.audio
         {
             DisposeCachedUnlocked();
             _cachedRequestedId = reqId;
+            _cachedBlocked = AudioDeviceManager.IsMicrophoneBlockedByWindows();
             try
             {
                 _cachedDevice = AudioDeviceManager.ResolveDevice(DataFlow.Capture, reqId);
@@ -166,6 +170,23 @@ namespace LiveCaptionsTranslator.audio
                 .OrderByDescending(d => d.IsDefault)
                 .ThenBy(d => d.FriendlyName, StringComparer.CurrentCultureIgnoreCase)
                 .ToList();
+        }
+
+        /// <summary>Windows Settings > Privacy &amp; security > Microphone, for this device or this user.</summary>
+        public static bool IsMicrophoneBlockedByWindows()
+        {
+            const string path = @"Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\microphone";
+            return new[] { Registry.LocalMachine, Registry.CurrentUser }.Any(root =>
+            {
+                using var key = root.OpenSubKey(path);
+                return key?.GetValue("Value") as string == "Deny";
+            });
+        }
+
+        public static bool IsMicrophoneUsable()
+        {
+            using var device = ResolveDevice(DataFlow.Capture, null);
+            return device != null && !IsMicrophoneBlockedByWindows();
         }
 
         public static MMDevice? ResolveDevice(DataFlow flow, string? deviceId)

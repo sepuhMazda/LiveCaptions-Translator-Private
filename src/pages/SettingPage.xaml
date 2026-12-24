@@ -10,228 +10,432 @@
     Title="SettingPage"
     Foreground="{DynamicResource TextFillColorPrimaryBrush}"
     JournalEntry.KeepAlive="False"
+    SizeChanged="SettingPage_SizeChanged"
     mc:Ignorable="d">
 
-    <ScrollViewer Padding="14,10,16,16" VerticalScrollBarVisibility="Auto">
-        <StackPanel Orientation="Vertical">
+    <Page.Resources>
+        <Style x:Key="SegmentedRadioStyle" TargetType="RadioButton">
+            <Setter Property="Height" Value="32" />
+            <Setter Property="Padding" Value="14,0" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border
+                            x:Name="RootBorder"
+                            Padding="{TemplateBinding Padding}"
+                            Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="6">
+                            <ContentPresenter
+                                HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="RootBorder" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter Property="FontWeight" Value="SemiBold" />
+                                <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+                                <Setter TargetName="RootBorder" Property="Background" Value="{DynamicResource App.ActiveCardBg}" />
+                                <Setter TargetName="RootBorder" Property="BorderBrush" Value="{DynamicResource App.ActiveCardBorder}" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.55" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Page.Resources>
+
+    <ScrollViewer
+        x:Name="RootScrollViewer"
+        Padding="20,16,20,24"
+        HorizontalScrollBarVisibility="Disabled"
+        VerticalScrollBarVisibility="Auto">
+        <StackPanel
+            x:Name="SettingContentPanel"
+            MaxWidth="840"
+            HorizontalAlignment="Stretch"
+            Orientation="Vertical">
+
+            <TextBlock
+                Margin="0,0,0,16"
+                FontSize="22"
+                FontWeight="SemiBold"
+                Text="{DynamicResource Loc.Nav.Setting}" />
 
             <!-- Unified Translation Mode & Languages Card -->
-            <ui:Card Margin="0,0,0,10" Padding="14,12">
+            <ui:Card Margin="0,0,0,12" Padding="16,14">
                 <StackPanel>
-                    <TextBlock
-                        Margin="0,0,0,8"
-                        FontSize="12.5"
-                        FontWeight="SemiBold"
-                        Opacity="0.78"
-                        Text="{DynamicResource Loc.Setting.SectionTranslation}" />
-
-                    <!-- Segmented Mode Switch (1-Way | 2-Way) -->
-                    <Border
-                        Margin="0,0,0,12"
-                        Padding="3"
-                        Background="{DynamicResource App.CardBg}"
-                        BorderBrush="{DynamicResource App.CardBorder}"
-                        BorderThickness="1"
-                        CornerRadius="8">
-                        <Grid>
+                    <Grid Margin="0,0,0,12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <Grid Grid.Column="0" Margin="0,0,10,0">
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="4" />
+                                <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
-                            <ui:Button
-                                x:Name="OneWayModeButton"
+                            <ui:SymbolIcon
                                 Grid.Column="0"
-                                Height="32"
-                                HorizontalAlignment="Stretch"
-                                Appearance="Primary"
-                                Click="OneWayModeButton_Click"
-                                Content="{DynamicResource Loc.Mode.OneWay}"
+                                Margin="0,0,8,0"
+                                VerticalAlignment="Center"
+                                FontSize="16"
+                                Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                Symbol="Translate20" />
+                            <TextBlock
+                                Grid.Column="1"
+                                VerticalAlignment="Center"
+                                FontSize="14"
                                 FontWeight="SemiBold"
-                                Icon="{ui:SymbolIcon ArrowRight16}" />
-                            <ui:Button
-                                x:Name="TwoWayModeButton"
-                                Grid.Column="2"
-                                Height="32"
-                                HorizontalAlignment="Stretch"
-                                Appearance="Transparent"
-                                Click="TwoWayModeButton_Click"
-                                Content="{DynamicResource Loc.Mode.TwoWay}"
-                                FontWeight="SemiBold"
-                                Icon="{ui:SymbolIcon ArrowSwap16}" />
+                                Text="{DynamicResource Loc.Setting.SectionTranslation}"
+                                TextTrimming="CharacterEllipsis" />
                         </Grid>
+                        <Border
+                            x:Name="ActiveEngineBadge"
+                            Grid.Column="1"
+                            Padding="9,3"
+                            VerticalAlignment="Center"
+                            Background="{DynamicResource ControlFillColorSecondaryBrush}"
+                            BorderBrush="{DynamicResource ControlElevationBorderBrush}"
+                            BorderThickness="1"
+                            CornerRadius="10">
+                            <TextBlock
+                                x:Name="ActiveEngineText"
+                                MaxWidth="240"
+                                FontSize="11.5"
+                                Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                TextTrimming="CharacterEllipsis" />
+                        </Border>
+                    </Grid>
+
+                    <!-- Segmented Mode Switch (1-Way | 2-Way) with native RadioButton UIA semantics -->
+                    <Border
+                        x:Name="ModeSegmentedBorder"
+                        Margin="0,0,0,14"
+                        Padding="3"
+                        HorizontalAlignment="Left"
+                        Background="{DynamicResource ControlFillColorSecondaryBrush}"
+                        BorderBrush="{DynamicResource ControlElevationBorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="8">
+                        <UniformGrid Columns="2">
+                            <RadioButton
+                                x:Name="OneWayModeButton"
+                                Margin="0,0,2,0"
+                                AutomationProperties.Name="{DynamicResource Loc.Mode.OneWay}"
+                                Click="OneWayModeButton_Click"
+                                GroupName="TranslationMode"
+                                Style="{StaticResource SegmentedRadioStyle}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <ui:SymbolIcon Grid.Column="0" Margin="0,0,6,0" VerticalAlignment="Center" FontSize="15" Symbol="ArrowRight20" />
+                                    <TextBlock Grid.Column="1" VerticalAlignment="Center" Text="{DynamicResource Loc.Mode.OneWay}" TextTrimming="CharacterEllipsis" />
+                                </Grid>
+                            </RadioButton>
+                            <!-- Use BMP ArrowSwap20 (U+F18D); *16 SMP glyphs > U+FFFF truncate in WPF-UI 4.0.1. -->
+                            <RadioButton
+                                x:Name="TwoWayModeButton"
+                                Margin="2,0,0,0"
+                                AutomationProperties.Name="{DynamicResource Loc.Mode.TwoWay}"
+                                Click="TwoWayModeButton_Click"
+                                GroupName="TranslationMode"
+                                Style="{StaticResource SegmentedRadioStyle}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <ui:SymbolIcon Grid.Column="0" Margin="0,0,6,0" VerticalAlignment="Center" FontSize="15" Symbol="ArrowSwap20" />
+                                    <TextBlock Grid.Column="1" VerticalAlignment="Center" Text="{DynamicResource Loc.Mode.TwoWay}" TextTrimming="CharacterEllipsis" />
+                                </Grid>
+                            </RadioButton>
+                        </UniformGrid>
                     </Border>
 
                     <!-- 1-Way Controls (Visible when 1-Way is active) -->
                     <StackPanel x:Name="OneWayControlsPanel">
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="12" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <StackPanel Grid.Column="0">
-                                <TextBlock
-                                    Margin="0,0,0,4"
-                                    FontSize="12"
-                                    Opacity="0.72"
-                                    Text="{DynamicResource Loc.Setting.SourceLanguage}" />
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="Auto" />
-                                        <ColumnDefinition Width="Auto" />
-                                    </Grid.ColumnDefinitions>
-                                    <ComboBox
-                                        x:Name="SourceLangBox"
-                                        Grid.Column="0"
-                                        HorizontalAlignment="Stretch"
-                                        DisplayMemberPath="Label"
-                                        SelectionChanged="SourceLangBox_SelectionChanged" />
-                                    <ui:Button
-                                        x:Name="RefreshSourceLangButton"
-                                        Grid.Column="1"
-                                        Margin="4,0,0,0"
-                                        Padding="7,5"
-                                        Click="RefreshSourceLanguages_Click"
-                                        Icon="{ui:SymbolIcon ArrowClockwise16}"
-                                        ToolTip="{DynamicResource Loc.History.Refresh}" />
-                                    <ui:Button
-                                        x:Name="AddSourceLangButton"
-                                        Grid.Column="2"
-                                        Margin="4,0,0,0"
-                                        Padding="7,5"
-                                        Click="AddSourceLanguage_Click"
-                                        Icon="{ui:SymbolIcon Add16}"
-                                        ToolTip="{DynamicResource Loc.Setting.AddSourceLanguageTip}" />
-                                </Grid>
-                            </StackPanel>
-                            <StackPanel Grid.Column="2">
-                                <TextBlock
-                                    Margin="0,0,0,4"
-                                    FontSize="12"
-                                    Opacity="0.72"
-                                    Text="{DynamicResource Loc.Setting.TargetLanguage}" />
-                                <ComboBox
-                                    x:Name="TargetLangBox"
-                                    HorizontalAlignment="Stretch"
-                                    IsEditable="True"
-                                    LostFocus="TargetLangBox_LostFocus"
-                                    SelectionChanged="TargetLangBox_SelectionChanged" />
-                            </StackPanel>
-                        </Grid>
-                    </StackPanel>
-
-                    <!-- 2-Way Controls (Visible when 2-Way is active) -->
-                    <StackPanel x:Name="TwoWayControlsPanel" Visibility="Collapsed">
-                        <Grid>
+                        <Grid x:Name="OneWayLangGrid">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
-                            <StackPanel Grid.Column="0">
-                                <TextBlock
-                                    Margin="0,0,0,4"
-                                    FontSize="12"
-                                    Opacity="0.72"
-                                    Text="{DynamicResource Loc.TwoWay.LanguageA}" />
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <TextBlock
+                                x:Name="SourceLangLabel"
+                                Grid.Row="0"
+                                Grid.Column="0"
+                                Margin="0,0,0,5"
+                                FontSize="12"
+                                Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                Text="{DynamicResource Loc.Setting.SourceLanguage}"
+                                TextTrimming="CharacterEllipsis" />
+                            <Grid x:Name="SourceLangRow" Grid.Row="1" Grid.Column="0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
                                 <ComboBox
-                                    x:Name="TwoWayLangABox"
+                                    x:Name="SourceLangBox"
+                                    Grid.Column="0"
                                     HorizontalAlignment="Stretch"
-                                    IsEditable="True"
-                                    LostFocus="TwoWayLangBox_LostFocus"
-                                    SelectionChanged="TwoWayLangBox_SelectionChanged" />
-                            </StackPanel>
+                                    AutomationProperties.LabeledBy="{Binding ElementName=SourceLangLabel}"
+                                    DisplayMemberPath="Label"
+                                    SelectionChanged="SourceLangBox_SelectionChanged" />
+                                <ui:Button
+                                    x:Name="RefreshSourceLangButton"
+                                    Grid.Column="1"
+                                    Margin="6,0,0,0"
+                                    Padding="9,0"
+                                    VerticalAlignment="Stretch"
+                                    AutomationProperties.Name="{DynamicResource Loc.History.Refresh}"
+                                    Click="RefreshSourceLanguages_Click"
+                                    Icon="{ui:SymbolIcon ArrowClockwise16}"
+                                    ToolTip="{DynamicResource Loc.History.Refresh}" />
+                                <ui:Button
+                                    x:Name="AddSourceLangButton"
+                                    Grid.Column="2"
+                                    Margin="6,0,0,0"
+                                    Padding="9,0"
+                                    VerticalAlignment="Stretch"
+                                    AutomationProperties.Name="{DynamicResource Loc.Setting.AddSourceLanguageTip}"
+                                    Click="AddSourceLanguage_Click"
+                                    Icon="{ui:SymbolIcon Add16}"
+                                    ToolTip="{DynamicResource Loc.Setting.AddSourceLanguageTip}" />
+                            </Grid>
                             <ui:Button
-                                x:Name="SwapTwoWayLangButton"
+                                x:Name="SwapOneWayLangButton"
+                                Grid.Row="1"
                                 Grid.Column="1"
-                                Margin="6,0,6,0"
-                                Padding="8,6"
-                                VerticalAlignment="Bottom"
+                                Margin="12,0,10,0"
+                                Padding="9,0"
+                                VerticalAlignment="Stretch"
                                 Appearance="Secondary"
-                                Click="SwapTwoWayLangButton_Click"
-                                Icon="{ui:SymbolIcon ArrowSwap16}"
-                                ToolTip="{DynamicResource Loc.TwoWay.SwapTip}" />
-                            <StackPanel Grid.Column="2">
-                                <TextBlock
-                                    Margin="0,0,0,4"
-                                    FontSize="12"
-                                    Opacity="0.72"
-                                    Text="{DynamicResource Loc.TwoWay.LanguageB}" />
-                                <ComboBox
-                                    x:Name="TwoWayLangBBox"
-                                    HorizontalAlignment="Stretch"
-                                    IsEditable="True"
-                                    LostFocus="TwoWayLangBox_LostFocus"
-                                    SelectionChanged="TwoWayLangBox_SelectionChanged" />
-                            </StackPanel>
+                                AutomationProperties.Name="{DynamicResource Loc.Setting.SwapOneWayTip}"
+                                Click="SwapOneWayLangButton_Click"
+                                Icon="{ui:SymbolIcon ArrowSwap20}"
+                                ToolTip="{DynamicResource Loc.Setting.SwapOneWayTip}" />
+                            <TextBlock
+                                x:Name="TargetLangLabel"
+                                Grid.Row="0"
+                                Grid.Column="2"
+                                Margin="0,0,0,5"
+                                FontSize="12"
+                                Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                Text="{DynamicResource Loc.Setting.TargetLanguage}" />
+                            <ComboBox
+                                x:Name="TargetLangBox"
+                                Grid.Row="1"
+                                Grid.Column="2"
+                                HorizontalAlignment="Stretch"
+                                AutomationProperties.LabeledBy="{Binding ElementName=TargetLangLabel}"
+                                DisplayMemberPath="Label"
+                                SelectionChanged="TargetLangBox_SelectionChanged" />
                         </Grid>
-
-                        <Grid Margin="0,10,0,0">
+                        <TextBlock
+                            x:Name="LiveCaptionsAudioLabel"
+                            Margin="0,12,0,5"
+                            FontSize="12"
+                            Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                            Text="{DynamicResource Loc.LiveCaptions.AudioSource}" />
+                        <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="12" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <ComboBox
+                                x:Name="LiveCaptionsAudioBox"
+                                Grid.Column="0"
+                                HorizontalAlignment="Stretch"
+                                AutomationProperties.LabeledBy="{Binding ElementName=LiveCaptionsAudioLabel}"
+                                SelectionChanged="LiveCaptionsAudioBox_SelectionChanged">
+                                <ComboBoxItem Content="{DynamicResource Loc.LiveCaptions.AudioSystem}" />
+                                <ComboBoxItem Content="{DynamicResource Loc.LiveCaptions.AudioMicrophone}" />
+                                <ComboBoxItem Content="{DynamicResource Loc.LiveCaptions.AudioBoth}" />
+                            </ComboBox>
+                            <ui:Button
+                                x:Name="RestartLiveCaptionsButton"
+                                Grid.Column="1"
+                                Margin="6,0,0,0"
+                                VerticalAlignment="Stretch"
+                                Click="RestartLiveCaptions_Click"
+                                Content="{DynamicResource Loc.Setting.Restart}"
+                                ToolTip="{DynamicResource Loc.Setting.RestartTip}" />
+                        </Grid>
+                    </StackPanel>
+
+                    <!-- 2-Way Controls (Visible when 2-Way is active) -->
+                    <StackPanel x:Name="TwoWayControlsPanel" Visibility="Collapsed">
+                        <Grid x:Name="TwoWayLangGrid">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
-                            <StackPanel Grid.Column="0">
-                                <TextBlock
-                                    Margin="0,0,0,4"
-                                    FontSize="12"
-                                    Opacity="0.72"
-                                    Text="{DynamicResource Loc.TwoWay.AudioTopology}" />
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <TextBlock
+                                x:Name="TwoWayLangALabel"
+                                Grid.Row="0"
+                                Grid.Column="0"
+                                Margin="0,0,0,5"
+                                FontSize="12"
+                                Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                Text="{DynamicResource Loc.TwoWay.LanguageA}" />
+                            <ComboBox
+                                x:Name="TwoWayLangABox"
+                                Grid.Row="1"
+                                Grid.Column="0"
+                                HorizontalAlignment="Stretch"
+                                AutomationProperties.LabeledBy="{Binding ElementName=TwoWayLangALabel}"
+                                DisplayMemberPath="Label"
+                                SelectionChanged="TwoWayLangBox_SelectionChanged" />
+                            <ui:Button
+                                x:Name="SwapTwoWayLangButton"
+                                Grid.Row="1"
+                                Grid.Column="1"
+                                Margin="8,0,8,0"
+                                Padding="9,0"
+                                VerticalAlignment="Stretch"
+                                Appearance="Secondary"
+                                AutomationProperties.Name="{DynamicResource Loc.TwoWay.SwapTip}"
+                                Click="SwapTwoWayLangButton_Click"
+                                Icon="{ui:SymbolIcon ArrowSwap20}"
+                                ToolTip="{DynamicResource Loc.TwoWay.SwapTip}" />
+                            <TextBlock
+                                x:Name="TwoWayLangBLabel"
+                                Grid.Row="0"
+                                Grid.Column="2"
+                                Margin="0,0,0,5"
+                                FontSize="12"
+                                Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                Text="{DynamicResource Loc.TwoWay.LanguageB}" />
+                            <ComboBox
+                                x:Name="TwoWayLangBBox"
+                                Grid.Row="1"
+                                Grid.Column="2"
+                                HorizontalAlignment="Stretch"
+                                AutomationProperties.LabeledBy="{Binding ElementName=TwoWayLangBLabel}"
+                                DisplayMemberPath="Label"
+                                SelectionChanged="TwoWayLangBox_SelectionChanged" />
+                        </Grid>
+
+                        <Grid x:Name="TwoWayAudioGrid" Margin="0,12,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="14" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <TextBlock
+                                x:Name="TwoWayTopologyLabel"
+                                Grid.Row="0"
+                                Grid.Column="0"
+                                Margin="0,0,0,5"
+                                FontSize="12"
+                                Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                Text="{DynamicResource Loc.TwoWay.AudioTopology}" />
+                            <ComboBox
+                                x:Name="TwoWayTopologyBox"
+                                Grid.Row="1"
+                                Grid.Column="0"
+                                HorizontalAlignment="Stretch"
+                                AutomationProperties.LabeledBy="{Binding ElementName=TwoWayTopologyLabel}"
+                                SelectionChanged="TwoWayTopologyBox_SelectionChanged">
+                                <ComboBoxItem Content="{DynamicResource Loc.TwoWay.TopologySingleMic}" Tag="0" />
+                                <ComboBoxItem Content="{DynamicResource Loc.TwoWay.TopologyOnlineDual}" Tag="1" />
+                            </ComboBox>
+                            <TextBlock
+                                x:Name="TwoWayMicLabel"
+                                Grid.Row="0"
+                                Grid.Column="2"
+                                Margin="0,0,0,5"
+                                FontSize="12"
+                                Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                Text="{DynamicResource Loc.TwoWay.Microphone}" />
+                            <Grid x:Name="TwoWayMicRow" Grid.Row="1" Grid.Column="2">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
                                 <ComboBox
-                                    x:Name="TwoWayTopologyBox"
+                                    x:Name="TwoWayMicBox"
+                                    Grid.Column="0"
                                     HorizontalAlignment="Stretch"
-                                    SelectionChanged="TwoWayTopologyBox_SelectionChanged">
-                                    <ComboBoxItem Content="{DynamicResource Loc.TwoWay.TopologySingleMic}" Tag="0" />
-                                    <ComboBoxItem Content="{DynamicResource Loc.TwoWay.TopologyOnlineDual}" Tag="1" />
-                                </ComboBox>
-                            </StackPanel>
-                            <StackPanel Grid.Column="2">
-                                <TextBlock
-                                    Margin="0,0,0,4"
-                                    FontSize="12"
-                                    Opacity="0.72"
-                                    Text="{DynamicResource Loc.TwoWay.Microphone}" />
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="Auto" />
-                                    </Grid.ColumnDefinitions>
-                                    <ComboBox
-                                        x:Name="TwoWayMicBox"
-                                        Grid.Column="0"
-                                        HorizontalAlignment="Stretch"
-                                        DisplayMemberPath="Label"
-                                        SelectionChanged="TwoWayMicBox_SelectionChanged" />
-                                    <ui:Button
-                                        Grid.Column="1"
-                                        Margin="6,0,0,0"
-                                        Click="RefreshAudioDevices_Click"
-                                        Icon="{ui:SymbolIcon ArrowClockwise16}"
-                                        ToolTip="{DynamicResource Loc.History.Refresh}" />
-                                </Grid>
-                            </StackPanel>
+                                    AutomationProperties.LabeledBy="{Binding ElementName=TwoWayMicLabel}"
+                                    DisplayMemberPath="Label"
+                                    SelectionChanged="TwoWayMicBox_SelectionChanged" />
+                                <ui:Button
+                                    Grid.Column="1"
+                                    Margin="6,0,0,0"
+                                    Padding="9,0"
+                                    VerticalAlignment="Stretch"
+                                    AutomationProperties.Name="{DynamicResource Loc.History.Refresh}"
+                                    Click="RefreshAudioDevices_Click"
+                                    Icon="{ui:SymbolIcon ArrowClockwise16}"
+                                    ToolTip="{DynamicResource Loc.History.Refresh}" />
+                            </Grid>
                         </Grid>
                     </StackPanel>
                 </StackPanel>
             </ui:Card>
 
             <!-- Dedicated TV Settings (Unified 1-Card Layout) -->
-            <ui:Card Margin="0,0,0,10" Padding="14,10">
+            <ui:Card Margin="0,0,0,12" Padding="16,14">
                 <StackPanel>
-                    <TextBlock
-                        Margin="0,0,0,8"
-                        FontSize="12.5"
-                        FontWeight="SemiBold"
-                        Opacity="0.75"
-                        Text="{DynamicResource Loc.Setting.SectionTv}" />
+                    <StackPanel Margin="0,0,0,12" Orientation="Horizontal">
+                        <ui:SymbolIcon
+                            Margin="0,0,8,0"
+                            VerticalAlignment="Center"
+                            FontSize="16"
+                            Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                            Symbol="Tv20" />
+                        <TextBlock
+                            VerticalAlignment="Center"
+                            FontSize="14"
+                            FontWeight="SemiBold"
+                            Text="{DynamicResource Loc.Setting.SectionTv}" />
+                    </StackPanel>
 
                     <TextBlock
-                        Margin="0,0,0,4"
+                        x:Name="TvMonitorLabel"
+                        Margin="0,0,0,5"
                         FontSize="12"
-                        Opacity="0.72"
+                        Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                         Text="{DynamicResource Loc.Setting.TvMonitor}" />
                     <Grid>
                         <Grid.ColumnDefinitions>
@@ -242,133 +446,332 @@
                             x:Name="TvMonitorBox"
                             Grid.Column="0"
                             HorizontalAlignment="Stretch"
+                            AutomationProperties.LabeledBy="{Binding ElementName=TvMonitorLabel}"
                             DisplayMemberPath="Label"
                             SelectionChanged="TvMonitorBox_SelectionChanged" />
                         <ui:Button
                             Grid.Column="1"
                             Margin="6,0,0,0"
+                            Padding="9,0"
+                            VerticalAlignment="Stretch"
+                            AutomationProperties.Name="{DynamicResource Loc.History.Refresh}"
                             Click="RefreshMonitors_Click"
                             Icon="{ui:SymbolIcon ArrowClockwise16}"
                             ToolTip="{DynamicResource Loc.History.Refresh}" />
                     </Grid>
 
-                    <Grid Margin="0,10,0,0">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="12" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel Grid.Column="0">
-                            <TextBlock
-                                Margin="0,0,0,4"
-                                FontSize="12"
-                                Opacity="0.72"
-                                Text="{DynamicResource Loc.Setting.TvTheme}" />
-                            <ComboBox
-                                x:Name="TvThemeBox"
-                                HorizontalAlignment="Stretch"
-                                SelectionChanged="TvThemeBox_SelectionChanged">
-                                <ComboBoxItem Content="{DynamicResource Loc.Tv.ThemePureBlack}" Tag="0" />
-                                <ComboBoxItem Content="{DynamicResource Loc.Tv.ThemeDeepNavy}" Tag="1" />
-                                <ComboBoxItem Content="{DynamicResource Loc.Tv.ThemeHighContrastGold}" Tag="2" />
-                            </ComboBox>
-                        </StackPanel>
-                        <StackPanel Grid.Column="2" VerticalAlignment="Center">
-                            <Grid Margin="0,0,0,4">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <TextBlock
-                                    Grid.Column="0"
-                                    Margin="0,0,6,0"
-                                    FontSize="12"
-                                    Opacity="0.72"
-                                    Text="{DynamicResource Loc.Setting.TvFontSize}"
-                                    TextTrimming="CharacterEllipsis" />
-                                <TextBlock
-                                    Grid.Column="1"
-                                    FontSize="12"
-                                    FontWeight="SemiBold"
-                                    Text="{Binding TvWindow.FontSize, StringFormat={}{0} pt}" />
-                            </Grid>
-                            <Slider
-                                IsSnapToTickEnabled="True"
-                                Maximum="140"
-                                Minimum="32"
-                                TickFrequency="4"
-                                Value="{Binding TvWindow.FontSize, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                        </StackPanel>
-                    </Grid>
-
+                    <!-- Live Mini TV Preview (Reuses PresentationWindow theme palette) -->
                     <Border
-                        Margin="0,10,0,0"
-                        Padding="0,8,0,0"
-                        BorderBrush="{DynamicResource App.DividerBrush}"
-                        BorderThickness="0,1,0,0">
+                        x:Name="TvPreviewFrame"
+                        Margin="0,12,0,0"
+                        Padding="14,10"
+                        BorderThickness="1.5"
+                        CornerRadius="10">
                         <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="12" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <Grid Grid.Column="0">
+                            <!-- Unified Preview (1-Way & 2-Way UnifiedTwoColor) -->
+                            <StackPanel x:Name="TvPreviewUnified">
+                                <TextBlock
+                                    x:Name="TvPreviewHistory"
+                                    MinHeight="20"
+                                    Margin="0,0,92,0"
+                                    VerticalAlignment="Center"
+                                    Opacity="0.68"
+                                    Text="{DynamicResource Loc.Tv.PreviewHistory}"
+                                    TextTrimming="CharacterEllipsis" />
+                                <Border
+                                    x:Name="TvPreviewDeck"
+                                    Margin="0,8,0,0"
+                                    Padding="10,7"
+                                    BorderThickness="1.5"
+                                    CornerRadius="7">
+                                    <StackPanel>
+                                        <TextBlock
+                                            x:Name="TvPreviewSource"
+                                            Margin="0,0,0,2"
+                                            Text="{DynamicResource Loc.Tv.PreviewSource}"
+                                            TextTrimming="CharacterEllipsis" />
+                                        <TextBlock
+                                            x:Name="TvPreviewActive"
+                                            MaxHeight="48"
+                                            FontWeight="Bold"
+                                            Text="{DynamicResource Loc.Tv.PreviewActive}"
+                                            TextTrimming="CharacterEllipsis"
+                                            TextWrapping="Wrap" />
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+
+                            <!-- Split 50/50 Bilingual Preview (2-Way SplitBilingual5050) -->
+                            <Grid x:Name="TvPreviewSplit" Visibility="Collapsed">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <TextBlock
-                                    Grid.Column="0"
-                                    Margin="0,0,8,0"
-                                    VerticalAlignment="Center"
-                                    Text="{DynamicResource Loc.Setting.TvAutoScale4K}"
-                                    TextWrapping="Wrap" />
-                                <ui:ToggleSwitch
-                                    Grid.Column="1"
-                                    VerticalAlignment="Center"
-                                    IsChecked="{Binding TvWindow.AutoScale4K, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                            </Grid>
-                            <Grid Grid.Column="2">
-                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="1" />
                                     <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
-                                <TextBlock
-                                    Grid.Column="0"
-                                    Margin="0,0,8,0"
-                                    VerticalAlignment="Center"
-                                    Text="{DynamicResource Loc.Setting.TvShowSource}"
-                                    TextWrapping="Wrap" />
-                                <ui:ToggleSwitch
+                                <StackPanel Grid.Column="0" Margin="0,0,10,0">
+                                    <TextBlock
+                                        x:Name="TvPreviewSplitLeftHeader"
+                                        FontSize="10.5"
+                                        FontWeight="SemiBold" />
+                                    <TextBlock
+                                        x:Name="TvPreviewSplitLeftHistory"
+                                        Margin="0,2,0,0"
+                                        Opacity="0.68"
+                                        Text="{DynamicResource Loc.Tv.PreviewHistory}"
+                                        TextTrimming="CharacterEllipsis" />
+                                    <Border
+                                        x:Name="TvPreviewSplitLeftDeck"
+                                        Margin="0,5,0,0"
+                                        Padding="8,6"
+                                        BorderThickness="1.5"
+                                        CornerRadius="6">
+                                        <TextBlock
+                                            x:Name="TvPreviewSplitLeftActive"
+                                            MaxHeight="38"
+                                            FontWeight="Bold"
+                                            Text="{DynamicResource Loc.Tv.PreviewSource}"
+                                            TextTrimming="CharacterEllipsis"
+                                            TextWrapping="Wrap" />
+                                    </Border>
+                                </StackPanel>
+                                <Border
+                                    x:Name="TvPreviewSplitDivider"
                                     Grid.Column="1"
-                                    VerticalAlignment="Center"
-                                    IsChecked="{Binding TvWindow.ShowSourceText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                    Opacity="0.4" />
+                                <StackPanel Grid.Column="2" Margin="10,0,0,0">
+                                    <TextBlock
+                                        x:Name="TvPreviewSplitRightHeader"
+                                        Margin="0,0,76,0"
+                                        FontSize="10.5"
+                                        FontWeight="SemiBold" />
+                                    <TextBlock
+                                        x:Name="TvPreviewSplitRightHistory"
+                                        Margin="0,2,0,0"
+                                        Opacity="0.68"
+                                        Text="{DynamicResource Loc.Tv.PreviewHistory}"
+                                        TextTrimming="CharacterEllipsis" />
+                                    <Border
+                                        x:Name="TvPreviewSplitRightDeck"
+                                        Margin="0,5,0,0"
+                                        Padding="8,6"
+                                        BorderThickness="1.5"
+                                        CornerRadius="6">
+                                        <TextBlock
+                                            x:Name="TvPreviewSplitRightActive"
+                                            MaxHeight="38"
+                                            FontWeight="Bold"
+                                            Text="{DynamicResource Loc.Tv.PreviewActive}"
+                                            TextTrimming="CharacterEllipsis"
+                                            TextWrapping="Wrap" />
+                                    </Border>
+                                </StackPanel>
                             </Grid>
+
+                            <Border
+                                Padding="7,2"
+                                HorizontalAlignment="Right"
+                                VerticalAlignment="Top"
+                                Background="#66000000"
+                                BorderBrush="#38FFFFFF"
+                                BorderThickness="1"
+                                CornerRadius="8">
+                                <TextBlock
+                                    x:Name="TvPreviewMetaText"
+                                    FontSize="10.5"
+                                    Foreground="#E5E7EB" />
+                            </Border>
                         </Grid>
                     </Border>
 
-                    <Border
-                        x:Name="TvTwoWayLayoutRow"
-                        Margin="0,10,0,0"
-                        Padding="0,8,0,0"
-                        BorderBrush="{DynamicResource App.DividerBrush}"
-                        BorderThickness="0,1,0,0"
-                        Visibility="Collapsed">
-                        <Grid>
+                    <Grid x:Name="TvThemeFontGrid" Margin="0,12,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="14" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <TextBlock
+                            x:Name="TvThemeLabel"
+                            Grid.Row="0"
+                            Grid.Column="0"
+                            Margin="0,0,0,5"
+                            FontSize="12"
+                            Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                            Text="{DynamicResource Loc.Setting.TvTheme}" />
+                        <ComboBox
+                            x:Name="TvThemeBox"
+                            Grid.Row="1"
+                            Grid.Column="0"
+                            HorizontalAlignment="Stretch"
+                            AutomationProperties.LabeledBy="{Binding ElementName=TvThemeLabel}"
+                            SelectionChanged="TvThemeBox_SelectionChanged">
+                            <ComboBoxItem Content="{DynamicResource Loc.Tv.ThemePureBlack}" Tag="0" />
+                            <ComboBoxItem Content="{DynamicResource Loc.Tv.ThemeDeepNavy}" Tag="1" />
+                            <ComboBoxItem Content="{DynamicResource Loc.Tv.ThemeHighContrastGold}" Tag="2" />
+                        </ComboBox>
+                        <Grid x:Name="TvFontHeaderRow" Grid.Row="0" Grid.Column="2" Margin="0,0,0,5">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
                             <TextBlock
                                 Grid.Column="0"
-                                Margin="0,0,10,0"
+                                Margin="0,0,6,0"
+                                FontSize="12"
+                                Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                Text="{DynamicResource Loc.Setting.TvFontSize}"
+                                TextTrimming="CharacterEllipsis" />
+                            <TextBlock
+                                Grid.Column="1"
+                                FontSize="12"
+                                FontWeight="SemiBold"
+                                Text="{Binding TvWindow.FontSize, StringFormat={}{0} pt}" />
+                        </Grid>
+                        <Grid x:Name="TvFontControlsRow" Grid.Row="1" Grid.Column="2">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <ui:Button
+                                x:Name="TvFontDecreaseButton"
+                                Grid.Column="0"
+                                MinHeight="36"
+                                Margin="0,0,8,0"
+                                Padding="9,0"
+                                VerticalAlignment="Stretch"
+                                AutomationProperties.Name="{DynamicResource Loc.Tv.FontDecrease}"
+                                Click="TvFontDecrease_Click"
+                                Icon="{ui:SymbolIcon Subtract16}"
+                                ToolTip="{DynamicResource Loc.Tv.FontDecrease}" />
+                            <Slider
+                                x:Name="TvFontSlider"
+                                Grid.Column="1"
+                                VerticalAlignment="Center"
+                                AutomationProperties.Name="{DynamicResource Loc.Setting.TvFontSize}"
+                                IsSnapToTickEnabled="True"
+                                Maximum="140"
+                                Minimum="32"
+                                TickFrequency="4"
+                                Value="{Binding TvWindow.FontSize, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                            <ui:Button
+                                x:Name="TvFontIncreaseButton"
+                                Grid.Column="2"
+                                MinHeight="36"
+                                Margin="8,0,0,0"
+                                Padding="9,0"
+                                VerticalAlignment="Stretch"
+                                AutomationProperties.Name="{DynamicResource Loc.Tv.FontIncrease}"
+                                Click="TvFontIncrease_Click"
+                                Icon="{ui:SymbolIcon Add16}"
+                                ToolTip="{DynamicResource Loc.Tv.FontIncrease}" />
+                        </Grid>
+                        <TextBlock
+                            x:Name="TvFontHintText"
+                            Grid.Row="2"
+                            Grid.Column="2"
+                            Margin="0,4,0,0"
+                            FontSize="11.5"
+                            Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                            Text="{DynamicResource Loc.Setting.TvFontSizeHint}"
+                            TextWrapping="Wrap" />
+                    </Grid>
+
+                    <Border
+                        Margin="0,12,0,0"
+                        Padding="0,10,0,0"
+                        BorderBrush="{DynamicResource App.DividerBrush}"
+                        BorderThickness="0,1,0,0">
+                        <Grid
+                            Background="Transparent"
+                            Cursor="Hand"
+                            MouseLeftButtonUp="ToggleRow_MouseLeftButtonUp">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" Margin="0,0,12,0" VerticalAlignment="Center">
+                                <TextBlock
+                                    Text="{DynamicResource Loc.Setting.TvAutoScale4K}"
+                                    TextWrapping="Wrap" />
+                                <TextBlock
+                                    Margin="0,2,0,0"
+                                    FontSize="11.5"
+                                    Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                    Text="{DynamicResource Loc.Setting.TvAutoScale4KDesc}"
+                                    TextWrapping="Wrap" />
+                            </StackPanel>
+                            <ui:ToggleSwitch
+                                Grid.Column="1"
+                                VerticalAlignment="Center"
+                                AutomationProperties.Name="{DynamicResource Loc.Setting.TvAutoScale4K}"
+                                IsChecked="{Binding TvWindow.AutoScale4K, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                        </Grid>
+                    </Border>
+
+                    <Border
+                        Margin="0,10,0,0"
+                        Padding="0,10,0,0"
+                        BorderBrush="{DynamicResource App.DividerBrush}"
+                        BorderThickness="0,1,0,0">
+                        <Grid
+                            Background="Transparent"
+                            Cursor="Hand"
+                            MouseLeftButtonUp="ToggleRow_MouseLeftButtonUp">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock
+                                Grid.Column="0"
+                                Margin="0,0,12,0"
+                                VerticalAlignment="Center"
+                                Text="{DynamicResource Loc.Setting.TvShowSource}"
+                                TextWrapping="Wrap" />
+                            <ui:ToggleSwitch
+                                Grid.Column="1"
+                                VerticalAlignment="Center"
+                                AutomationProperties.Name="{DynamicResource Loc.Setting.TvShowSource}"
+                                IsChecked="{Binding TvWindow.ShowSourceText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                        </Grid>
+                    </Border>
+
+                    <Border
+                        x:Name="TvTwoWayLayoutRow"
+                        Margin="0,10,0,0"
+                        Padding="0,10,0,0"
+                        BorderBrush="{DynamicResource App.DividerBrush}"
+                        BorderThickness="0,1,0,0"
+                        Visibility="Collapsed">
+                        <Grid x:Name="TvTwoWayLayoutGrid">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <TextBlock
+                                x:Name="TvTwoWayLayoutLabel"
+                                Grid.Row="0"
+                                Grid.Column="0"
+                                Margin="0,0,12,0"
                                 VerticalAlignment="Center"
                                 Text="{DynamicResource Loc.TwoWay.TvLayout}"
                                 TextWrapping="Wrap" />
                             <ComboBox
                                 x:Name="TvTwoWayLayoutBox"
+                                Grid.Row="0"
                                 Grid.Column="1"
                                 MinWidth="170"
+                                AutomationProperties.LabeledBy="{Binding ElementName=TvTwoWayLayoutLabel}"
                                 SelectionChanged="TvTwoWayLayoutBox_SelectionChanged">
                                 <ComboBoxItem Content="{DynamicResource Loc.TwoWay.TvUnified}" Tag="0" />
                                 <ComboBoxItem Content="{DynamicResource Loc.TwoWay.TvSplit5050}" Tag="1" />
@@ -379,93 +782,187 @@
             </ui:Card>
 
             <!-- Appearance & App Card (Set-and-Forget UI Preferences) -->
-            <ui:Card Margin="0,0,0,10" Padding="14,10">
+            <ui:Card Margin="0,0,0,12" Padding="16,14">
                 <StackPanel>
-                    <TextBlock
-                        Margin="0,0,0,8"
-                        FontSize="12.5"
-                        FontWeight="SemiBold"
-                        Opacity="0.78"
-                        Text="{DynamicResource Loc.Setting.SectionAppearance}" />
+                    <StackPanel Margin="0,0,0,12" Orientation="Horizontal">
+                        <ui:SymbolIcon
+                            Margin="0,0,8,0"
+                            VerticalAlignment="Center"
+                            FontSize="16"
+                            Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                            Symbol="Color20" />
+                        <TextBlock
+                            VerticalAlignment="Center"
+                            FontSize="14"
+                            FontWeight="SemiBold"
+                            Text="{DynamicResource Loc.Setting.SectionAppearance}" />
+                    </StackPanel>
 
-                    <Grid>
+                    <Grid x:Name="AppearanceGrid">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="12" />
+                            <ColumnDefinition Width="14" />
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
-                        <StackPanel Grid.Column="0">
-                            <TextBlock
-                                Margin="0,0,0,4"
-                                FontSize="12"
-                                Opacity="0.72"
-                                Text="{DynamicResource Loc.Setting.Language}" />
-                            <ComboBox
-                                x:Name="UILangBox"
-                                HorizontalAlignment="Stretch"
-                                DisplayMemberPath="Value"
-                                SelectedValue="{Binding UILanguage, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                SelectedValuePath="Key" />
-                        </StackPanel>
-                        <StackPanel Grid.Column="2">
-                            <TextBlock
-                                Margin="0,0,0,4"
-                                FontSize="12"
-                                Opacity="0.72"
-                                Text="{DynamicResource Loc.Setting.AppTheme}" />
-                            <ComboBox
-                                x:Name="AppThemeBox"
-                                HorizontalAlignment="Stretch"
-                                SelectionChanged="AppThemeBox_SelectionChanged">
-                                <ComboBoxItem Content="{DynamicResource Loc.Setting.ThemeSystem}" Tag="0" />
-                                <ComboBoxItem Content="{DynamicResource Loc.Setting.ThemeLight}" Tag="1" />
-                                <ComboBoxItem Content="{DynamicResource Loc.Setting.ThemeDark}" Tag="2" />
-                            </ComboBox>
-                        </StackPanel>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <TextBlock
+                            x:Name="UILangLabel"
+                            Grid.Row="0"
+                            Grid.Column="0"
+                            Margin="0,0,0,5"
+                            FontSize="12"
+                            Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                            Text="{DynamicResource Loc.Setting.Language}" />
+                        <ComboBox
+                            x:Name="UILangBox"
+                            Grid.Row="1"
+                            Grid.Column="0"
+                            HorizontalAlignment="Stretch"
+                            AutomationProperties.LabeledBy="{Binding ElementName=UILangLabel}"
+                            DisplayMemberPath="Value"
+                            SelectedValue="{Binding UILanguage, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                            SelectedValuePath="Key" />
+                        <TextBlock
+                            x:Name="AppThemeLabel"
+                            Grid.Row="0"
+                            Grid.Column="2"
+                            Margin="0,0,0,5"
+                            FontSize="12"
+                            Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                            Text="{DynamicResource Loc.Setting.AppTheme}" />
+                        <ComboBox
+                            x:Name="AppThemeBox"
+                            Grid.Row="1"
+                            Grid.Column="2"
+                            HorizontalAlignment="Stretch"
+                            AutomationProperties.LabeledBy="{Binding ElementName=AppThemeLabel}"
+                            SelectionChanged="AppThemeBox_SelectionChanged">
+                            <ComboBoxItem Content="{DynamicResource Loc.Setting.ThemeSystem}" Tag="0" />
+                            <ComboBoxItem Content="{DynamicResource Loc.Setting.ThemeLight}" Tag="1" />
+                            <ComboBoxItem Content="{DynamicResource Loc.Setting.ThemeDark}" Tag="2" />
+                        </ComboBox>
                     </Grid>
 
                     <Border
-                        Margin="0,10,0,0"
-                        Padding="0,8,0,0"
+                        Margin="0,14,0,0"
+                        Padding="0,10,0,0"
                         BorderBrush="{DynamicResource App.DividerBrush}"
                         BorderThickness="0,1,0,0">
-                        <Grid>
+                        <Grid x:Name="DisplayProfileRowGrid">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <StackPanel Grid.Row="0" Grid.Column="0" Margin="0,0,12,0" VerticalAlignment="Center">
+                                <TextBlock x:Name="DisplayProfileLabel" Text="{DynamicResource Loc.Setting.DisplayProfile}" TextWrapping="Wrap" />
+                                <TextBlock
+                                    Margin="0,2,0,0"
+                                    FontSize="12"
+                                    Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                    Text="{DynamicResource Loc.Setting.DisplayProfileDesc}"
+                                    TextWrapping="Wrap" />
+                            </StackPanel>
+                            <ComboBox
+                                x:Name="DisplayProfileBox"
+                                Grid.Row="0"
+                                Grid.Column="1"
+                                MinWidth="200"
+                                VerticalAlignment="Center"
+                                AutomationProperties.LabeledBy="{Binding ElementName=DisplayProfileLabel}"
+                                SelectionChanged="DisplayProfileBox_SelectionChanged">
+                                <ComboBoxItem Content="{DynamicResource Loc.Display.Desktop}" Tag="0" />
+                                <ComboBoxItem Content="{DynamicResource Loc.Display.InteractiveTv}" Tag="1" />
+                            </ComboBox>
+                        </Grid>
+                    </Border>
+
+                    <Border
+                        Margin="0,10,0,0"
+                        Padding="0,10,0,0"
+                        BorderBrush="{DynamicResource App.DividerBrush}"
+                        BorderThickness="0,1,0,0">
+                        <Grid
+                            Background="Transparent"
+                            Cursor="Hand"
+                            MouseLeftButtonUp="ToggleRow_MouseLeftButtonUp">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
                             <TextBlock
                                 Grid.Column="0"
-                                Margin="0,0,10,0"
+                                Margin="0,0,12,0"
                                 VerticalAlignment="Center"
                                 Text="{DynamicResource Loc.Setting.UseSystemAccent}"
                                 TextWrapping="Wrap" />
                             <ui:ToggleSwitch
                                 Grid.Column="1"
                                 VerticalAlignment="Center"
+                                AutomationProperties.Name="{DynamicResource Loc.Setting.UseSystemAccent}"
                                 IsChecked="{Binding UseSystemAccent, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                         </Grid>
                     </Border>
                 </StackPanel>
             </ui:Card>
 
-            <!-- Power User Toggle Switch -->
-            <ui:CardControl Margin="0,0,0,10">
-                <ui:CardControl.Header>
-                    <StackPanel>
-                        <TextBlock FontWeight="SemiBold" Text="{DynamicResource Loc.Setting.PowerUserMode}" />
+            <!-- Power User Toggle Switch (Matches ui:Card padding & left-edge alignment) -->
+            <ui:Card Margin="0,0,0,12" Padding="16,14">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <ui:SymbolIcon
+                        Grid.Column="0"
+                        Margin="0,2,8,0"
+                        VerticalAlignment="Top"
+                        FontSize="16"
+                        Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                        Symbol="Wrench20" />
+                    <StackPanel Grid.Column="1" Margin="0,0,14,0" VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock
+                                VerticalAlignment="Center"
+                                FontSize="14"
+                                FontWeight="SemiBold"
+                                Text="{DynamicResource Loc.Setting.PowerUserMode}" />
+                            <ui:SymbolIcon
+                                x:Name="PowerUserLockIcon"
+                                Margin="6,0,0,0"
+                                VerticalAlignment="Center"
+                                AutomationProperties.Name="{DynamicResource Loc.Pin.LockedTip}"
+                                FontSize="13"
+                                Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                Symbol="LockClosed16"
+                                ToolTip="{DynamicResource Loc.Pin.LockedTip}"
+                                Visibility="Collapsed" />
+                        </StackPanel>
                         <TextBlock
+                            Margin="0,2,0,0"
                             FontSize="12"
-                            Opacity="0.68"
+                            Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                             Text="{DynamicResource Loc.Setting.PowerUserDesc}"
                             TextWrapping="Wrap" />
                     </StackPanel>
-                </ui:CardControl.Header>
-                <ui:ToggleSwitch
-                    x:Name="PowerUserSwitch"
-                    Checked="PowerUserSwitch_Checked"
-                    Unchecked="PowerUserSwitch_Unchecked" />
-            </ui:CardControl>
+                    <ui:ToggleSwitch
+                        x:Name="PowerUserSwitch"
+                        Grid.Column="2"
+                        VerticalAlignment="Center"
+                        AutomationProperties.Name="{DynamicResource Loc.Setting.PowerUserMode}"
+                        Checked="PowerUserSwitch_Checked"
+                        Unchecked="PowerUserSwitch_Unchecked" />
+                </Grid>
+            </ui:Card>
 
             <!-- Power User Section (3 Compact Grouped Cards) -->
             <StackPanel x:Name="PowerUserSection" Orientation="Vertical">
@@ -481,12 +978,27 @@
                 </StackPanel.Style>
 
                 <!-- Group 1: Translation Engine & Interval -->
-                <ui:Card Margin="0,0,0,10" Padding="14,10">
+                <ui:Card Margin="0,0,0,12" Padding="16,14">
                     <StackPanel>
+                        <StackPanel Margin="0,0,0,12" Orientation="Horizontal">
+                            <ui:SymbolIcon
+                                Margin="0,0,8,0"
+                                VerticalAlignment="Center"
+                                FontSize="16"
+                                Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                Symbol="Globe20" />
+                            <TextBlock
+                                VerticalAlignment="Center"
+                                FontSize="14"
+                                FontWeight="SemiBold"
+                                Text="{DynamicResource Loc.Power.SectionApi}" />
+                        </StackPanel>
+
                         <TextBlock
-                            Margin="0,0,0,4"
+                            x:Name="TranslateAPILabel"
+                            Margin="0,0,0,5"
                             FontSize="12"
-                            Opacity="0.72"
+                            Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                             Text="{DynamicResource Loc.Setting.TranslateAPI}" />
                         <Grid>
                             <Grid.ColumnDefinitions>
@@ -497,19 +1009,21 @@
                                 x:Name="TranslateAPIBox"
                                 Grid.Column="0"
                                 HorizontalAlignment="Stretch"
+                                AutomationProperties.LabeledBy="{Binding ElementName=TranslateAPILabel}"
                                 SelectedItem="{Binding ApiName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                 SelectionChanged="TranslateAPIBox_SelectionChanged" />
                             <ui:Button
                                 x:Name="APISettingButton"
                                 Grid.Column="1"
                                 Margin="6,0,0,0"
+                                VerticalAlignment="Stretch"
                                 Click="APISettingButton_click"
                                 Content="{DynamicResource Loc.Setting.ApiConfig}" />
                         </Grid>
 
                         <Border
-                            Margin="0,10,0,0"
-                            Padding="0,8,0,0"
+                            Margin="0,12,0,0"
+                            Padding="0,10,0,0"
                             BorderBrush="{DynamicResource App.DividerBrush}"
                             BorderThickness="0,1,0,0">
                             <StackPanel>
@@ -522,7 +1036,7 @@
                                         Grid.Column="0"
                                         Margin="0,0,6,0"
                                         FontSize="12"
-                                        Opacity="0.72"
+                                        Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                         Text="{DynamicResource Loc.Setting.ApiInterval}" />
                                     <TextBlock
                                         Grid.Column="1"
@@ -531,30 +1045,45 @@
                                         Text="{Binding MaxSyncInterval}" />
                                 </Grid>
                                 <Slider
+                                    AutomationProperties.Name="{DynamicResource Loc.Setting.ApiInterval}"
                                     IsSnapToTickEnabled="True"
                                     Maximum="10"
                                     Minimum="0"
                                     TickFrequency="1"
                                     Value="{Binding MaxSyncInterval, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                <TextBlock
+                                    Margin="0,2,0,0"
+                                    FontSize="11.5"
+                                    Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                    Text="{DynamicResource Loc.Setting.ApiIntervalHint}"
+                                    TextWrapping="Wrap" />
                             </StackPanel>
                         </Border>
                     </StackPanel>
                 </ui:Card>
 
                 <!-- Group 2: Two-Way Engine, BYOK, Local Whisper & VAD (Power User ONLY) -->
-                <ui:Card x:Name="TwoWayPowerCard" Margin="0,0,0,10" Padding="14,10">
+                <ui:Card x:Name="TwoWayPowerCard" Margin="0,0,0,12" Padding="16,14">
                     <StackPanel>
-                        <TextBlock
-                            Margin="0,0,0,8"
-                            FontSize="12.5"
-                            FontWeight="SemiBold"
-                            Opacity="0.75"
-                            Text="{DynamicResource Loc.TwoWay.PowerSection}" />
+                        <StackPanel Margin="0,0,0,12" Orientation="Horizontal">
+                            <ui:SymbolIcon
+                                Margin="0,0,8,0"
+                                VerticalAlignment="Center"
+                                FontSize="16"
+                                Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                Symbol="Mic20" />
+                            <TextBlock
+                                VerticalAlignment="Center"
+                                FontSize="14"
+                                FontWeight="SemiBold"
+                                Text="{DynamicResource Loc.TwoWay.PowerSection}" />
+                        </StackPanel>
 
                         <TextBlock
-                            Margin="0,0,0,4"
+                            x:Name="TwoWayEngineLabel"
+                            Margin="0,0,0,5"
                             FontSize="12"
-                            Opacity="0.72"
+                            Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                             Text="{DynamicResource Loc.TwoWay.EngineProvider}" />
                         <Grid>
                             <Grid.ColumnDefinitions>
@@ -565,6 +1094,7 @@
                                 x:Name="TwoWayEngineBox"
                                 Grid.Column="0"
                                 HorizontalAlignment="Stretch"
+                                AutomationProperties.LabeledBy="{Binding ElementName=TwoWayEngineLabel}"
                                 SelectionChanged="TwoWayEngineBox_SelectionChanged">
                                 <ComboBoxItem Content="{DynamicResource Loc.TwoWay.EngineLocalWhisper}" Tag="0" />
                                 <ComboBoxItem Content="{DynamicResource Loc.TwoWay.EngineGemini}" Tag="1" />
@@ -574,40 +1104,50 @@
                                 x:Name="TestTwoWayEngineButton"
                                 Grid.Column="1"
                                 Margin="6,0,0,0"
+                                VerticalAlignment="Stretch"
                                 Click="TestTwoWayEngine_Click"
                                 Content="{DynamicResource Loc.TwoWay.TestEngine}"
                                 Icon="{ui:SymbolIcon PlugConnected20}" />
                         </Grid>
 
                         <!-- Local Whisper On-Demand Panel -->
-                        <StackPanel x:Name="LocalWhisperPanel" Margin="0,10,0,0">
-                            <Grid Margin="0,0,0,6">
+                        <StackPanel x:Name="LocalWhisperPanel" Margin="0,12,0,0">
+                            <Grid x:Name="WhisperStatusRowGrid" Margin="0,0,0,8">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
                                 <TextBlock
                                     x:Name="WhisperStatusText"
+                                    Grid.Row="0"
                                     Grid.Column="0"
+                                    Margin="0,0,10,0"
                                     VerticalAlignment="Center"
                                     FontSize="12"
-                                    Opacity="0.8"
+                                    Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                     TextWrapping="Wrap" />
-                                <ui:Button
-                                    x:Name="WhisperDownloadButton"
+                                <WrapPanel
+                                    x:Name="WhisperStatusActions"
+                                    Grid.Row="0"
                                     Grid.Column="1"
-                                    Margin="6,0,0,0"
-                                    Appearance="Primary"
-                                    Click="WhisperDownloadButton_Click"
-                                    Content="{DynamicResource Loc.TwoWay.DownloadWhisper}" />
-                                <ui:Button
-                                    x:Name="WhisperDeleteButton"
-                                    Grid.Column="2"
-                                    Margin="6,0,0,0"
-                                    Appearance="Secondary"
-                                    Click="WhisperDeleteButton_Click"
-                                    Content="{DynamicResource Loc.TwoWay.DeleteWhisper}" />
+                                    VerticalAlignment="Center"
+                                    Orientation="Horizontal">
+                                    <ui:Button
+                                        x:Name="WhisperDownloadButton"
+                                        Margin="0,0,6,0"
+                                        Appearance="Primary"
+                                        Click="WhisperDownloadButton_Click"
+                                        Content="{DynamicResource Loc.TwoWay.DownloadWhisper}" />
+                                    <ui:Button
+                                        x:Name="WhisperDeleteButton"
+                                        Appearance="Secondary"
+                                        Click="WhisperDeleteButton_Click"
+                                        Content="{DynamicResource Loc.TwoWay.DeleteWhisper}" />
+                                </WrapPanel>
                             </Grid>
 
                             <ProgressBar
@@ -618,10 +1158,11 @@
                                 Minimum="0"
                                 Visibility="Collapsed" />
 
-                            <TextBlock Margin="0,0,0,4" FontSize="12" Opacity="0.72" Text="{DynamicResource Loc.TwoWay.WhisperModel}" />
+                            <TextBlock x:Name="WhisperModelLabel" Margin="0,0,0,5" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Text="{DynamicResource Loc.TwoWay.WhisperModel}" />
                             <ComboBox
                                 x:Name="WhisperModelBox"
                                 HorizontalAlignment="Stretch"
+                                AutomationProperties.LabeledBy="{Binding ElementName=WhisperModelLabel}"
                                 IsEditable="True"
                                 Text="{Binding TwoWay.LocalWhisperModel, Mode=TwoWay, UpdateSourceTrigger=LostFocus}">
                                 <ComboBoxItem Content="ggml-small-q5_1.bin" />
@@ -629,18 +1170,66 @@
                                 <ComboBoxItem Content="ggml-large-v3-turbo-q5_0.bin" />
                             </ComboBox>
 
+                            <!-- Whisper Storage Folder co-located inside LocalWhisperPanel -->
+                            <Border
+                                Margin="0,10,0,0"
+                                Padding="0,10,0,2"
+                                BorderBrush="{DynamicResource App.DividerBrush}"
+                                BorderThickness="0,1,0,0">
+                                <Grid x:Name="WhisperDirRowGrid">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
+                                    <StackPanel Grid.Row="0" Grid.Column="0" Margin="0,0,10,0" VerticalAlignment="Center">
+                                        <TextBlock FontSize="12.5" Text="{DynamicResource Loc.TwoWay.WhisperDir}" TextWrapping="Wrap" />
+                                        <TextBlock
+                                            x:Name="WhisperPathText"
+                                            Margin="0,2,0,0"
+                                            FontSize="11.5"
+                                            Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                            TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+                                    <WrapPanel
+                                        x:Name="WhisperDirActions"
+                                        Grid.Row="0"
+                                        Grid.Column="1"
+                                        VerticalAlignment="Center"
+                                        Orientation="Horizontal">
+                                        <ui:Button
+                                            Margin="0,2,6,2"
+                                            Click="OpenWhisperDir_Click"
+                                            Content="{DynamicResource Loc.TwoWay.OpenFolder}" />
+                                        <ui:Button
+                                            x:Name="BrowseWhisperDirButton"
+                                            Margin="0,2,6,2"
+                                            Click="BrowseWhisperDir_Click"
+                                            Content="{DynamicResource Loc.Setting.Browse}" />
+                                        <ui:Button
+                                            x:Name="ResetWhisperDirButton"
+                                            Margin="0,2,0,2"
+                                            Click="ResetWhisperDir_Click"
+                                            Content="{DynamicResource Loc.Setting.ResetDefault}" />
+                                    </WrapPanel>
+                                </Grid>
+                            </Border>
+
                             <Expander
                                 Margin="0,8,0,0"
                                 Header="{DynamicResource Loc.TwoWay.AdvancedOptions}"
                                 IsExpanded="False">
                                 <StackPanel Margin="0,6,0,0">
-                                    <TextBlock Margin="0,0,0,4" FontSize="12" Opacity="0.72" Text="{DynamicResource Loc.TwoWay.WhisperServerUrl}" />
+                                    <TextBlock Margin="0,0,0,4" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Text="{DynamicResource Loc.TwoWay.WhisperServerUrl}" />
                                     <ui:TextBox Text="{Binding TwoWay.LocalWhisperServerUrl, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" />
 
-                                    <TextBlock Margin="0,8,0,4" FontSize="12" Opacity="0.72" Text="{DynamicResource Loc.TwoWay.WhisperModelBaseUrl}" />
+                                    <TextBlock Margin="0,8,0,4" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Text="{DynamicResource Loc.TwoWay.WhisperModelBaseUrl}" />
                                     <ui:TextBox Text="{Binding TwoWay.LocalWhisperModelBaseUrl, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" />
 
-                                    <Grid Margin="0,8,0,0">
+                                    <Grid x:Name="WhisperNumericGrid" Margin="0,8,0,0">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*" />
                                             <ColumnDefinition Width="10" />
@@ -648,31 +1237,42 @@
                                             <ColumnDefinition Width="10" />
                                             <ColumnDefinition Width="*" />
                                         </Grid.ColumnDefinitions>
-                                        <StackPanel Grid.Column="0">
-                                            <TextBlock Margin="0,0,0,4" FontSize="12" Opacity="0.72" Text="{DynamicResource Loc.TwoWay.WhisperPort}" />
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                        </Grid.RowDefinitions>
+                                        <StackPanel x:Name="WhisperPortPanel" Grid.Row="0" Grid.Column="0">
+                                            <TextBlock Margin="0,0,0,4" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Text="{DynamicResource Loc.TwoWay.WhisperPort}" />
                                             <ui:NumberBox
+                                                AutomationProperties.Name="{DynamicResource Loc.TwoWay.WhisperPort}"
                                                 ClearButtonEnabled="False"
                                                 Maximum="65535"
                                                 Minimum="0"
                                                 SmallChange="1"
+                                                SpinButtonPlacementMode="Inline"
                                                 Value="{Binding TwoWay.LocalWhisperPort, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                                         </StackPanel>
-                                        <StackPanel Grid.Column="2">
-                                            <TextBlock Margin="0,0,0,4" FontSize="12" Opacity="0.72" Text="{DynamicResource Loc.TwoWay.WhisperThreads}" />
+                                        <StackPanel x:Name="WhisperThreadsPanel" Grid.Row="0" Grid.Column="2">
+                                            <TextBlock Margin="0,0,0,4" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Text="{DynamicResource Loc.TwoWay.WhisperThreads}" />
                                             <ui:NumberBox
+                                                AutomationProperties.Name="{DynamicResource Loc.TwoWay.WhisperThreads}"
                                                 ClearButtonEnabled="False"
                                                 Maximum="32"
                                                 Minimum="0"
                                                 SmallChange="1"
+                                                SpinButtonPlacementMode="Inline"
                                                 Value="{Binding TwoWay.LocalWhisperThreads, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                                         </StackPanel>
-                                        <StackPanel Grid.Column="4">
-                                            <TextBlock Margin="0,0,0,4" FontSize="12" Opacity="0.72" Text="{DynamicResource Loc.TwoWay.WhisperStartupTimeout}" />
+                                        <StackPanel x:Name="WhisperTimeoutPanel" Grid.Row="0" Grid.Column="4">
+                                            <TextBlock Margin="0,0,0,4" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Text="{DynamicResource Loc.TwoWay.WhisperStartupTimeout}" />
                                             <ui:NumberBox
+                                                AutomationProperties.Name="{DynamicResource Loc.TwoWay.WhisperStartupTimeout}"
                                                 ClearButtonEnabled="False"
                                                 Maximum="600"
                                                 Minimum="10"
                                                 SmallChange="5"
+                                                SpinButtonPlacementMode="Inline"
                                                 Value="{Binding TwoWay.LocalWhisperStartupTimeoutSeconds, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                                         </StackPanel>
                                     </Grid>
@@ -682,7 +1282,7 @@
                                             <ColumnDefinition Width="*" />
                                             <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
-                                        <TextBlock Grid.Column="0" VerticalAlignment="Center" FontSize="12" Opacity="0.72" Text="{DynamicResource Loc.TwoWay.Prompt}" />
+                                        <TextBlock Grid.Column="0" VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Text="{DynamicResource Loc.TwoWay.Prompt}" />
                                         <ui:Button
                                             Grid.Column="1"
                                             Padding="8,2"
@@ -694,19 +1294,26 @@
                                     <ui:TextBox
                                         MaxHeight="84"
                                         AcceptsReturn="True"
+                                        AutomationProperties.Name="{DynamicResource Loc.TwoWay.Prompt}"
                                         Text="{Binding TwoWay.BidirectionalPrompt, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
                                         TextWrapping="Wrap"
                                         VerticalScrollBarVisibility="Auto" />
+                                    <TextBlock
+                                        Margin="0,4,0,0"
+                                        FontSize="11.5"
+                                        Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                        Text="{DynamicResource Loc.TwoWay.SharedPromptHint}"
+                                        TextWrapping="Wrap" />
                                 </StackPanel>
                             </Expander>
                         </StackPanel>
 
                         <!-- Gemini Multimodal Audio Panel -->
                         <StackPanel x:Name="GeminiPanel" Margin="0,10,0,0" Visibility="Collapsed">
-                            <TextBlock Margin="0,0,0,4" FontSize="12" Opacity="0.72" Text="{DynamicResource Loc.TwoWay.ApiKey}" />
-                            <ui:PasswordBox x:Name="GeminiApiKeyBox" PasswordChanged="GeminiApiKeyBox_PasswordChanged" />
+                            <TextBlock Margin="0,0,0,4" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Text="{DynamicResource Loc.TwoWay.ApiKey}" />
+                            <ui:PasswordBox x:Name="GeminiApiKeyBox" AutomationProperties.Name="{DynamicResource Loc.TwoWay.ApiKey}" PasswordChanged="GeminiApiKeyBox_PasswordChanged" />
 
-                            <TextBlock Margin="0,8,0,4" FontSize="12" Opacity="0.72" Text="{DynamicResource Loc.TwoWay.ModelId}" />
+                            <TextBlock Margin="0,8,0,4" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Text="{DynamicResource Loc.TwoWay.ModelId}" />
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
@@ -722,6 +1329,7 @@
                                     x:Name="FetchGeminiModelsButton"
                                     Grid.Column="1"
                                     Margin="6,0,0,0"
+                                    VerticalAlignment="Stretch"
                                     Click="FetchGeminiModels_Click"
                                     Content="{DynamicResource Loc.TwoWay.FetchModels}"
                                     Icon="{ui:SymbolIcon ArrowClockwise16}" />
@@ -729,10 +1337,10 @@
 
                             <Expander
                                 Margin="0,8,0,0"
-                                Header="{DynamicResource Loc.TwoWay.AdvancedOptions}"
+                                Header="{DynamicResource Loc.TwoWay.AdvancedOptionsCloud}"
                                 IsExpanded="False">
                                 <StackPanel Margin="0,6,0,0">
-                                    <TextBlock Margin="0,0,0,4" FontSize="12" Opacity="0.72" Text="{DynamicResource Loc.TwoWay.ApiBaseUrl}" />
+                                    <TextBlock Margin="0,0,0,4" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Text="{DynamicResource Loc.TwoWay.ApiBaseUrl}" />
                                     <ui:TextBox Text="{Binding TwoWay.GeminiApiBaseUrl, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" />
 
                                     <Grid Margin="0,8,0,4">
@@ -740,7 +1348,7 @@
                                             <ColumnDefinition Width="*" />
                                             <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
-                                        <TextBlock Grid.Column="0" VerticalAlignment="Center" FontSize="12" Opacity="0.72" Text="{DynamicResource Loc.TwoWay.Prompt}" />
+                                        <TextBlock Grid.Column="0" VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Text="{DynamicResource Loc.TwoWay.Prompt}" />
                                         <ui:Button
                                             Grid.Column="1"
                                             Padding="8,2"
@@ -766,7 +1374,7 @@
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
-                                <TextBlock Grid.Column="0" VerticalAlignment="Center" FontSize="12" Opacity="0.72" Text="{DynamicResource Loc.TwoWay.ApiKey}" />
+                                <TextBlock Grid.Column="0" VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Text="{DynamicResource Loc.TwoWay.ApiKey}" />
                                 <StackPanel Grid.Column="1" Orientation="Horizontal">
                                     <ui:Button
                                         Margin="0,0,4,0"
@@ -783,9 +1391,9 @@
                                         FontSize="11" />
                                 </StackPanel>
                             </Grid>
-                            <ui:PasswordBox x:Name="SttApiKeyBox" PasswordChanged="SttApiKeyBox_PasswordChanged" />
+                            <ui:PasswordBox x:Name="SttApiKeyBox" AutomationProperties.Name="{DynamicResource Loc.TwoWay.ApiKey}" PasswordChanged="SttApiKeyBox_PasswordChanged" />
 
-                            <TextBlock Margin="0,8,0,4" FontSize="12" Opacity="0.72" Text="{DynamicResource Loc.TwoWay.ModelId}" />
+                            <TextBlock Margin="0,8,0,4" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Text="{DynamicResource Loc.TwoWay.ModelId}" />
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
@@ -801,6 +1409,7 @@
                                     x:Name="FetchSttModelsButton"
                                     Grid.Column="1"
                                     Margin="6,0,0,0"
+                                    VerticalAlignment="Stretch"
                                     Click="FetchSttModels_Click"
                                     Content="{DynamicResource Loc.TwoWay.FetchModels}"
                                     Icon="{ui:SymbolIcon ArrowClockwise16}" />
@@ -808,13 +1417,13 @@
 
                             <Expander
                                 Margin="0,8,0,0"
-                                Header="{DynamicResource Loc.TwoWay.AdvancedOptions}"
+                                Header="{DynamicResource Loc.TwoWay.AdvancedOptionsCloud}"
                                 IsExpanded="False">
                                 <StackPanel Margin="0,6,0,0">
-                                    <TextBlock Margin="0,0,0,4" FontSize="12" Opacity="0.72" Text="{DynamicResource Loc.TwoWay.SttApiUrl}" />
+                                    <TextBlock Margin="0,0,0,4" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Text="{DynamicResource Loc.TwoWay.SttApiUrl}" />
                                     <ui:TextBox Text="{Binding TwoWay.SttApiUrl, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" />
 
-                                    <TextBlock Margin="0,8,0,4" FontSize="12" Opacity="0.72" Text="{DynamicResource Loc.TwoWay.SttModelsUrl}" />
+                                    <TextBlock Margin="0,8,0,4" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Text="{DynamicResource Loc.TwoWay.SttModelsUrl}" />
                                     <ui:TextBox Text="{Binding TwoWay.SttModelsUrl, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" />
 
                                     <Grid Margin="0,8,0,4">
@@ -822,7 +1431,7 @@
                                             <ColumnDefinition Width="*" />
                                             <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
-                                        <TextBlock Grid.Column="0" VerticalAlignment="Center" FontSize="12" Opacity="0.72" Text="{DynamicResource Loc.TwoWay.Prompt}" />
+                                        <TextBlock Grid.Column="0" VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Text="{DynamicResource Loc.TwoWay.Prompt}" />
                                         <ui:Button
                                             Grid.Column="1"
                                             Padding="8,2"
@@ -834,9 +1443,16 @@
                                     <ui:TextBox
                                         MaxHeight="84"
                                         AcceptsReturn="True"
+                                        AutomationProperties.Name="{DynamicResource Loc.TwoWay.Prompt}"
                                         Text="{Binding TwoWay.BidirectionalPrompt, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
                                         TextWrapping="Wrap"
                                         VerticalScrollBarVisibility="Auto" />
+                                    <TextBlock
+                                        Margin="0,4,0,0"
+                                        FontSize="11.5"
+                                        Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                        Text="{DynamicResource Loc.TwoWay.SharedPromptHint}"
+                                        TextWrapping="Wrap" />
                                 </StackPanel>
                             </Expander>
                         </StackPanel>
@@ -847,7 +1463,7 @@
                             Header="{DynamicResource Loc.TwoWay.AudioAndVad}"
                             IsExpanded="False">
                             <StackPanel Margin="0,6,0,0">
-                                <TextBlock Margin="0,0,0,4" FontSize="12" Opacity="0.72" Text="{DynamicResource Loc.TwoWay.LoopbackDevice}" />
+                                <TextBlock x:Name="TwoWayLoopbackLabel" Margin="0,0,0,4" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Text="{DynamicResource Loc.TwoWay.LoopbackDevice}" />
                                 <Grid Margin="0,0,0,10">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*" />
@@ -857,17 +1473,21 @@
                                         x:Name="TwoWayLoopbackBox"
                                         Grid.Column="0"
                                         HorizontalAlignment="Stretch"
+                                        AutomationProperties.LabeledBy="{Binding ElementName=TwoWayLoopbackLabel}"
                                         DisplayMemberPath="Label"
                                         SelectionChanged="TwoWayLoopbackBox_SelectionChanged" />
                                     <ui:Button
                                         Grid.Column="1"
                                         Margin="6,0,0,0"
+                                        Padding="9,0"
+                                        VerticalAlignment="Stretch"
+                                        AutomationProperties.Name="{DynamicResource Loc.History.Refresh}"
                                         Click="RefreshAudioDevices_Click"
                                         Icon="{ui:SymbolIcon ArrowClockwise16}"
                                         ToolTip="{DynamicResource Loc.History.Refresh}" />
                                 </Grid>
 
-                                <Grid>
+                                <Grid x:Name="VadNumericGrid">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="12" />
@@ -877,65 +1497,80 @@
                                         <RowDefinition Height="Auto" />
                                         <RowDefinition Height="Auto" />
                                         <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
                                     </Grid.RowDefinitions>
 
-                                    <StackPanel Grid.Row="0" Grid.Column="0" Margin="0,0,0,8">
-                                        <TextBlock Margin="0,0,0,4" FontSize="12" Opacity="0.72" Text="{DynamicResource Loc.TwoWay.VadSensitivity}" />
+                                    <StackPanel x:Name="VadSensPanel" Grid.Row="0" Grid.Column="0" Margin="0,0,0,8">
+                                        <TextBlock Margin="0,0,0,4" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Text="{DynamicResource Loc.TwoWay.VadSensitivity}" />
                                         <ui:NumberBox
+                                            AutomationProperties.Name="{DynamicResource Loc.TwoWay.VadSensitivity}"
                                             ClearButtonEnabled="False"
                                             Maximum="0.5"
                                             Minimum="0.001"
                                             SmallChange="0.005"
+                                            SpinButtonPlacementMode="Inline"
                                             Value="{Binding TwoWay.VadSensitivity, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                                     </StackPanel>
 
-                                    <StackPanel Grid.Row="0" Grid.Column="2" Margin="0,0,0,8">
-                                        <TextBlock Margin="0,0,0,4" FontSize="12" Opacity="0.72" Text="{DynamicResource Loc.TwoWay.SilencePauseMs}" />
+                                    <StackPanel x:Name="VadSilencePanel" Grid.Row="0" Grid.Column="2" Margin="0,0,0,8">
+                                        <TextBlock Margin="0,0,0,4" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Text="{DynamicResource Loc.TwoWay.SilencePauseMs}" />
                                         <ui:NumberBox
+                                            AutomationProperties.Name="{DynamicResource Loc.TwoWay.SilencePauseMs}"
                                             ClearButtonEnabled="False"
                                             Maximum="3000"
                                             Minimum="200"
                                             SmallChange="50"
+                                            SpinButtonPlacementMode="Inline"
                                             Value="{Binding TwoWay.SilencePauseMs, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                                     </StackPanel>
 
-                                    <StackPanel Grid.Row="1" Grid.Column="0" Margin="0,0,0,8">
-                                        <TextBlock Margin="0,0,0,4" FontSize="12" Opacity="0.72" Text="{DynamicResource Loc.TwoWay.MinUtteranceMs}" />
+                                    <StackPanel x:Name="VadMinPanel" Grid.Row="1" Grid.Column="0" Margin="0,0,0,8">
+                                        <TextBlock Margin="0,0,0,4" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Text="{DynamicResource Loc.TwoWay.MinUtteranceMs}" />
                                         <ui:NumberBox
+                                            AutomationProperties.Name="{DynamicResource Loc.TwoWay.MinUtteranceMs}"
                                             ClearButtonEnabled="False"
                                             Maximum="2000"
                                             Minimum="100"
                                             SmallChange="50"
+                                            SpinButtonPlacementMode="Inline"
                                             Value="{Binding TwoWay.MinUtteranceMs, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                                     </StackPanel>
 
-                                    <StackPanel Grid.Row="1" Grid.Column="2" Margin="0,0,0,8">
-                                        <TextBlock Margin="0,0,0,4" FontSize="12" Opacity="0.72" Text="{DynamicResource Loc.TwoWay.PreRollMs}" />
+                                    <StackPanel x:Name="VadPreRollPanel" Grid.Row="1" Grid.Column="2" Margin="0,0,0,8">
+                                        <TextBlock Margin="0,0,0,4" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Text="{DynamicResource Loc.TwoWay.PreRollMs}" />
                                         <ui:NumberBox
+                                            AutomationProperties.Name="{DynamicResource Loc.TwoWay.PreRollMs}"
                                             ClearButtonEnabled="False"
                                             Maximum="1000"
                                             Minimum="0"
                                             SmallChange="50"
+                                            SpinButtonPlacementMode="Inline"
                                             Value="{Binding TwoWay.PreRollMs, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                                     </StackPanel>
 
-                                    <StackPanel Grid.Row="2" Grid.Column="0">
-                                        <TextBlock Margin="0,0,0,4" FontSize="12" Opacity="0.72" Text="{DynamicResource Loc.TwoWay.MaxUtteranceSec}" />
+                                    <StackPanel x:Name="VadMaxPanel" Grid.Row="2" Grid.Column="0" Margin="0,0,0,8">
+                                        <TextBlock Margin="0,0,0,4" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Text="{DynamicResource Loc.TwoWay.MaxUtteranceSec}" />
                                         <ui:NumberBox
+                                            AutomationProperties.Name="{DynamicResource Loc.TwoWay.MaxUtteranceSec}"
                                             ClearButtonEnabled="False"
                                             Maximum="60"
                                             Minimum="3"
                                             SmallChange="1"
+                                            SpinButtonPlacementMode="Inline"
                                             Value="{Binding TwoWay.MaxUtteranceSeconds, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                                     </StackPanel>
 
-                                    <StackPanel Grid.Row="2" Grid.Column="2">
-                                        <TextBlock Margin="0,0,0,4" FontSize="12" Opacity="0.72" Text="{DynamicResource Loc.TwoWay.ContextTurns}" />
+                                    <StackPanel x:Name="VadTurnsPanel" Grid.Row="2" Grid.Column="2">
+                                        <TextBlock Margin="0,0,0,4" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Text="{DynamicResource Loc.TwoWay.ContextTurns}" />
                                         <ui:NumberBox
+                                            AutomationProperties.Name="{DynamicResource Loc.TwoWay.ContextTurns}"
                                             ClearButtonEnabled="False"
                                             Maximum="20"
                                             Minimum="0"
                                             SmallChange="1"
+                                            SpinButtonPlacementMode="Inline"
                                             Value="{Binding TwoWay.ContextTurns, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                                     </StackPanel>
                                 </Grid>
@@ -944,214 +1579,298 @@
                     </StackPanel>
                 </ui:Card>
 
-                <!-- Group 3: Context & Display (2x2 Grid) -->
-                <ui:Card Margin="0,0,0,10" Padding="14,10">
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="12" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="Auto" />
-                        </Grid.RowDefinitions>
+                <!-- Group 3: Context & Display (1 toggle per row + 2-column counters) -->
+                <ui:Card Margin="0,0,0,12" Padding="16,14">
+                    <StackPanel>
+                        <StackPanel Margin="0,0,0,12" Orientation="Horizontal">
+                            <ui:SymbolIcon
+                                Margin="0,0,8,0"
+                                VerticalAlignment="Center"
+                                FontSize="16"
+                                Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                Symbol="ChatSettings20" />
+                            <TextBlock
+                                VerticalAlignment="Center"
+                                FontSize="14"
+                                FontWeight="SemiBold"
+                                Text="{DynamicResource Loc.Power.SectionContext}" />
+                        </StackPanel>
 
-                        <Grid Grid.Row="0" Grid.Column="0" Margin="0,0,0,10">
+                        <Grid
+                            Background="Transparent"
+                            Cursor="Hand"
+                            MouseLeftButtonUp="ToggleRow_MouseLeftButtonUp">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
                             <TextBlock
                                 Grid.Column="0"
-                                Margin="0,0,8,0"
+                                Margin="0,0,12,0"
                                 VerticalAlignment="Center"
                                 Text="{DynamicResource Loc.Setting.ContextAware}"
                                 TextWrapping="Wrap" />
                             <ui:ToggleSwitch
                                 Grid.Column="1"
                                 VerticalAlignment="Center"
+                                AutomationProperties.Name="{DynamicResource Loc.Setting.ContextAware}"
                                 IsChecked="{Binding ContextAware, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                         </Grid>
 
-                        <Grid Grid.Row="0" Grid.Column="2" Margin="0,0,0,10">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            <TextBlock
-                                Grid.Column="0"
-                                Margin="0,0,8,0"
-                                VerticalAlignment="Center"
-                                Text="{DynamicResource Loc.Setting.ShowLatency}"
-                                TextWrapping="Wrap" />
-                            <ui:ToggleSwitch
-                                Grid.Column="1"
-                                VerticalAlignment="Center"
-                                IsChecked="{Binding MainWindow.LatencyShow, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                        </Grid>
-
-                        <StackPanel Grid.Row="1" Grid.Column="0">
-                            <TextBlock
-                                Margin="0,0,0,4"
-                                FontSize="12"
-                                Opacity="0.72"
-                                Text="{DynamicResource Loc.Setting.Contexts}"
-                                TextWrapping="Wrap" />
-                            <ui:NumberBox
-                                HorizontalAlignment="Stretch"
-                                ClearButtonEnabled="False"
-                                LargeChange="1"
-                                Maximum="10"
-                                Minimum="1"
-                                SmallChange="1"
-                                SpinButtonPlacementMode="Inline"
-                                Value="{Binding NumContexts, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                ValueChanged="Contexts_ValueChanged" />
-                        </StackPanel>
-
-                        <StackPanel Grid.Row="1" Grid.Column="2">
-                            <TextBlock
-                                Margin="0,0,0,4"
-                                FontSize="12"
-                                Opacity="0.72"
-                                Text="{DynamicResource Loc.Setting.DisplaySentences}"
-                                TextWrapping="Wrap" />
-                            <ui:NumberBox
-                                HorizontalAlignment="Stretch"
-                                ClearButtonEnabled="False"
-                                LargeChange="1"
-                                Maximum="6"
-                                Minimum="0"
-                                SmallChange="1"
-                                SpinButtonPlacementMode="Inline"
-                                Value="{Binding DisplaySentences, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                ValueChanged="DisplaySentences_ValueChanged" />
-                        </StackPanel>
-                    </Grid>
-                </ui:Card>
-
-                <!-- Group 4: System, Storage, Diagnostics & Security -->
-                <ui:Card Margin="0,0,0,6" Padding="14,10">
-                    <StackPanel>
-                        <Grid Margin="0,0,0,8">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            <TextBlock
-                                Grid.Column="0"
-                                Margin="0,0,10,0"
-                                VerticalAlignment="Center"
-                                Text="{DynamicResource Loc.Setting.LiveCaptions}"
-                                TextWrapping="Wrap" />
-                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Orientation="Horizontal">
-                                <ui:Button
-                                    x:Name="LiveCaptionsButton"
-                                    Margin="0,0,6,0"
-                                    Click="LiveCaptionsButton_click">
-                                    <TextBlock x:Name="ButtonText" Text="{DynamicResource Loc.Setting.Show}" />
-                                </ui:Button>
-                                <ui:Button
-                                    Click="RestartLiveCaptions_Click"
-                                    Content="{DynamicResource Loc.Setting.Restart}" />
-                            </StackPanel>
-                        </Grid>
-
                         <Border
-                            Padding="0,8"
+                            Margin="0,10,0,0"
+                            Padding="0,10,0,0"
                             BorderBrush="{DynamicResource App.DividerBrush}"
                             BorderThickness="0,1,0,0">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <StackPanel Grid.Column="0" Margin="0,0,10,0" VerticalAlignment="Center">
-                                    <TextBlock Text="{DynamicResource Loc.Setting.DatabasePath}" TextWrapping="Wrap" />
-                                    <TextBlock
-                                        x:Name="DbPathText"
-                                        Margin="0,2,0,0"
-                                        FontSize="11.5"
-                                        Opacity="0.65"
-                                        TextTrimming="CharacterEllipsis" />
-                                </StackPanel>
-                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Orientation="Horizontal">
-                                    <ui:Button
-                                        Margin="0,0,6,0"
-                                        Click="OpenDbFolder_Click"
-                                        Content="{DynamicResource Loc.TwoWay.OpenFolder}" />
-                                    <ui:Button
-                                        Margin="0,0,6,0"
-                                        Click="BrowseDbFolder_Click"
-                                        Content="{DynamicResource Loc.Setting.Browse}" />
-                                    <ui:Button
-                                        Click="ResetDbFolder_Click"
-                                        Content="{DynamicResource Loc.Setting.ResetDefault}" />
-                                </StackPanel>
-                            </Grid>
-                        </Border>
-
-                        <Border
-                            Padding="0,8"
-                            BorderBrush="{DynamicResource App.DividerBrush}"
-                            BorderThickness="0,1,0,0">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <StackPanel Grid.Column="0" Margin="0,0,10,0" VerticalAlignment="Center">
-                                    <TextBlock Text="{DynamicResource Loc.TwoWay.WhisperDir}" TextWrapping="Wrap" />
-                                    <TextBlock
-                                        x:Name="WhisperPathText"
-                                        Margin="0,2,0,0"
-                                        FontSize="11.5"
-                                        Opacity="0.65"
-                                        TextTrimming="CharacterEllipsis" />
-                                </StackPanel>
-                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Orientation="Horizontal">
-                                    <ui:Button
-                                        Margin="0,0,6,0"
-                                        Click="OpenWhisperDir_Click"
-                                        Content="{DynamicResource Loc.TwoWay.OpenFolder}" />
-                                    <ui:Button
-                                        x:Name="BrowseWhisperDirButton"
-                                        Margin="0,0,6,0"
-                                        Click="BrowseWhisperDir_Click"
-                                        Content="{DynamicResource Loc.Setting.Browse}" />
-                                    <ui:Button
-                                        x:Name="ResetWhisperDirButton"
-                                        Click="ResetWhisperDir_Click"
-                                        Content="{DynamicResource Loc.Setting.ResetDefault}" />
-                                </StackPanel>
-                            </Grid>
-                        </Border>
-
-                        <Border
-                            Padding="0,8"
-                            BorderBrush="{DynamicResource App.DividerBrush}"
-                            BorderThickness="0,1,0,0">
-                            <Grid>
+                            <Grid
+                                Background="Transparent"
+                                Cursor="Hand"
+                                MouseLeftButtonUp="ToggleRow_MouseLeftButtonUp">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
                                 <TextBlock
                                     Grid.Column="0"
+                                    Margin="0,0,12,0"
+                                    VerticalAlignment="Center"
+                                    Text="{DynamicResource Loc.Setting.ShowLatency}"
+                                    TextWrapping="Wrap" />
+                                <ui:ToggleSwitch
+                                    Grid.Column="1"
+                                    VerticalAlignment="Center"
+                                    AutomationProperties.Name="{DynamicResource Loc.Setting.ShowLatency}"
+                                    IsChecked="{Binding MainWindow.LatencyShow, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                            </Grid>
+                        </Border>
+
+                        <Border
+                            Margin="0,10,0,0"
+                            Padding="0,12,0,0"
+                            BorderBrush="{DynamicResource App.DividerBrush}"
+                            BorderThickness="0,1,0,0">
+                            <Grid x:Name="ContextNumericGrid">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="14" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+                                <TextBlock
+                                    x:Name="ContextsLabel"
+                                    Grid.Row="0"
+                                    Grid.Column="0"
+                                    Margin="0,0,0,5"
+                                    FontSize="12"
+                                    Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                    Text="{DynamicResource Loc.Setting.Contexts}"
+                                    TextWrapping="Wrap" />
+                                <ui:NumberBox
+                                    x:Name="ContextsNumberBox"
+                                    Grid.Row="1"
+                                    Grid.Column="0"
+                                    HorizontalAlignment="Stretch"
+                                    AutomationProperties.LabeledBy="{Binding ElementName=ContextsLabel}"
+                                    ClearButtonEnabled="False"
+                                    LargeChange="1"
+                                    Maximum="10"
+                                    Minimum="1"
+                                    SmallChange="1"
+                                    SpinButtonPlacementMode="Inline"
+                                    Value="{Binding NumContexts, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                    ValueChanged="Contexts_ValueChanged" />
+
+                                <TextBlock
+                                    x:Name="DisplaySentencesLabel"
+                                    Grid.Row="0"
+                                    Grid.Column="2"
+                                    Margin="0,0,0,5"
+                                    FontSize="12"
+                                    Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                    Text="{DynamicResource Loc.Setting.DisplaySentences}"
+                                    TextWrapping="Wrap" />
+                                <ui:NumberBox
+                                    x:Name="DisplaySentencesNumberBox"
+                                    Grid.Row="1"
+                                    Grid.Column="2"
+                                    HorizontalAlignment="Stretch"
+                                    AutomationProperties.LabeledBy="{Binding ElementName=DisplaySentencesLabel}"
+                                    ClearButtonEnabled="False"
+                                    LargeChange="1"
+                                    Maximum="6"
+                                    Minimum="0"
+                                    SmallChange="1"
+                                    SpinButtonPlacementMode="Inline"
+                                    Value="{Binding DisplaySentences, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                    ValueChanged="DisplaySentences_ValueChanged" />
+                            </Grid>
+                        </Border>
+                    </StackPanel>
+                </ui:Card>
+
+                <!-- Group 4: System, Storage, Diagnostics & Security -->
+                <ui:Card Margin="0,0,0,0" Padding="16,14">
+                    <StackPanel>
+                        <StackPanel Margin="0,0,0,12" Orientation="Horizontal">
+                            <ui:SymbolIcon
+                                Margin="0,0,8,0"
+                                VerticalAlignment="Center"
+                                FontSize="16"
+                                Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                Symbol="Shield20" />
+                            <TextBlock
+                                VerticalAlignment="Center"
+                                FontSize="14"
+                                FontWeight="SemiBold"
+                                Text="{DynamicResource Loc.Power.SectionSystem}" />
+                        </StackPanel>
+
+                        <Grid x:Name="LiveCaptionsRowGrid" Margin="0,0,0,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <TextBlock
+                                Grid.Row="0"
+                                Grid.Column="0"
+                                Margin="0,0,10,0"
+                                VerticalAlignment="Center"
+                                Text="{DynamicResource Loc.Setting.LiveCaptions}"
+                                TextWrapping="Wrap" />
+                            <WrapPanel
+                                x:Name="LiveCaptionsActions"
+                                Grid.Row="0"
+                                Grid.Column="1"
+                                VerticalAlignment="Center"
+                                Orientation="Horizontal">
+                                <ui:Button
+                                    x:Name="LiveCaptionsButton"
+                                    Margin="0,2,0,2"
+                                    Click="LiveCaptionsButton_click">
+                                    <TextBlock x:Name="ButtonText" Text="{DynamicResource Loc.Setting.Show}" />
+                                </ui:Button>
+                            </WrapPanel>
+                        </Grid>
+
+                        <Border
+                            Padding="0,8"
+                            BorderBrush="{DynamicResource App.DividerBrush}"
+                            BorderThickness="0,1,0,0">
+                            <StackPanel>
+                                <TextBlock
+                                    x:Name="LiveCaptionsCatalogUrlLabel"
+                                    Margin="0,0,0,5"
+                                    FontSize="12"
+                                    Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                    Text="{DynamicResource Loc.SpeechPack.CatalogUrl}" />
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <ui:TextBox
+                                        x:Name="LiveCaptionsCatalogUrlBox"
+                                        Grid.Column="0"
+                                        AutomationProperties.LabeledBy="{Binding ElementName=LiveCaptionsCatalogUrlLabel}"
+                                        Text="{Binding LiveCaptionsCatalogUrl, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" />
+                                    <ui:Button
+                                        Grid.Column="1"
+                                        Margin="6,0,0,0"
+                                        VerticalAlignment="Stretch"
+                                        Click="ResetLiveCaptionsCatalogUrl_Click"
+                                        Content="{DynamicResource Loc.Setting.ResetDefault}" />
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+
+                        <Border
+                            Padding="0,8"
+                            BorderBrush="{DynamicResource App.DividerBrush}"
+                            BorderThickness="0,1,0,0">
+                            <Grid x:Name="DbDirRowGrid">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+                                <StackPanel Grid.Row="0" Grid.Column="0" Margin="0,0,10,0" VerticalAlignment="Center">
+                                    <TextBlock Text="{DynamicResource Loc.Setting.DatabasePath}" TextWrapping="Wrap" />
+                                    <TextBlock
+                                        x:Name="DbPathText"
+                                        Margin="0,2,0,0"
+                                        FontSize="11.5"
+                                        Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                        TextTrimming="CharacterEllipsis" />
+                                </StackPanel>
+                                <WrapPanel
+                                    x:Name="DbDirActions"
+                                    Grid.Row="0"
+                                    Grid.Column="1"
+                                    VerticalAlignment="Center"
+                                    Orientation="Horizontal">
+                                    <ui:Button
+                                        Margin="0,2,6,2"
+                                        Click="OpenDbFolder_Click"
+                                        Content="{DynamicResource Loc.TwoWay.OpenFolder}" />
+                                    <ui:Button
+                                        Margin="0,2,6,2"
+                                        Click="BrowseDbFolder_Click"
+                                        Content="{DynamicResource Loc.Setting.Browse}" />
+                                    <ui:Button
+                                        Margin="0,2,0,2"
+                                        Click="ResetDbFolder_Click"
+                                        Content="{DynamicResource Loc.Setting.ResetDefault}" />
+                                </WrapPanel>
+                            </Grid>
+                        </Border>
+
+                        <Border
+                            Padding="0,8"
+                            BorderBrush="{DynamicResource App.DividerBrush}"
+                            BorderThickness="0,1,0,0">
+                            <Grid x:Name="DiagnosticsRowGrid">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+                                <TextBlock
+                                    Grid.Row="0"
+                                    Grid.Column="0"
                                     Margin="0,0,10,0"
                                     VerticalAlignment="Center"
                                     Text="{DynamicResource Loc.TwoWay.Diagnostics}"
                                     TextWrapping="Wrap" />
-                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Orientation="Horizontal">
+                                <WrapPanel
+                                    x:Name="DiagnosticsActions"
+                                    Grid.Row="0"
+                                    Grid.Column="1"
+                                    VerticalAlignment="Center"
+                                    Orientation="Horizontal">
                                     <ui:Button
-                                        Margin="0,0,6,0"
+                                        Margin="0,2,6,2"
                                         Click="OpenSettingJson_Click"
                                         Content="{DynamicResource Loc.TwoWay.OpenConfig}" />
                                     <ui:Button
+                                        Margin="0,2,0,2"
                                         Click="OpenErrorLog_Click"
                                         Content="{DynamicResource Loc.TwoWay.OpenErrorLog}" />
-                                </StackPanel>
+                                </WrapPanel>
                             </Grid>
                         </Border>
 
@@ -1159,28 +1878,39 @@
                             Padding="0,8,0,0"
                             BorderBrush="{DynamicResource App.DividerBrush}"
                             BorderThickness="0,1,0,0">
-                            <Grid>
+                            <Grid x:Name="PinRowGrid">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
                                 <TextBlock
+                                    Grid.Row="0"
                                     Grid.Column="0"
                                     Margin="0,0,10,0"
                                     VerticalAlignment="Center"
                                     Text="{DynamicResource Loc.Pin.Title}"
                                     TextWrapping="Wrap" />
-                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Orientation="Horizontal">
+                                <WrapPanel
+                                    x:Name="PinActions"
+                                    Grid.Row="0"
+                                    Grid.Column="1"
+                                    VerticalAlignment="Center"
+                                    Orientation="Horizontal">
                                     <ui:Button
-                                        Margin="0,0,6,0"
+                                        Margin="0,2,6,2"
                                         Click="SetPinButton_Click"
                                         Content="{DynamicResource Loc.Pin.SetBtn}" />
                                     <ui:Button
                                         x:Name="RemovePinButton"
+                                        Margin="0,2,0,2"
                                         Click="RemovePinButton_Click"
                                         Content="{DynamicResource Loc.Pin.RemoveBtn}"
                                         IsEnabled="{Binding HasPowerUserPin}" />
-                                </StackPanel>
+                                </WrapPanel>
                             </Grid>
                         </Border>
                     </StackPanel>

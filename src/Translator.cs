@@ -30,6 +30,9 @@ namespace LiveCaptionsTranslator
         private static TwoWayAudioPipeline? twoWayPipeline = null;
         private static CancellationTokenSource? twoWayCts = null;
         private static volatile bool oneWaySttFallbackActive = false;
+        private static volatile LiveCaptionsIssue liveCaptionsIssue = LiveCaptionsIssue.None;
+        private static volatile LiveCaptionsAudioSource launchedAudioSource = LiveCaptionsAudioSource.WindowsDefault;
+        private static long lastMicrophoneCheckTick = 0;
 
         public static AutomationElement? Window
         {
@@ -42,6 +45,17 @@ namespace LiveCaptionsTranslator
         public static bool IsTwoWayActive => setting?.TwoWay?.Enabled == true;
         public static bool IsOneWaySttFallbackActive => setting != null && !setting.TwoWay.Enabled && oneWaySttFallbackActive;
         public static bool IsAudioPipelineActive => IsTwoWayActive || IsOneWaySttFallbackActive;
+        public static bool HasMissingLiveCaptionsSpeechPacks =>
+            !IsAudioPipelineActive && LiveCaptionsHandler.GetInstalledCaptionLanguages().Count == 0;
+
+        /// <summary>Why LiveCaptions is not captioning right now, if it is not.</summary>
+        public static LiveCaptionsIssue LiveCaptionsIssue => liveCaptionsIssue;
+        public static bool NeedsLiveCaptionsConsent =>
+            !IsAudioPipelineActive && setting?.LiveCaptionsConsentBy != ConsentOwner && !LiveCaptionsHandler.HasUserConsent();
+        public static LiveCaptionsAudioSource EffectiveAudioSource => LiveCaptionsHandler.ResolveAudioSource(
+            setting?.LiveCaptionsAudioSource ?? LiveCaptionsAudioSource.WindowsDefault,
+            LiveCaptionsHandler.GetCurrentAudioSource());
+        private static string ConsentOwner => $@"{Environment.MachineName}\{Environment.UserName}";
 
         public static bool LogOnlyFlag { get; set; } = false;
         public static bool FirstUseFlag { get; set; } = false;
@@ -71,9 +85,10 @@ namespace LiveCaptionsTranslator
                         return;
 
                     Window = null;
+                    PrepareLiveCaptionsLaunch();
                     var win = LiveCaptionsHandler.LaunchLiveCaptions();
                     LiveCaptionsHandler.HideLiveCaptions(win);
-                    LiveCaptionsHandler.TryDismissContinuePrompt(win);
+                    var issue = LiveCaptionsHandler.WaitUntilReady(win);
                     LiveCaptionsHandler.HideLiveCaptions(win);
 
                     // If user switched to 2-Way or 1-Way Whisper fallback while LiveCaptions was launching, close it immediately.
@@ -84,13 +99,118 @@ namespace LiveCaptionsTranslator
                         return;
                     }
 
+                    if (issue != LiveCaptionsIssue.None)
+                    {
+                        LiveCaptionsHandler.KillAllLiveCaptions();
+                        throw new LiveCaptionsNotReadyException(issue);
+                    }
+
                     Window = win;
+                    liveCaptionsIssue = LiveCaptionsIssue.None;
                 }
             }
             finally
             {
                 Interlocked.Decrement(ref liveCaptionsTransitioning);
             }
+        }
+
+        private static void PrepareLiveCaptionsLaunch()
+        {
+            if (setting == null)
+                return;
+
+            // Without consent or a language, LiveCaptions opens a setup page nobody can see. Never launch it like that.
+            if (NeedsLiveCaptionsConsent)
+                throw new LiveCaptionsNotReadyException(LiveCaptionsIssue.Consent);
+            string language = MatchInstalledCaptionLanguage(GetEffectiveOneWaySourceLanguage())
+                              ?? throw new LiveCaptionsNotReadyException(LiveCaptionsIssue.SpeechPack);
+
+            setting.LiveCaptionsConsentBy = ConsentOwner;
+            var chosen = EffectiveAudioSource;
+            launchedAudioSource = ResolveLaunchAudioSource(chosen, AudioDeviceManager.IsMicrophoneUsable());
+            if (launchedAudioSource != chosen)
+                setting.LiveCaptionsAudioSource = chosen; // Windows is about to forget it, so the app has to remember it.
+            LiveCaptionsHandler.ApplyLaunchSettings(language, launchedAudioSource);
+        }
+
+        /// <summary>With both sources on but no usable microphone, LiveCaptions hears nothing, not even PC audio.</summary>
+        internal static LiveCaptionsAudioSource ResolveLaunchAudioSource(LiveCaptionsAudioSource chosen, bool microphoneUsable) =>
+            chosen == LiveCaptionsAudioSource.Both && !microphoneUsable ? LiveCaptionsAudioSource.SystemAudio : chosen;
+
+        private static bool HasMicrophoneAvailabilityChanged()
+        {
+            if (Environment.TickCount64 - lastMicrophoneCheckTick < 2500)
+                return false;
+            lastMicrophoneCheckTick = Environment.TickCount64;
+            return EffectiveAudioSource == LiveCaptionsAudioSource.Both &&
+                   ResolveLaunchAudioSource(LiveCaptionsAudioSource.Both, AudioDeviceManager.IsMicrophoneUsable()) != launchedAudioSource;
+        }
+
+        public static Task GrantLiveCaptionsConsentAsync()
+        {
+            if (setting != null)
+                setting.LiveCaptionsConsentBy = ConsentOwner;
+            return RestartLiveCaptionsAsync();
+        }
+
+        public static Task SetAudioSourceAsync(LiveCaptionsAudioSource source)
+        {
+            if (setting != null)
+                setting.LiveCaptionsAudioSource = source;
+            return RestartLiveCaptionsAsync();
+        }
+
+        public static async Task RestartLiveCaptionsAsync()
+        {
+            // Held across the hand-over so TranslateLoop does not mistake this for a crash.
+            Interlocked.Increment(ref liveCaptionsTransitioning);
+            try
+            {
+                Window = null;
+                liveCaptionsRestartGuard.Reset();
+                await BeginInitializeLiveCaptionsAsync("LiveCaptions.Restart");
+            }
+            finally
+            {
+                Interlocked.Decrement(ref liveCaptionsTransitioning);
+            }
+        }
+
+        private static void ReportLiveCaptionsReady()
+        {
+            if (IsAudioPipelineActive || Caption == null || Window == null)
+                return;
+            if (IsLiveCaptionsAlert(Caption.OperatorAlertMessage))
+                Caption.OperatorAlertMessage = string.Empty;
+            Caption.CurrentStatus = LogOnlyFlag ? TranslatorStatus.Paused : TranslatorStatus.Listening;
+        }
+
+        private static void ReportLiveCaptionsFailure(string context, Exception ex)
+        {
+            if (IsAudioPipelineActive)
+                return;
+
+            var issue = (ex as LiveCaptionsNotReadyException)?.Issue ?? LiveCaptionsIssue.Launch;
+            liveCaptionsIssue = issue;
+            if (ex is LiveCaptionsNotReadyException)
+                AppError.LogWarn(context, $"LiveCaptions is not ready: {issue}");
+            else
+                AppError.Log(context, ex);
+
+            // Only the user can solve these two, so wait for them; everything else keeps retrying in TranslateLoop.
+            if (issue is LiveCaptionsIssue.Consent or LiveCaptionsIssue.SpeechPack)
+                liveCaptionsRestartGuard.Trip();
+            if (Caption != null)
+                Caption.CurrentStatus = ResolveActiveIdleStatus();
+            ShowLiveCaptionsAlert(ex is LiveCaptionsNotReadyException ? ex.Message : AppError.FormatUserMessage(ex));
+        }
+
+        // The prefix keeps the alert recognizable to IsLiveCaptionsAlert in every UI language.
+        private static void ShowLiveCaptionsAlert(string message)
+        {
+            if (Caption != null)
+                Caption.OperatorAlertMessage = $"[WARNING] LiveCaptions: {message}";
         }
 
         public static Task BeginInitializeLiveCaptionsAsync(string errorContext = "Startup.LiveCaptions")
@@ -110,23 +230,12 @@ namespace LiveCaptionsTranslator
                     if (!IsAudioPipelineActive && Window == null)
                     {
                         InitializeLiveCaptions();
-                        if (!IsAudioPipelineActive && Caption != null && Window != null)
-                        {
-                            if (IsLiveCaptionsAlert(Caption.OperatorAlertMessage))
-                                Caption.OperatorAlertMessage = string.Empty;
-                            Caption.CurrentStatus = LogOnlyFlag ? TranslatorStatus.Paused : TranslatorStatus.Listening;
-                        }
+                        ReportLiveCaptionsReady();
                     }
                 }
                 catch (Exception ex)
                 {
-                    if (!IsAudioPipelineActive)
-                    {
-                        TripLiveCaptionsRestartGuard();
-                        if (Caption != null)
-                            Caption.CurrentStatus = LogOnlyFlag ? TranslatorStatus.Paused : TranslatorStatus.Standby;
-                        AppError.NotifyOperator(errorContext, ex);
-                    }
+                    ReportLiveCaptionsFailure(errorContext, ex);
                 }
                 finally
                 {
@@ -136,8 +245,6 @@ namespace LiveCaptionsTranslator
         }
 
         public static void ResetLiveCaptionsRestartGuard() => liveCaptionsRestartGuard.Reset();
-
-        public static void TripLiveCaptionsRestartGuard() => liveCaptionsRestartGuard.Trip();
 
         public static void StopLiveCaptions()
         {
@@ -302,8 +409,15 @@ namespace LiveCaptionsTranslator
             if (setting == null)
                 return;
 
+            // Ensure speech packs previously provisioned by an Admin are registered into this non-admin user profile.
+            LiveCaptionsSpeechPackManager.RegisterProvisionedForCurrentUser();
+
             var twoWay = setting.TwoWay;
+            var installedTags = LiveCaptionsHandler.GetInstalledCaptionLanguages().Select(o => o.Tag).ToList();
             string osSource = LiveCaptionsHandler.GetCurrentCaptionLanguage();
+            string defaultInstalled = FindInstalledLanguageMatch(osSource, installedTags)
+                                      ?? installedTags.FirstOrDefault()
+                                      ?? string.Empty;
 
             if (twoWay.Enabled)
             {
@@ -316,32 +430,30 @@ namespace LiveCaptionsTranslator
                     $"Saved 2-Way engine ({twoWay.EngineProvider}) is not ready on startup; reverting cleanly to 1-Way LiveCaptions.");
                 twoWay.Enabled = false;
                 setting.OneWayReversed = false;
-                setting.OneWaySourceLanguage = osSource;
-                SyncTwoWayLanguagesFromOneWay(setting, osSource);
+                setting.OneWaySourceLanguage = !string.IsNullOrEmpty(defaultInstalled) ? defaultInstalled : osSource;
+                SyncTwoWayLanguagesFromOneWay(setting, setting.OneWaySourceLanguage);
                 return;
             }
             if (string.IsNullOrWhiteSpace(setting.OneWaySourceLanguage))
             {
-                setting.OneWaySourceLanguage = osSource;
+                string initialSource = !string.IsNullOrEmpty(defaultInstalled)
+                    ? defaultInstalled
+                    : (!string.IsNullOrWhiteSpace(osSource) ? osSource : "en-US");
+                setting.OneWaySourceLanguage = initialSource;
                 setting.OneWayReversed = false;
-                SyncTwoWayLanguagesFromOneWay(setting, osSource);
+                SyncTwoWayLanguagesFromOneWay(setting, initialSource);
                 oneWaySttFallbackActive = false;
                 return;
             }
 
-            string? installedMatch = MatchInstalledCaptionLanguage(setting.OneWaySourceLanguage);
-            if (installedMatch != null)
+            if (FindInstalledLanguageMatch(setting.OneWaySourceLanguage, installedTags) != null)
             {
                 oneWaySttFallbackActive = false;
-                if (!string.Equals(installedMatch, osSource, StringComparison.OrdinalIgnoreCase))
-                {
-                    try { LiveCaptionsHandler.SetCaptionLanguage(installedMatch); }
-                    catch (Exception ex) { AppError.Log("Startup.SyncCaptionLanguage", ex); }
-                }
                 return;
             }
 
-            // Saved 1-Way source has no Windows Speech Pack: use STT fallback only if ready, else degrade cleanly to OS LiveCaptions.
+            // Saved 1-Way source has no Windows Speech Pack: use STT fallback only if ready, else stay on 1-Way
+            // (and if OS has 0 speech packs, MainWindow will prompt the Speech Pack Installer instead of launching stuck LiveCaptions).
             if (IsTwoWayEngineReady(twoWay))
             {
                 oneWaySttFallbackActive = true;
@@ -349,10 +461,58 @@ namespace LiveCaptionsTranslator
             else
             {
                 oneWaySttFallbackActive = false;
-                setting.OneWayReversed = false;
-                setting.OneWaySourceLanguage = osSource;
-                SyncTwoWayLanguagesFromOneWay(setting, osSource);
+                if (!string.IsNullOrEmpty(defaultInstalled))
+                {
+                    setting.OneWayReversed = false;
+                    setting.OneWaySourceLanguage = defaultInstalled;
+                    SyncTwoWayLanguagesFromOneWay(setting, defaultInstalled);
+                }
             }
+        }
+
+        public static void ApplyInstalledSpeechPacks(IReadOnlyList<string> newlyInstalledTags)
+        {
+            var installedTags = LiveCaptionsHandler.GetInstalledCaptionLanguages().Select(o => o.Tag).ToList();
+            if (installedTags.Count == 0 || setting == null)
+            {
+                CaptionLanguageChanged?.Invoke();
+                return;
+            }
+
+            string preferredNew = newlyInstalledTags
+                .Select(t => FindInstalledLanguageMatch(t, installedTags))
+                .FirstOrDefault(m => !string.IsNullOrEmpty(m))
+                ?? installedTags[0];
+
+            if (!IsTwoWayActive)
+            {
+                string currentSpoken = GetEffectiveOneWaySourceLanguage();
+                string? currentMatch = FindInstalledLanguageMatch(currentSpoken, installedTags);
+                if (currentMatch == null || Window == null)
+                {
+                    string tagToActivate = currentMatch ?? preferredNew;
+                    bool isLeftA = !setting.OneWayReversed;
+                    var (nextA, nextB) = ResolveSlotUpdate(setting.TwoWay, isLeftA, tagToActivate);
+                    setting.TwoWay.LanguageA = nextA;
+                    setting.TwoWay.LanguageB = nextB;
+                    setting.OneWaySourceLanguage = tagToActivate;
+                    string nextTarget = isLeftA ? nextB : nextA;
+                    if (!string.IsNullOrWhiteSpace(nextTarget))
+                        setting.TargetLanguage = nextTarget;
+
+                    oneWaySttFallbackActive = false;
+                    try { LiveCaptionsHandler.SetCaptionLanguage(tagToActivate); }
+                    catch (Exception ex) { AppError.Log("ApplyInstalledSpeechPacks.SetCaptionLanguage", ex); }
+
+                    StopLiveCaptions();
+                    liveCaptionsRestartGuard.Reset();
+                    if (Caption != null && IsLiveCaptionsAlert(Caption.OperatorAlertMessage))
+                        Caption.OperatorAlertMessage = string.Empty;
+                    SyncTwoWayPipeline(resumeLiveCaptionsWhenDisabled: true);
+                }
+            }
+
+            CaptionLanguageChanged?.Invoke();
         }
 
         /// <summary>
@@ -1218,7 +1378,7 @@ namespace LiveCaptionsTranslator
                         continue;
                     }
 
-                    // Check LiveCaptions.exe still alive (with backoff & circuit breaker against OS crash loops).
+                    // Check LiveCaptions.exe still alive (with growing pauses against OS crash loops).
                     if (Window == null)
                     {
                         if (liveCaptionsRestartGuard.IsTripped)
@@ -1228,48 +1388,44 @@ namespace LiveCaptionsTranslator
                         }
 
                         int delayMs = liveCaptionsRestartGuard.RecordFailureAndGetDelayMs(DateTime.UtcNow);
-                        if (delayMs < 0)
-                        {
-                            StopLiveCaptions();
-                            if (Caption != null && !IsAudioPipelineActive)
-                            {
-                                Caption.CurrentStatus = TranslatorStatus.Standby;
-                                Caption.OperatorAlertMessage =
-                                    "[WARNING] Windows LiveCaptions keeps crashing. Turn off 'Include microphone audio' in LiveCaptions or switch to 2-Way Mode.";
-                            }
-                            continue;
-                        }
-
                         if (Caption != null)
-                        {
                             Caption.CurrentStatus = TranslatorStatus.Reconnecting;
-                            Caption.OperatorAlertMessage =
-                                $"[WARNING] LiveCaptions closed unexpectedly, restarting in {delayMs / 1000}s...";
+                        if (liveCaptionsIssue == LiveCaptionsIssue.None)
+                        {
+                            AppError.LogWarn("TranslateLoop", $"LiveCaptions closed unexpectedly; restarting in {delayMs / 1000}s.");
+                            if (delayMs >= 10000)
+                            {
+                                liveCaptionsIssue = LiveCaptionsIssue.Launch;
+                                ShowLiveCaptionsAlert(LiveCaptionsHandler.DescribeIssue(LiveCaptionsIssue.Launch));
+                            }
+                            else
+                                ShowLiveCaptionsAlert(AppError.Localize("Loc.LiveCaptions.Restarting", "Closed unexpectedly, restarting…"));
                         }
 
-                        await Task.Delay(delayMs);
+                        // Stop waiting as soon as the user, a mode switch or a finished launch changes the situation.
+                        for (var wait = Stopwatch.StartNew();
+                             wait.ElapsedMilliseconds < delayMs && Window == null &&
+                             !IsAudioPipelineActive && !IsLiveCaptionsTransitioning;)
+                            await Task.Delay(150);
                         if (IsAudioPipelineActive || Window != null || IsLiveCaptionsTransitioning)
-                        {
-                            if (Caption != null && IsLiveCaptionsAlert(Caption.OperatorAlertMessage))
-                                Caption.OperatorAlertMessage = string.Empty;
                             continue;
-                        }
 
                         try
                         {
                             InitializeLiveCaptions();
-                            if (!IsAudioPipelineActive && Caption != null)
-                            {
-                                Caption.OperatorAlertMessage = string.Empty;
-                                Caption.CurrentStatus = LogOnlyFlag ? TranslatorStatus.Paused : TranslatorStatus.Listening;
-                            }
+                            ReportLiveCaptionsReady();
                         }
                         catch (Exception restartEx)
                         {
-                            if (!IsAudioPipelineActive)
-                                AppError.NotifyOperator("TranslateLoop.RestartLiveCaptions", restartEx);
-                            Window = null;
+                            ReportLiveCaptionsFailure("TranslateLoop.RestartLiveCaptions", restartEx);
                         }
+                        continue;
+                    }
+
+                    // A microphone was plugged in or removed: switch between "both" and "PC audio only".
+                    if (HasMicrophoneAvailabilityChanged())
+                    {
+                        await RestartLiveCaptionsAsync();
                         continue;
                     }
 
@@ -1504,19 +1660,13 @@ namespace LiveCaptionsTranslator
 
     internal sealed class LiveCaptionsRestartGuard
     {
-        private static readonly int[] BackoffDelaysMs = [2000, 5000, 10000];
+        private static readonly int[] BackoffDelaysMs = [2000, 5000, 10000, 60000];
+        private static readonly TimeSpan Window = TimeSpan.FromMinutes(5);
         private readonly object _sync = new();
         private readonly Queue<DateTime> _recentFailures = new();
-        private readonly int _maxRestartsInWindow;
-        private readonly TimeSpan _window;
         private bool _isTripped;
 
-        public LiveCaptionsRestartGuard(int maxRestartsInWindow = 2, TimeSpan? window = null)
-        {
-            _maxRestartsInWindow = Math.Max(1, maxRestartsInWindow);
-            _window = window ?? TimeSpan.FromMinutes(3);
-        }
-
+        /// <summary>True while only the user can fix the problem, so automatic retries would be pointless.</summary>
         public bool IsTripped
         {
             get
@@ -1530,19 +1680,10 @@ namespace LiveCaptionsTranslator
         {
             lock (_sync)
             {
-                if (_isTripped)
-                    return -1;
-
-                while (_recentFailures.Count > 0 && nowUtc - _recentFailures.Peek() > _window)
+                while (_recentFailures.Count > 0 && nowUtc - _recentFailures.Peek() > Window)
                     _recentFailures.Dequeue();
 
                 _recentFailures.Enqueue(nowUtc);
-                if (_recentFailures.Count > _maxRestartsInWindow)
-                {
-                    _isTripped = true;
-                    return -1;
-                }
-
                 int idx = Math.Min(_recentFailures.Count - 1, BackoffDelaysMs.Length - 1);
                 return BackoffDelaysMs[idx];
             }

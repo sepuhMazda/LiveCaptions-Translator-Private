@@ -27,6 +27,7 @@
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
 
             <ui:TitleBar
@@ -117,28 +118,32 @@
                         FontFamily="Bahnschrift"
                         Icon="{ui:SymbolIcon Home24}"
                         NavigationCacheMode="Enabled"
-                        TargetPageType="{x:Type local:CaptionPage}" />
+                        TargetPageType="{x:Type local:CaptionPage}"
+                        ToolTip="{DynamicResource Loc.Nav.Caption}" />
                     <ui:NavigationViewItem
                         Margin="0,3,0,0"
                         Content="{DynamicResource Loc.Nav.Setting}"
                         FontFamily="Bahnschrift"
                         Icon="{ui:SymbolIcon Settings24}"
                         NavigationCacheMode="Required"
-                        TargetPageType="{x:Type local:SettingPage}" />
+                        TargetPageType="{x:Type local:SettingPage}"
+                        ToolTip="{DynamicResource Loc.Nav.Setting}" />
                     <ui:NavigationViewItem
                         Margin="0,3,0,0"
                         Content="{DynamicResource Loc.Nav.History}"
                         FontFamily="Bahnschrift"
                         Icon="{ui:SymbolIcon History24}"
                         NavigationCacheMode="Disabled"
-                        TargetPageType="{x:Type local:HistoryPage}" />
+                        TargetPageType="{x:Type local:HistoryPage}"
+                        ToolTip="{DynamicResource Loc.Nav.History}" />
                     <ui:NavigationViewItem
                         Margin="0,3,0,0"
                         Content="{DynamicResource Loc.Nav.Info}"
                         FontFamily="Bahnschrift"
                         Icon="{ui:SymbolIcon Info24}"
                         NavigationCacheMode="Required"
-                        TargetPageType="{x:Type local:InfoPage}" />
+                        TargetPageType="{x:Type local:InfoPage}"
+                        ToolTip="{DynamicResource Loc.Nav.Info}" />
                 </ui:NavigationView.MenuItems>
 
                 <ui:NavigationView.ContentOverlay>
@@ -150,6 +155,92 @@
                     </Grid>
                 </ui:NavigationView.ContentOverlay>
             </ui:NavigationView>
+
+            <!-- Labeled bottom touch dock shown only in Interactive TV (75"+) display profile -->
+            <Border
+                x:Name="BottomTouchDock"
+                Grid.Row="2"
+                Margin="12,4,12,12"
+                Padding="8,6"
+                HorizontalAlignment="Center"
+                Background="{DynamicResource ControlFillColorDefaultBrush}"
+                BorderBrush="{DynamicResource ControlElevationBorderBrush}"
+                BorderThickness="1"
+                CornerRadius="12"
+                Visibility="Collapsed">
+                <WrapPanel HorizontalAlignment="Center" Orientation="Horizontal">
+                    <ui:Button
+                        x:Name="DockCaptionButton"
+                        Height="44"
+                        Margin="2"
+                        Padding="14,0"
+                        Appearance="Transparent"
+                        Click="DockNavButton_Click"
+                        Content="{DynamicResource Loc.Nav.Caption}"
+                        CornerRadius="8"
+                        Icon="{ui:SymbolIcon Home20}"
+                        Tag="Caption" />
+                    <ui:Button
+                        x:Name="DockSettingButton"
+                        Height="44"
+                        Margin="2"
+                        Padding="14,0"
+                        Appearance="Transparent"
+                        Click="DockNavButton_Click"
+                        Content="{DynamicResource Loc.Nav.Setting}"
+                        CornerRadius="8"
+                        Icon="{ui:SymbolIcon Settings20}"
+                        Tag="Setting" />
+                    <ui:Button
+                        x:Name="DockHistoryButton"
+                        Height="44"
+                        Margin="2"
+                        Padding="14,0"
+                        Appearance="Transparent"
+                        Click="DockNavButton_Click"
+                        Content="{DynamicResource Loc.Nav.History}"
+                        CornerRadius="8"
+                        Icon="{ui:SymbolIcon History20}"
+                        Tag="History" />
+                    <ui:Button
+                        x:Name="DockInfoButton"
+                        Height="44"
+                        Margin="2"
+                        Padding="14,0"
+                        Appearance="Transparent"
+                        Click="DockNavButton_Click"
+                        Content="{DynamicResource Loc.Nav.Info}"
+                        CornerRadius="8"
+                        Icon="{ui:SymbolIcon Info20}"
+                        Tag="Info" />
+                    <Border
+                        Width="1"
+                        Height="26"
+                        Margin="8,0"
+                        VerticalAlignment="Center"
+                        Background="{DynamicResource App.DividerBrush}" />
+                    <ui:Button
+                        x:Name="DockPauseButton"
+                        Height="44"
+                        Margin="2"
+                        Padding="14,0"
+                        Appearance="Secondary"
+                        Click="LogOnlyButton_Click"
+                        Content="{DynamicResource Loc.Common.Pause}"
+                        CornerRadius="8"
+                        Icon="{ui:SymbolIcon Pause20}" />
+                    <ui:Button
+                        x:Name="DockTvButton"
+                        Height="44"
+                        Margin="2"
+                        Padding="14,0"
+                        Appearance="Secondary"
+                        Click="TvModeButton_Click"
+                        Content="{DynamicResource Loc.Tv.Launch}"
+                        CornerRadius="8"
+                        Icon="{ui:SymbolIcon Tv24}" />
+                </WrapPanel>
+            </Border>
         </Grid>
         <ContentPresenter
             x:Name="DialogHostContainer"
