@@ -282,12 +282,15 @@ namespace LiveCaptionsTranslator
 
                 // Prevent identical A <-> A pairs when 1-Way source equals target.
                 twoWay.LanguageA = source;
-                if (string.Equals(twoWay.LanguageB, source, StringComparison.OrdinalIgnoreCase))
+                if (string.IsNullOrWhiteSpace(twoWay.LanguageB) ||
+                    string.Equals(twoWay.LanguageB, source, StringComparison.OrdinalIgnoreCase))
                 {
                     twoWay.LanguageB = source.StartsWith("id", StringComparison.OrdinalIgnoreCase)
                         ? "en-US"
                         : TwoWaySetting.DefaultLanguageB;
                 }
+                // Translate into the language the pill shows, not back into the spoken one.
+                setting.TargetLanguage = twoWay.LanguageB;
                 return;
             }
 
@@ -445,6 +448,11 @@ namespace LiveCaptionsTranslator
                 oneWaySttFallbackActive = false;
                 return;
             }
+
+            // Repairs setting.json files saved before source == target was resolved on first start.
+            if (!setting.OneWayReversed &&
+                string.Equals(setting.OneWaySourceLanguage, setting.TargetLanguage, StringComparison.OrdinalIgnoreCase))
+                SyncTwoWayLanguagesFromOneWay(setting, setting.OneWaySourceLanguage);
 
             if (FindInstalledLanguageMatch(setting.OneWaySourceLanguage, installedTags) != null)
             {

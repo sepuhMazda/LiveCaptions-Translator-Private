@@ -88,10 +88,11 @@
 
 ## To Do — Bug Terbuka
 
-- [ ] **Bahasa tujuan salah di instalasi baru bila bahasa LiveCaptions Mandarin (`zh-CN`)** *(ditemukan 2026-12-24)*
+- [x] **Bahasa tujuan salah di instalasi baru bila bahasa LiveCaptions Mandarin (`zh-CN`)** *(ditemukan 2026-12-24)*
   - **Gejala**: Tombol bahasa di layar utama menampilkan `中文 → ID`, tetapi hasil terjemahannya tetap Mandarin.
   - **Penyebab**: `Setting.TargetLanguage` bawaan adalah `zh-CN`. Saat bahasa sumber juga `zh-CN`, `SyncTwoWayLanguagesFromOneWay()` ([Translator.cs](file:///d:/realtime%20translator/src/Translator.cs)) hanya mengubah `TwoWay.LanguageB` menjadi `id-ID`; `TargetLanguage` tidak ikut berubah.
   - **Selesai bila**: Instalasi baru dengan sumber `zh-CN` menerjemahkan ke bahasa yang tertulis di tombol, pilihan bahasa di `setting.json` lama tidak berubah, dan ada tes yang menjaganya.
+  - **Selesai 2026-12-24**: `SyncTwoWayLanguagesFromOneWay()` kini ikut menyamakan `TargetLanguage` dengan `LanguageB`, dan `InitializeLanguageSyncOnStartup()` memulihkan `setting.json` yang telanjur salah. Diuji pada aplikasi nyata: instalasi baru, pengaturan salah, dan pengaturan benar (tidak berubah); `dotnet test` **66/66 lulus**.
 
 ## Riwayat Handover Sesi
 

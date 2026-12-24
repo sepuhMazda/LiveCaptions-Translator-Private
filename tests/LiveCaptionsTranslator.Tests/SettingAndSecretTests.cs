@@ -261,6 +261,19 @@ namespace LiveCaptionsTranslator.Tests
             Translator.SyncTwoWayLanguagesFromOneWay(setting, "en-US");
             Assert.Equal("en-US", setting.TwoWay.LanguageA);
             Assert.NotEqual(setting.TwoWay.LanguageA, setting.TwoWay.LanguageB);
+            Assert.Equal(setting.TwoWay.LanguageB, setting.TargetLanguage);
+
+            // A brand-new install on a Mandarin device must translate into the language shown on the pill.
+            var fresh = new Setting();
+            Translator.SyncTwoWayLanguagesFromOneWay(fresh, "zh-CN");
+            Assert.Equal("zh-CN", fresh.TwoWay.LanguageA);
+            Assert.Equal("id-ID", fresh.TwoWay.LanguageB);
+            Assert.Equal("id-ID", fresh.TargetLanguage);
+
+            // A pair that already differs is left alone.
+            var chosen = new Setting { TargetLanguage = "zh-TW" };
+            Translator.SyncTwoWayLanguagesFromOneWay(chosen, "zh-CN");
+            Assert.Equal("zh-TW", chosen.TargetLanguage);
         }
 
         [Fact]
